@@ -1,0 +1,5 @@
+C21_PALIERS_PASS_b63p780.json: 165 c. (165 >0), peigne min 5.0010 (<5,001 : 0), coeur <5,001 : 0, strict depuis 165 min nan ; w 1.395549399 (fichier 0.999957379), hors 220, score 63.780 nm
+PASS_4.6h.json: 434 c. (396 >0), peigne min 4.6000 (<5,001 : 12), coeur <5,001 : 225, strict depuis 434 min nan ; w 0.999948402 (fichier 0.999948402), hors 0, score 64.000 nm
+bande_p1_63.900.json: 441 c. (385 >0), peigne min 5.0010 (<5,001 : 0), coeur <5,001 : 214, strict depuis 441 min nan ; w 1.170871616 (fichier nan), hors 100, score 63.900 nm
+cplx_p4_passe1.json: 273 c. (273 >0), peigne min 4.4054 (<5,001 : 13), coeur <5,001 : 121, strict depuis 273 min nan ; w 0.999371551 (fichier 0.999371551), hors 0, score 64.000 nm
+cplx_r1_fin.json: 221 c. (221 >0), peigne min 5.0010 (<5,001 : 0), coeur <5,001 : 59, strict depuis 221 min nan ; w 1.348810030 (fichier 0.998438781), hors 200, score 63.800 nm

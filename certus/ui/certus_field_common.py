@@ -174,9 +174,12 @@ class OpticsPanelWidget(QWidget):
         # Connect signals
         self.combo_mat_H.currentTextChanged.connect(self.mat_h_changed.emit)
         self.combo_mat_L.currentTextChanged.connect(self.mat_l_changed.emit)
-        self.combo_mat_H.currentTextChanged.connect(lambda _: self.thickness_update_requested.emit())
-        self.combo_mat_L.currentTextChanged.connect(lambda _: self.thickness_update_requested.emit())
-        self.edit_l0.valueChanged.connect(lambda _: self.thickness_update_requested.emit())
+        def _emit_thickness_update(_value: object = None) -> None:
+            self.thickness_update_requested.emit()
+
+        self.combo_mat_H.currentTextChanged.connect(_emit_thickness_update)
+        self.combo_mat_L.currentTextChanged.connect(_emit_thickness_update)
+        self.edit_l0.valueChanged.connect(_emit_thickness_update)
 
 
 class StackPanelWidget(QWidget):
@@ -287,8 +290,14 @@ class StackPanelWidget(QWidget):
             except Exception as e:
                 logging.error(f"Failed to emit pareto request: {e}")
 
-        self.btn_add_h.clicked.connect(lambda: safe_add_layer("H"))
-        self.btn_add_l.clicked.connect(lambda: safe_add_layer("L"))
+        def _on_add_h(*_args: object) -> None:
+            safe_add_layer("H")
+
+        def _on_add_l(*_args: object) -> None:
+            safe_add_layer("L")
+
+        self.btn_add_h.clicked.connect(_on_add_h)
+        self.btn_add_l.clicked.connect(_on_add_l)
         self.btn_del_last.clicked.connect(self.on_del_layer)
         self.btn_clear.clicked.connect(safe_clear)
 

@@ -188,7 +188,7 @@ class WelcomeGuideWidget(QWidget):
         content_layout.addWidget(mission_frame)
 
         self._on_open = on_open
-        self._recents_layout = None
+        self._recents_layout: QVBoxLayout | None = None
         if on_open is not None:
             mission_frame.hide()
             content_layout.addWidget(self._build_get_started())
@@ -368,7 +368,8 @@ class WelcomeGuideWidget(QWidget):
         if self._recents_layout is None:
             return
         while self._recents_layout.count():
-            widget = self._recents_layout.takeAt(0).widget()
+            item = self._recents_layout.takeAt(0)
+            widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.deleteLater()
         from certus.ui.certus_recent import RecentCategories, list_recent, short_label

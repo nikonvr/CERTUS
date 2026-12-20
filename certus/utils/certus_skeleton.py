@@ -54,9 +54,11 @@ DEFAULT_RADIUS_PX: Final[int] = 6
 
 
 _BLOCK_CLS = None
+from typing import Any
+
 _GROUP_CLS = None
 _OVERLAY_CLS = None
-_OVERLAYS: dict[int, object] = {}  # target widget id -> overlay
+_OVERLAYS: dict[int, Any] = {}  # target widget id -> overlay
 
 
 def _theme_colors() -> tuple[str, str, str]:

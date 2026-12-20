@@ -6,9 +6,13 @@ CERTUS-INDEX-SPLINE Excel Export Module.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:
+    from PyQt6.QtWidgets import QWidget
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS, __version__
 from certus.core.certus_metrology import ValidationStatus
@@ -23,6 +27,17 @@ from certus.utils.certus_services import IndexFitRequest, IndexFitService
 class _ExcelExportMixin:
     """Excel Export Area."""
 
+    if TYPE_CHECKING:
+        _last_result: dict[str, Any] | None
+        logger: Any
+        cb_sub: Any
+        chk_trel: Any
+        df: Any
+
+        def set_validation_status(self, status: str) -> None: ...
+        def add_validation_warning(self, message: str) -> None: ...
+        def _build_opt_config(self, *, notify: bool = False) -> Any: ...
+
     def export_excel(self, auto_export: bool = False) -> None:
         """Delegates Excel export to SplineReportBuilder."""
         if self._last_result is None:
@@ -30,7 +45,7 @@ class _ExcelExportMixin:
                 return
             from PyQt6.QtWidgets import QMessageBox
 
-            QMessageBox.warning(self, "Error", "No result to export.")
+            QMessageBox.warning(cast("QWidget", self), "Error", "No result to export.")
             return
         try:
             warnings_local: list[str] = []
@@ -86,23 +101,33 @@ class _ExcelExportMixin:
             missing_txt = ", ".join(missing_manifest_fields)
             if not auto_export:
                 QMessageBox.warning(
-                    self,
+                    cast("QWidget", self),
                     "Export blocked",
                     "Export blocked: incomplete manifest. Missing fields: " + missing_txt,
                 )
             return
 
-        summary_dict = {
+        rmse_val = float("nan")
+        d_nm_val = float("nan")
+        if isinstance(self._last_result, dict):
+            raw_rmse = self._last_result.get("rmse")
+            if raw_rmse is None:
+                raw_mse = self._last_result.get("mse", 0.0)
+                rmse_val = float(np.sqrt(max(float(raw_mse or 0.0), 0.0)))
+            else:
+                rmse_val = float(raw_rmse)
+            raw_d = self._last_result.get("d_nm")
+            if raw_d is not None:
+                d_nm_val = float(raw_d)
+        summary_dict: dict[str, Any] = {
             "Module": "INDEX_SPLINE",
-            "RMSE": float(
-                self._last_result.get("rmse", np.sqrt(max(float(self._last_result.get("mse", 0.0)), 0.0)))
-            ) if isinstance(self._last_result, dict) else float("nan"),
-            "d_nm": float(self._last_result.get("d_nm", float("nan"))) if isinstance(self._last_result, dict) else float("nan"),
+            "RMSE": rmse_val,
+            "d_nm": d_nm_val,
             "Spectrum": str(getattr(self, "_last_spectrum_path", "")),
             "Substrate": str(self.cb_sub.currentData() or self.cb_sub.currentText()),
             "T_is_ratio": bool(self.chk_trel.isChecked()),
         }
-        solution_rows = []
+        solution_rows: list[dict[str, Any]] = []
         if isinstance(self._last_result, dict):
             solution_rows.extend(
                 {"Parameter": key, "Value": str(self._last_result.get(key))}

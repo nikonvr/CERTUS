@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import logging
 from typing import Any
 
@@ -286,7 +287,7 @@ class CertusIndexSplineManualMeshMixin:
             selected_lambda_knots_nm = dlg.selected_lambda_knots()
             self._start_manual_autoshift_worker(seed_current, selected_lambda_knots_nm)
 
-        def _on_auto_repartition(mode: str) -> None:
+        def _on_auto_repartition(mode: str, *_args: object) -> None:
             if self._worker_role not in ("idle",):
                 if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
                     self._manual_knots_dialog.append_runtime_log(
@@ -354,7 +355,7 @@ class CertusIndexSplineManualMeshMixin:
                 return
             self._refresh_manual_dialog_preview(dlg, self._manual_postprocess_seed_result())
 
-        def _on_auto_clean(tolerance: float, force_clean: bool = False) -> None:
+        def _on_auto_clean(tolerance: float, force_clean: bool = False, *_args: object) -> None:
             # NaN = signal "read value from GUI widget".
             try:
                 _tol_in = float(tolerance)
@@ -513,10 +514,10 @@ class CertusIndexSplineManualMeshMixin:
 
         dlg.local_apply_requested.connect(_on_local_apply)
         dlg.auto_shift_requested.connect(_on_autoshift)
-        dlg.auto_repartition_log_requested.connect(lambda: _on_auto_repartition("log"))
-        dlg.auto_repartition_sigma_requested.connect(lambda: _on_auto_repartition("sigma"))
+        dlg.auto_repartition_log_requested.connect(functools.partial(_on_auto_repartition, "log"))
+        dlg.auto_repartition_sigma_requested.connect(functools.partial(_on_auto_repartition, "sigma"))
         dlg.auto_clean_requested.connect(_on_auto_clean)
-        dlg.force_clean_requested.connect(lambda: _on_auto_clean(float("nan"), force_clean=True))
+        dlg.force_clean_requested.connect(functools.partial(_on_auto_clean, float("nan"), force_clean=True))
         dlg.auto_add_one_requested.connect(_on_auto_add_one)
 
         def _on_recall_best_for_k(k: int) -> None:

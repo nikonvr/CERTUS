@@ -27,7 +27,7 @@ class CertusREPlotMixin:
 
     def _on_update_spectrum_y_scale_signal(self, *_args) -> None:
 
-        self._update_spectrum_y_scale()
+        self._update_spectrum_y_scale()  # type: ignore[attr-defined]
 
     def _plot_profile(
         self,
@@ -40,10 +40,10 @@ class CertusREPlotMixin:
 
         """Refractive index profile (front side only  RE without rear coating)."""
 
-        for plot_widget in self._get_plot_targets("profile", self.profile_plot):
+        for plot_widget in self._get_plot_targets("profile", self.profile_plot):  # type: ignore[attr-defined]
             plot_widget.plotItem.clear()
 
-            mats = self._get_materials()
+            mats = self._get_materials()  # type: ignore[attr-defined]
 
             if "Substrate" not in mats:
                 continue

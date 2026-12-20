@@ -340,26 +340,20 @@ class CertusRELayoutMixin:
         # Short label, full explanation in the tooltip: at 533 px this single
         # caption used to dictate the whole control panel's width.
         self.re_qwot_penalty_chk = QCheckBox("QWOT penalty")
-        self.re_qwot_penalty_chk.setToolTip("Add a QWOT penalty term to the RMSE objective.")
-
         self.re_qwot_penalty_chk.setChecked(bool(self.cfg.get("re_enable_qwot_penalty", True)))
-
         self.re_qwot_penalty_chk.setToolTip(
             "ON: displayed RMSE_facade = sqrt(RMSE_sp2 + alpha·RMSE_QWOT2) (alpha varies by phase). "
             "The solver minimizes TRF_RMS(r) (see iter logs). OFF: RMSE_facade = RMSE_sp."
         )
-
-        self.re_qwot_penalty_chk.stateChanged.connect(lambda s: self.cfg.update({"re_enable_qwot_penalty": bool(s)}))
-
+        self.re_qwot_penalty_chk.stateChanged.connect(self._on_re_qwot_penalty_changed)
         self.cfg["re_enable_qwot_penalty"] = bool(self.re_qwot_penalty_chk.isChecked())
-
         lay.addWidget(self.re_qwot_penalty_chk)
-
         self._build_re_aperture_choice(lay)
-
         self.cfg["re_beam_aperture_deg"] = float(RE_GUI_DEFAULT_BEAM_APERTURE_DEG)
-
         return c
+
+    def _on_re_qwot_penalty_changed(self, state: int) -> None:
+        self.cfg["re_enable_qwot_penalty"] = bool(state)
 
     def _build_re_excel_data_group(self) -> CertusCard:
         """Indices + lambda₀ / back face: all from the RE Excel file."""

@@ -30,7 +30,7 @@ Public API
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Final
+from typing import Any, Final
 
 DEFAULT_ICON_SIZE_PX: Final[int] = 48
 DEFAULT_TITLE: Final[str] = "No data yet"
@@ -73,7 +73,7 @@ def _build_widget_class():
             on_action: Callable[[], None] | None = None,
             icon_size_px: int = DEFAULT_ICON_SIZE_PX,
         ):
-            super().__init__(parent)
+            super().__init__(parent)  # type: ignore[arg-type]
             self.setObjectName("CertusEmptyState")
             self._on_action = on_action
             self._action_btn = None
@@ -456,7 +456,7 @@ def detach_empty_state_from(view) -> bool:
     """Remove a previously installed overlay. Returns True on success."""
     if view is None:
         return False
-    entry = _OVERLAYS.pop(id(view), None)
+    entry: Any = _OVERLAYS.pop(id(view), None)
     if entry is None:
         return False
     overlay, _watcher = entry

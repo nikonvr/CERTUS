@@ -400,7 +400,7 @@ def _njit_ir_global_mse_fused(
 class IRGlobalObjective:
     """Refinement objective for Phase 2 (>2500nm) using 13-parameter global model."""
 
-    def __init__(self, wls: np.ndarray, target_T: np.ndarray, target_R: np.ndarray, n_sub: np.ndarray, T_sub: np.ndarray, R_sub: np.ndarray, thickness: float, n_tlu_ref: Any, config: Any) -> None:
+    def __init__(self, wls: np.ndarray, target_T: np.ndarray | None, target_R: np.ndarray | None, n_sub: np.ndarray, T_sub: np.ndarray, R_sub: np.ndarray, thickness: float, n_tlu_ref: Any, config: Any) -> None:
 
         self.wls = wls.astype(np.float64)
 

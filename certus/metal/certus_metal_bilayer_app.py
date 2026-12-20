@@ -324,11 +324,11 @@ class BeamAnalysisWorker(QObject):
 
     """
 
-    finished = pyqtSignal(dict)
+    finished = pyqtSignal(dict)  # type: ignore[call-arg]
 
-    progress = pyqtSignal(int, int, float)  # current, total, current_best_mse
+    progress = pyqtSignal(int, int, float)  # type: ignore[call-arg]  # current, total, current_best_mse
 
-    error = pyqtSignal(str)
+    error = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, params, optimal_solution, optimal_mse, step_nm=0.5, mse_tolerance=0.1):
 

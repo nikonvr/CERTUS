@@ -264,8 +264,14 @@ class OptimizationWorker(MetalOptimizationWorker):
                         self.progress.emit(payload)
                     return callback
 
+                def _objective(x: np.ndarray, _args: tuple = args_for_objective) -> float:
+                    return global_objective_function(x, *_args)
+
+                def _progress_log(msg: str, _k: int = k) -> None:
+                    logging.getLogger("CERTUS.METAL.SINGLE").info("GLOBAL_OPT(PGlobal) K=%d %s", _k, msg)
+
                 result = run_pglobal_optimization(
-                    lambda x, _args=args_for_objective: global_objective_function(x, *_args),
+                    _objective,
                     bounds,
                     x0=current_x0,
                     max_iter=iter_per_step,
@@ -273,7 +279,7 @@ class OptimizationWorker(MetalOptimizationWorker):
                     workers=int(p.get("workers", 1)),
                     stop_event=self._stop_event,
                     callback=make_callback(step_idx, total_steps),
-                    progress_logger=lambda msg, _k=k: logging.getLogger("CERTUS.METAL.SINGLE").info("GLOBAL_OPT(PGlobal) K=%d %s", _k, msg),
+                    progress_logger=_progress_log,
                     ultra_wide=bool(p.get("ultra_wide", False)),
                     config=cfg,
                     skip_polish=(k < target_num_knots),
@@ -325,11 +331,11 @@ class BeamAnalysisWorker(QObject):
 
     """
 
-    finished = pyqtSignal(dict)
+    finished = pyqtSignal(dict)  # type: ignore[call-arg]
 
-    progress = pyqtSignal(int, int, float)  # step, total, best_mse
+    progress = pyqtSignal(int, int, float)  # type: ignore[call-arg]  # step, total, best_mse
 
-    error = pyqtSignal(str)
+    error = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, params, optimal_solution, optimal_mse, step_nm=0.5, mse_tolerance=0.1):
 

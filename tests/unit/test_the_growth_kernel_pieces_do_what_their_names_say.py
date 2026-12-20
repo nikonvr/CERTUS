@@ -395,7 +395,7 @@ def test_smoothing_alone_reads_the_default_grid_of_a_eighth_of_a_nanometre() -> 
     nominal = [50.0, 60.0]
 
     default = _fine(nominal, 1, 0, dd=0.0)
-    explicit = _fine(nominal, 1, 0, dd=0.125)
+    explicit = _fine(nominal, 1, 0, dd=RATE_TURN_NM)
 
     assert default[2:] == explicit[2:]
     np.testing.assert_array_equal(default[0], explicit[0])
@@ -954,9 +954,9 @@ def test_a_rate_layer_is_laid_for_at_least_one_turn() -> None:
 
 def test_the_thickness_of_a_rate_layer_is_rounded_to_a_whole_turn() -> None:
     nominal = NOMINAL_RATE.copy()
-    nominal[4] = 50.075  # 400.6 turns at A = 1: rounded to the nearest turn, not cut down
+    nominal[4] = 300.6 * RATE_TURN_NM  # 50.10 nm = 300.6 turns at A = 1 (180 rpm): rounded to the nearest turn, not cut down
 
-    assert _rate(4, [50.0, 80.0, 50.0, 80.0, 0.0, 0.0], nominal=nominal) == (True, pytest.approx(401 * RATE_TURN_NM))
+    assert _rate(4, [50.0, 80.0, 50.0, 80.0, 0.0, 0.0], nominal=nominal) == (True, pytest.approx(301 * RATE_TURN_NM))
 
 
 # =============================================================================

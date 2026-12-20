@@ -172,7 +172,7 @@ class PlotManager:
 
             # =====================================================================
 
-            sections = [
+            sections: list[dict[Any, Any]] = [
                 {
                     "title": "Pareto Front - Panel of optimized designs",
                     "type": "text",
@@ -1058,8 +1058,8 @@ class PlotManager:
 
         rmse = data.get("rmse")
         import numpy as np
-        rmse_valid = rmse is not None and not np.isnan(rmse)
 
+        rmse_valid = rmse is not None and not np.isnan(rmse)
         evals = data.get("evals", 0) + getattr(self.ui, "accumulated_evals", 0)
 
         is_global_best = bool(data.get("is_global_best", False))
@@ -1109,12 +1109,11 @@ class PlotManager:
 
         rmse = data.get("rmse")
         import numpy as np
-        rmse_valid = rmse is not None and not np.isnan(rmse)
 
         evals = data.get("evals", 0) + getattr(self.ui, "accumulated_evals", 0)
 
 
-        if rmse_valid:
+        if rmse is not None and not np.isnan(rmse):
             workflow_best = getattr(self.ui, "_workflow_best_rmse", float("inf"))
 
             is_improved = rmse < workflow_best

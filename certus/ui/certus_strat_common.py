@@ -9,7 +9,7 @@ try:
     from PyQt6.QtSvgWidgets import QSvgWidget
 
 except ImportError:
-    QSvgWidget = None
+    QSvgWidget = None  # type: ignore[assignment,misc]
 
 
 

@@ -177,7 +177,7 @@ class DesignOrchestrator:
 
         self.ui._initial_cleared = False
         
-        print("DEBUG: _on_optim_done ENTERED. d.ok =", d.get("ok", False))
+        logging.debug("_on_optim_done ENTERED. d.ok = %s", d.get("ok", False))
 
         if getattr(self.ui, "_workflow_stopped", False):
             self.ui._handle_stopped_workflow_result(d)
@@ -187,7 +187,7 @@ class DesignOrchestrator:
         if not d.get("ok", False):
             error_msg = d.get("error", "Unknown reason.")
             self.ui.log(f"Optimization stopped or failed: {error_msg}", "ERROR")
-            print("DEBUG: _on_optim_done ERROR:", error_msg)
+            logging.debug("_on_optim_done ERROR: %s", error_msg)
             
             # UX: Guided error message
             if hasattr(self.ui, "show_error_dialog"):

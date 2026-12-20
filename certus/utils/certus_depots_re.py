@@ -78,11 +78,11 @@ def re_workbook_sheets(
     n_ref = float(np.interp(lambda_ref, wl, n))
     qwot = 4.0 * n_ref * float(reference["d_nm"]) / lambda_ref
 
-    measurement = [["Wavelength, nm", *[title for title, _values in columns]]]
+    measurement: list[list[Any]] = [["Wavelength, nm", *[title for title, _values in columns]]]
     measurement += [[float(w), *[float(values[keep][i]) for _title, values in columns]] for i, w in enumerate(wl)]
-    design = [["lambda", lambda_ref, str(reference["substrat"])], [qwot]]
+    design: list[list[Any]] = [["lambda", lambda_ref, str(reference["substrat"])], [qwot]]
     # RE reads two materials (H and L); the single layer is H, and L repeats it so that both columns are physical.
-    index = [["lambda (nm)", f"n_{material}", f"k_{material}", f"n_{material}_L", f"k_{material}_L"]]
+    index: list[list[Any]] = [["lambda (nm)", f"n_{material}", f"k_{material}", f"n_{material}_L", f"k_{material}_L"]]
     index += [[float(w), float(n[i]), float(k[i]), float(n[i]), float(k[i])] for i, w in enumerate(wl)]
     return {"measurement": measurement, "design": design, "index": index}
 

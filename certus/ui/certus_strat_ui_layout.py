@@ -412,7 +412,10 @@ class CertusStratLayoutMixin:
         self.status_bar.addPermanentWidget(self.progress_bar)
 
         if getattr(self, "_log_panel", None):
-            self._log_panel.copied.connect(lambda: self.status_label.setText(CERTUS_UI_STRINGS["logs_copied"]))
+            def _on_logs_copied(*_args: object) -> None:
+                self.status_label.setText(CERTUS_UI_STRINGS["logs_copied"])
+
+            self._log_panel.copied.connect(_on_logs_copied)
 
     def _create_design_tab(self) -> None:
 
@@ -974,7 +977,10 @@ class CertusStratLayoutMixin:
 
         self.btn_open_reports.setToolTip("Open the folder containing HTML/Excel reports")
 
-        self.btn_open_reports.clicked.connect(lambda: open_file_explorer(get_resource_path("reports")))
+        def _on_open_reports(*_args: object) -> None:
+            open_file_explorer(get_resource_path("reports"))
+
+        self.btn_open_reports.clicked.connect(_on_open_reports)
 
         report_layout.addWidget(self.btn_open_reports)
 

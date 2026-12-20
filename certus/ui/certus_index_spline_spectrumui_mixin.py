@@ -265,11 +265,17 @@ class CertusIndexSplineSpectrumUIMixin:
 
         act_show = menu.addAction("Show n, k, T (model) at clicked point…")
 
-        act_show.triggered.connect(lambda *_, vx=view_x, vy=view_y: self._spectrum_show_theory_probe_dialog(vx, vy))
+        def _on_show_probe(*_args: object, vx: float = view_x, vy: float = view_y) -> None:
+            self._spectrum_show_theory_probe_dialog(vx, vy)
+
+        act_show.triggered.connect(_on_show_probe)
 
         act_copy = menu.addAction("Copy λ, n, k, d, T (R) model at point — TSV")
 
-        act_copy.triggered.connect(lambda *_, vx=view_x, vy=view_y: self._spectrum_copy_theory_probe_tsv(vx, vy))
+        def _on_copy_probe(*_args: object, vx: float = view_x, vy: float = view_y) -> None:
+            self._spectrum_copy_theory_probe_tsv(vx, vy)
+
+        act_copy.triggered.connect(_on_copy_probe)
 
     def _spectrum_show_theory_probe_dialog(self, view_x: float, view_y: float) -> None:
 

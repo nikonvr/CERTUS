@@ -194,7 +194,7 @@ def _build_palette_class():
     q = _lazy_qt()
     Qt = q["Qt"]
 
-    class CertusCommandPalette(q["QDialog"]):  # type: ignore[name-defined]
+    class CertusCommandPalette(q["QDialog"]):
         """Modal command palette. Instantiate fresh on each open.
 
         Usage::

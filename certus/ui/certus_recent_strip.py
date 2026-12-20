@@ -87,7 +87,7 @@ def _build_strip_class():
             title: str | None = "Recent:",
             on_open: Callable[[str], None] | None = None,
         ):
-            super().__init__(parent)
+            super().__init__(parent)  # type: ignore[arg-type]
             self._category = category
             self._limit = max(1, min(int(limit), STRIP_MAX_ITEMS))
             self._on_open = on_open

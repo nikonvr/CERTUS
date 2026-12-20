@@ -197,9 +197,9 @@ class _PlotDragFilter(QObject):
         drag_p = self._physical_index(self._drag_j) if self._drag_j is not None else None
         self._sizes_cb(self._kind, phys, drag_p)
 
-    def eventFilter(self, obj: QObject, ev: QEvent) -> bool:
+    def eventFilter(self, obj: QObject | None, ev: QEvent | None) -> bool:
         try:
-            if obj is not self._vp:
+            if obj is not self._vp or ev is None:
                 return False
             et = ev.type()
             if et == QEvent.Type.MouseButtonPress:

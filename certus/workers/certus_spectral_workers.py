@@ -48,8 +48,8 @@ calc_spectrum_full_exact = calc_spectrum_full_exact_wrapper
 class WarmupWorker(QThread):
     """JIT compilation warmup thread"""
 
-    finished = pyqtSignal()
-    progress_snapshot = pyqtSignal(object)
+    finished = pyqtSignal()  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
 
     def run(self) -> None:
 
@@ -112,7 +112,7 @@ class WarmupWorker(QThread):
 class DetachedTableWindow(QDialog):
     """Detached window for layer table"""
 
-    finished = pyqtSignal()
+    finished = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, table, parent=None) -> None:
 
@@ -128,7 +128,7 @@ class DetachedTableWindow(QDialog):
 
         self.resize(500, 600)
 
-        self.layout = QVBoxLayout(self)
+        self.layout = QVBoxLayout(self)  # type: ignore[method-assign]
 
         self.table = table
 
@@ -283,8 +283,8 @@ def _build_eval_worker_result(
     ts_optim: np.ndarray,
     rmse: float | None,
     oblique_mode: bool,
-    spectra_vis: dict[str, Any],
-    spectra_optim: dict[str, Any],
+    spectra_vis: dict[Any, Any],
+    spectra_optim: dict[Any, Any],
     oblique_tgts: Any,
 ) -> EvalWorkerResult:
     """Build EvalWorkerResult DTO from runtime outputs."""
@@ -350,7 +350,7 @@ def _build_optim_stacks(
     stack: list[Any],
     n_sub_opt: np.ndarray,
     wls_optim: np.ndarray,
-    complex_dtype: np.dtype,
+    complex_dtype: np.dtype[Any] | type[Any],
     apply_re_index_fn: Any,
     stack_back: list[Any],
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -406,7 +406,7 @@ def _build_back_stack_arrays(
     mats_map: dict[str, np.ndarray],
     stack_back: list[Any],
     wls_len: int,
-    complex_dtype: np.dtype,
+    complex_dtype: np.dtype[Any] | type[Any],
 ) -> np.ndarray:
     """Build transposed backside refractive-index stack array or empty shape."""
     if not (len(stack_back) > 0):
@@ -418,7 +418,7 @@ def _build_back_thickness_array(
     cfg: dict[str, Any],
     *,
     has_back_stack: bool,
-    float_dtype: np.dtype,
+    float_dtype: np.dtype[Any] | type[Any],
 ) -> np.ndarray:
     """Build backside thickness vector or empty fallback."""
     if has_back_stack:
@@ -426,7 +426,7 @@ def _build_back_thickness_array(
     return np.zeros(0, dtype=float_dtype)
 
 
-def _build_front_thickness_array(cfg: dict[str, Any], float_dtype: np.dtype) -> np.ndarray:
+def _build_front_thickness_array(cfg: dict[str, Any], float_dtype: np.dtype[Any] | type[Any]) -> np.ndarray:
     """Build front-side thickness vector."""
     return np.ascontiguousarray(cfg["ep"], dtype=float_dtype)
 
@@ -444,7 +444,7 @@ def _build_front_stack_arrays(
     stack: list[Any],
     n_sub: np.ndarray,
     wls: np.ndarray,
-    complex_dtype: np.dtype,
+    complex_dtype: np.dtype[Any] | type[Any],
     apply_re_index_fn: Any,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Build transposed front stack and possibly adjusted substrate array."""
@@ -465,7 +465,7 @@ def _build_material_nk_map(mats: dict[str, Any], wls: np.ndarray) -> dict[str, n
     }
 
 
-def _resolve_eval_wavelength_grids(cfg: dict[str, Any], float_dtype: np.dtype) -> tuple[np.ndarray, np.ndarray]:
+def _resolve_eval_wavelength_grids(cfg: dict[str, Any], float_dtype: np.dtype[Any] | type[Any]) -> tuple[np.ndarray, np.ndarray]:
     """Resolve VIS and OPT wavelength grids as contiguous arrays."""
     wls_vis = np.ascontiguousarray(cfg["wls_vis"], dtype=float_dtype)
     wls_optim = np.ascontiguousarray(cfg["wls_optim"], dtype=float_dtype)

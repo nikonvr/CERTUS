@@ -50,23 +50,23 @@ from certus.utils.certus_strat_context import (
 
 
 # Dynamic imports from robustness to prevent circular dependencies
-def _test_strategy_robustness_task(*args, **kwargs) -> Any:
+def _test_strategy_robustness_task(*args: Any, **kwargs: Any) -> Any:
     from certus.core.certus_strat_robustness import _test_strategy_robustness_task as task_fn
     return task_fn(*args, **kwargs)
 
-def _calculate_strategy_spectral_resolution(*args, **kwargs) -> Any:
+def _calculate_strategy_spectral_resolution(*args: Any, **kwargs: Any) -> Any:
     from certus.core.certus_strat_robustness import _calculate_strategy_spectral_resolution as res_fn
     return res_fn(*args, **kwargs)
 
-def _parse_noise_factors(*args, **kwargs) -> Any:
+def _parse_noise_factors(*args: Any, **kwargs: Any) -> Any:
     from certus.core.certus_strat_robustness import _parse_noise_factors as parse_fn
     return parse_fn(*args, **kwargs)
 
-def _attach_slit_profiles(*args, **kwargs) -> Any:
+def _attach_slit_profiles(*args: Any, **kwargs: Any) -> Any:
     from certus.core.certus_strat_robustness import _attach_slit_profiles as attach_fn
     return attach_fn(*args, **kwargs)
 
-def _elite_rate_candidates(*args, **kwargs) -> Any:
+def _elite_rate_candidates(*args: Any, **kwargs: Any) -> Any:
     from certus.core.certus_strat_robustness import _elite_rate_candidates as candidates_fn
     return candidates_fn(*args, **kwargs)
 
@@ -385,13 +385,13 @@ def _should_skip_consensus_registration(seed_scores: list[float]) -> bool:
     """Return True when candidate has no consensus scores to register."""
     return not _has_consensus_seed_scores(seed_scores)
 
-def _log_consensus_seed_failure(*, logger, sid: str, seed: int, error: Exception) -> None:
+def _log_consensus_seed_failure(*, logger: Any, sid: str, seed: int, error: Exception) -> None:
     """Log one consensus seed re-score failure."""
     logger.warning(f"[ROBUSTNESS] Consensus re-score failed for strategy {sid} seed={seed}: {error}")
 
 def _log_consensus_rescore_summary(
     *,
-    logger,
+    logger: Any,
     consensus_map: dict[str, dict[str, Any]],
     results_in: list[dict[str, Any]],
     stage_tag: str,
@@ -404,7 +404,7 @@ def _log_consensus_rescore_summary(
 
 def _log_consensus_ranking_enabled(
     *,
-    logger,
+    logger: Any,
     stage_tag: str,
     top_k_eval: int,
     consensus_seeds: list[int],

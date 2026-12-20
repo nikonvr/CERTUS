@@ -107,7 +107,7 @@ class CertusStratStackProgressWidget(QWidget):
     """Central dynamic panel showing the optical stack being analysed in Phase A."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        super().__init__(parent)  # type: ignore[arg-type]
         self.layer_cards: list[LayerCard] = []
         self._total_layers = 0
         self._current_layer = 0
@@ -187,8 +187,9 @@ class CertusStratStackProgressWidget(QWidget):
         # Remove the final stretch temporarily
         while self.layers_layout.count():
             item = self.layers_layout.takeAt(0)
-            if item.widget():
-                item.widget().deleteLater()
+            w = item.widget() if item is not None else None
+            if w is not None:
+                w.deleteLater()
 
         row_count = table.rowCount()
         self._total_layers = row_count
@@ -238,7 +239,9 @@ class CertusStratStackProgressWidget(QWidget):
                 card.set_state("active")
                 # Smart auto-scroll centred on the active layer
                 try:
-                    target_y = card.pos().y() + card.height() // 2 - self.scroll_area.viewport().height() // 2
+                    vp = self.scroll_area.viewport()
+                    vp_h = vp.height() if vp is not None else 0
+                    target_y = card.pos().y() + card.height() // 2 - vp_h // 2
                     v_bar = self.scroll_area.verticalScrollBar()
                     if v_bar:
                         v_bar.setValue(max(0, target_y))

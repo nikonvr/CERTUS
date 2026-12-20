@@ -320,7 +320,10 @@ def setup_beam_analysis_thread(app, worker) -> QThread:
     worker.moveToThread(thread)
     thread.started.connect(worker.run)
 
-    worker.progress.connect(lambda cur, tot, best: getattr(app, "field_opt_status", app.status_label).setText(_format_beam_status(cur, tot, best)))
+    def _on_beam_progress(cur: Any, tot: Any, best: Any) -> None:
+        getattr(app, "field_opt_status", app.status_label).setText(_format_beam_status(cur, tot, best))
+
+    worker.progress.connect(_on_beam_progress)
     worker.finished.connect(app.on_beam_finished)
     worker.error.connect(app._on_beam_error)
     # Proper cleanup to avoid memory leaks
@@ -360,15 +363,15 @@ def teardown_beam_thread(app, stats) -> None:
 class MetalOptimizationWorker(QObject):
     """Base Optimization Worker for METAL applications"""
 
-    finished = pyqtSignal(dict)
+    finished = pyqtSignal(dict)  # type: ignore[call-arg]
 
-    progress = pyqtSignal(dict)
+    progress = pyqtSignal(dict)  # type: ignore[call-arg]
 
-    progress_snapshot = pyqtSignal(object)
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
 
-    error = pyqtSignal(str)
+    error = pyqtSignal(str)  # type: ignore[call-arg]
 
-    stats_update = pyqtSignal(str, int)
+    stats_update = pyqtSignal(str, int)  # type: ignore[call-arg]
 
     def __init__(self, params) -> None:
 

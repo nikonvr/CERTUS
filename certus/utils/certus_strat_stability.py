@@ -52,8 +52,11 @@ def _top5_ids(entry: dict[str, Any]) -> set[int]:
     for item in top5:
         if not isinstance(item, dict):
             continue
+        raw_id = item.get("id")
+        if raw_id is None:
+            continue
         try:
-            ids.add(int(item.get("id")))
+            ids.add(int(raw_id))
         except (TypeError, ValueError, AttributeError):
             continue
     return ids

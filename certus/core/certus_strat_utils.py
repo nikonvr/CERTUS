@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     import numpy as np
 _validate_phase_a_bridge_lock = threading.Lock()
 
-def _validate_candidates_phase_a(*args, **kwargs) -> Any:
+def _validate_candidates_phase_a(*args: Any, **kwargs: Any) -> Any:
     """Compatibility bridge for tests monkeypatching STRAT kernel symbols.
 
     ``certus_strat_service._validate_candidates_phase_a`` resolves kernels from

@@ -47,9 +47,9 @@ class CertusSubstratePresenter:
     def __init__(self, view: SubstrateIndexView):
         self.view = view
         self.df: pd.DataFrame | None = None
-        self.last_run_manifest = None
+        self.last_run_manifest: dict[Any, Any] | None = None
         self.validation_status = "OK"
-        self.validation_warnings = []
+        self.validation_warnings: list[Any] = []
         self.last_loaded_measurement_path = ""
 
     def calculate_index(self, df: pd.DataFrame, fit_range: tuple[float, float], sellmeier_settings: dict[str, Any]) -> None:

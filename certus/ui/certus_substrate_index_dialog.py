@@ -2,6 +2,7 @@
 
 import functools
 import logging
+from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -118,7 +119,7 @@ class IndexTableDialog(QDialog):
             f"border-radius: 8px; padding: 10px; color: {CertusTheme.TEXT_MAIN};"
         )
 
-        self.raw_items = []
+        self.raw_items: list[Any] = []
         self._series_quality: dict[str, dict[str, float | str]] = {}
         self._series_order = list(n_results_raw.keys())
         self._last_table_summary = []
@@ -271,16 +272,16 @@ class IndexTableDialog(QDialog):
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         table.setWordWrap(False)
-        table.verticalHeader().setVisible(False)
+        vh = table.verticalHeader()
+        if vh is not None:
+            vh.setVisible(False)
 
         _hh = table.horizontalHeader()
-
-        for _c in range(len(col_names)):
-            _hh.setSectionResizeMode(_c, QHeaderView.ResizeMode.Interactive)
-
-        _hh.setMinimumSectionSize(72)
-
-        _hh.setStretchLastSection(False)
+        if _hh is not None:
+            for _c in range(len(col_names)):
+                _hh.setSectionResizeMode(_c, QHeaderView.ResizeMode.Interactive)
+            _hh.setMinimumSectionSize(72)
+            _hh.setStretchLastSection(False)
 
         self.table = table
 

@@ -410,6 +410,6 @@ def secure_get_open_file_names(*args, **kwargs):
 
 
 # Assign to static/class methods
-QFileDialog.getOpenFileName = secure_get_open_file_name
-QFileDialog.getSaveFileName = secure_get_save_file_name
-QFileDialog.getOpenFileNames = secure_get_open_file_names
+QFileDialog.getOpenFileName = secure_get_open_file_name  # type: ignore[method-assign]
+QFileDialog.getSaveFileName = secure_get_save_file_name  # type: ignore[method-assign]
+QFileDialog.getOpenFileNames = secure_get_open_file_names  # type: ignore[method-assign]

@@ -498,6 +498,26 @@ LEVIERS: tuple[Levier, ...] = (
         reserve="0 = pas de regle. Meme mecanisme que `rate_min_layer`. Se pose par la configuration JSON, sans widget.",
     ),
     Levier(
+        cle="rate_max_physical_thickness_nm",
+        libelle="Regle d'operateur : Rate seulement si l'epaisseur physique d est au plus cette valeur (nm)",
+        defaut=0,
+        genre="float",
+        statut=NON_MESURE,
+        mesure="Regle physique TOMS/HELIOS pour limiter Rate aux couches fines (ex. <= 15 nm sur MD498), en complement de "
+               "`rate_max_optical_thickness_nm`. STRAT natif avec la regle : a mesurer.",
+        reserve="0 = pas de regle (defaut C1). Exige `p_thick_nominal` dans params. Se pose par la configuration JSON.",
+    ),
+    Levier(
+        cle="rate_require_preceding_optical",
+        libelle="Garde-fou TOMS : exiger au moins une couche optique prealable du meme materiau avant Rate",
+        defaut=False,
+        genre="bool",
+        statut=NON_MESURE,
+        mesure="Exigence formelle de Buhler TOMS v1.9.10 (erreur NoPrecedingStepsForAverageRateCalculation) verifiee sur "
+               "MD498 et LeyboldProcess.xsd : la moyenne PLC RateContol requiert au moins 1 couche optique precedente du materiau.",
+        reserve="False = comportement C1 historique ; True = obligatoire pour toute recette exportee en .LPR sous TOMS.",
+    ),
+    Levier(
         cle="rate_max_fraction",
         libelle="Regle d'operateur : part maximale des couches posees en Rate",
         defaut=0,

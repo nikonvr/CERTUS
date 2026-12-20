@@ -541,11 +541,12 @@ def _finalize_spectral_rmse_mesh_polish_and_best(out: dict[str, Any]) -> None:
     )
 
     if out.get("spectral_rmse_global_best_label") is not None:
+        _gbest_val = out.get("spectral_rmse_global_best_value")
         log.info(
             "INDEX_SPLINE [SPECTRAL RMSE GLOBAL] -> Global best among solver and polished models: "
             "%s = %.8f - source=%s",
             str(out.get("spectral_rmse_global_best_label")),
-            float(out.get("spectral_rmse_global_best_value")),
+            float(_gbest_val) if _gbest_val is not None else float("nan"),
             str(out.get("spectral_rmse_global_best_source")),
         )
 

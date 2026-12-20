@@ -136,6 +136,16 @@ def check_liens(p: Path, s: str) -> list[str]:
             continue
         chemin = (p.parent / cible).resolve()
         if not chemin.exists() and not (ROOT / cible).exists():
+            # Externalized reports/ archive (sibling CERTUS-reports repo): check sibling when present,
+            # and skip only if neither local reports/ nor CERTUS-reports exists (e.g. clean CI clone).
+            reports_root = (ROOT / "reports").resolve()
+            if chemin.is_relative_to(reports_root):
+                rel_rep = chemin.relative_to(reports_root)
+                sibling = ROOT.parent / "CERTUS-reports"
+                if (sibling / rel_rep).exists():
+                    continue
+                if not reports_root.is_dir() and not sibling.is_dir():
+                    continue
             ligne = s[:m.start()].count("\n") + 1
             out.append(f"{p.relative_to(ROOT)}:{ligne}  LIEN MORT  {cible}")
     return out

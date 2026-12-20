@@ -410,7 +410,7 @@ class TransmissionVsThicknessWindow(CertusWindowSpyMixin, QMainWindow):
 
         num_layers = len(p_thick_nominal)
 
-        layer_stats = [None] * num_layers
+        layer_stats: list[Any] = [None] * num_layers
 
         try:
             results_per_noise = strategy_result.get("results_per_noise", [])

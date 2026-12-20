@@ -10,7 +10,7 @@ from certus.ui.certus_ui import CertusTheme, set_certus_window_icon
 
 
 class PopOutWindow(CertusWindowSpyMixin, QMainWindow):
-    closed_signal = pyqtSignal()
+    closed_signal = pyqtSignal()  # type: ignore[call-arg]
 
     def closeEvent(self, event) -> None:
         self.closed_signal.emit()

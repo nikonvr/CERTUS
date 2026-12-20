@@ -859,6 +859,7 @@ class SplinePWLObjective:
         # Pre-cache interpolation mode + matrix (avoids per-eval string
         # parsing, np.asarray, and LRU lookup overhead)
         _mode = str(cfg.nk_profile_interp or "smooth").strip().lower()
+        self._interp_mat: np.ndarray | None
         if _mode == "smooth" and self._K >= 4:
             self._interp_mat = _cached_cubic_interp_matrix(self.sigma_k, self.sig_f)
             self._interp_mode = "smooth"
@@ -1349,7 +1350,7 @@ class SplinePWLObjective:
         # as K >= 4 (cf. line 860) — the forward model interpolates by cubic matrix
         # (line 245, mat @ v) : the factor was thus evaluated at the wrong place, and the
         # bound masks dn_mask/dk_mask were tested on the wrong values.
-        if mode == "smooth":
+        if mode == "smooth" and S_mat is not None:
             n_unc = S_mat @ n_n
             L_lam_v = S_mat @ L_n
         else:
@@ -1377,7 +1378,7 @@ class SplinePWLObjective:
             grad_n_lam[:] = chain_n
             grad_k_lam[:] = chain_k
 
-        if mode == "smooth":
+        if mode == "smooth" and S_mat is not None:
             grad[1 : 1 + k_nodes] += S_mat.T @ grad_n_lam
             grad[1 + k_nodes : 1 + 2 * k_nodes] += S_mat.T @ grad_k_lam
 

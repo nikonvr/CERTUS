@@ -68,7 +68,9 @@ def show_load_summary_dialog(parent, title: str, plain_text: str) -> None:
 
     row = QHBoxLayout()
     btn_copy = QPushButton("Copy summary")
-    btn_copy.clicked.connect(functools.partial(QApplication.clipboard().setText, plain_text))
+    clipboard = QApplication.clipboard()
+    if clipboard is not None:
+        btn_copy.clicked.connect(functools.partial(clipboard.setText, plain_text))
     btn_close = QPushButton("Close")
     btn_close.clicked.connect(dlg.close)
     row.addWidget(btn_copy)

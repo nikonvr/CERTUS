@@ -300,6 +300,8 @@ def test_the_definition_perimeter_is_reviewed():
     }
 
     expected = {"certus_physics"} | {
-        f"certus/{path.name}" for path in (ROOT / "certus").iterdir() if path.is_dir() and any(path.rglob("*.py"))
+        f"certus/{path.name}"
+        for path in (ROOT / "certus").iterdir()
+        if (path.is_dir() and any(path.rglob("*.py"))) or (path.is_file() and path.suffix == ".py")
     }
     assert zones == expected, f"définitions : {sorted(zones)} ; paquets runtime : {sorted(expected)}"

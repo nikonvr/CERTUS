@@ -5,6 +5,18 @@ from certus.domain.constants import TWO_PI
 
 NON_MONOTONIC_MODE_ATTENUATE = 0
 NON_MONOTONIC_MODE_REJECT = 1
+from certus.physics.certus_strat_toms import (
+    TPFKT_ABSOLUTE,
+    TPFKT_BACKWARD_2,
+    TPFKT_FORWARD_2,
+    TPFKT_OFFSET,
+    _rate_layer_thickness,
+    _toms_anchors_from_tp_counts,
+    _toms_arming_hysteresis,
+    _toms_detection_hysteresis,
+    _toms_target_level,
+    _unpack_toms_params,
+)
 from certus.physics.certus_substrate_absorption import K_MAX_LAYER_BACKSIDE, K_MAX_SUBSTRATE_BACKSIDE
 
 # ── NON-TERMINATING DEPOSITION SENTINELS, DECOMPOSED BY CAUSE ────────────────
@@ -21,11 +33,9 @@ from certus.physics.certus_substrate_absorption import K_MAX_LAYER_BACKSIDE, K_M
 # The three diagnostic causes correspond to:
 # CRASH_LEVEL_UNREACHABLE answers "is target level reachable?",
 # CRASH_TP_MISCOUNT answers "do we count expected turning points?".
-#: Thickness deposited in ONE turntable revolution: 0.125 nm at 0.5 nm/s and 4 Hz
-#: (9bis-1). Rate mode counts turns, so a commanded thickness is quantised to a
-#: multiple of this -- which IS the U(0, 0.125 nm) stopping law of 9bis-7,
-#: appearing on its own with no parameter to pose.
-RATE_TURN_NM: float = 0.125
+#: Thickness deposited in ONE turntable revolution: 0.5 / 3.0 (~0.1667 nm) at 0.5 nm/s and 3 Hz (180 rpm).
+#: Rate mode counts turns, so a commanded thickness is quantised to a multiple of this.
+RATE_TURN_NM: float = 0.5 / 3.0
 
 #: Amplitude of the PHOTOMETRIC CURVATURE, in T units, at its maximum (T = 0.5).
 #:
@@ -159,7 +169,7 @@ def detect_turning_points(
     extremum of the other kind because noise moved its first reading.
 
         The bare substrate is a turning point: dT/dd = 0 at d = 0, so the signal leaves it
-        quadratically. On the machine grid (one reading every 0.125 nm) the first readings
+        quadratically. On the machine grid (one reading every ``RATE_TURN_NM``, ~0.1667 nm at 180 rpm) the first readings
         of layer 0 stay within the noise of the start for several nanometres, and the
         running maximum moves onto one of them. With the direction unknown, that reading
         is then DECLARED as a maximum when the signal has fallen by the threshold -- on top
@@ -864,108 +874,35 @@ def _level_reachability(Ts_r: np.ndarray, n_tot: int, n_hist: int, idx_nom_stop:
     return margin_level, level_reached
 
 
-# ---- RATE MODE (14, A24) -------------------------------------------------
-#
-# The machine stops watching and counts turntable revolutions instead. It needs a
-# deposition rate to convert a thickness into a number of turns, and 👤 settled how
-# it gets one (2026-08-11):
-#
-#   Q2  Rate is FORBIDDEN until a layer of this material has been deposited under
-#       photometric control -- without one there is no measured rate at all.
-#   Q4  the estimate AVERAGES over every previous OPTICALLY DEPOSITED layer of the
-#       material.
-#
-# 🔴 Q3 SAID THE OPPOSITE AND IT WAS WRONG -- corrected 2026-08-19 on 👤's instruction:
-# *"the rate is only computed with the optically deposited layers"*. It used to read
-# "it CHAINS: the last deposited layer is a reference, Rate ones included", and Rate
-# layers were indeed counted.
-#
-# 🔑 WHY IT MATTERED, AND IT IS NOT COSMETIC. A Rate layer comes out at d_real = d_nom/A
-# BY CONSTRUCTION, so its own ratio d_nom/d_real is exactly A -- the running average
-# itself. Feeding it back changed nothing in the VALUE of A while incrementing `n_ref`:
-# the pool grew with entries carrying ZERO information. Every accuracy claim resting on
-# the 1/sqrt(n) law was therefore overstated as soon as a Rate layer entered the pool,
-# and a long Rate tail inflated `n_ref` without improving anything at all.
-#
-# ⚠️ The physical consequence stays, and it is the right one: inside a Rate tail the
-# estimate is FROZEN at its value on entering the tail, because no new optical layer of
-# that material is ever deposited again. Every layer of the tail inherits the SAME
-# relative error, correlated, which never averages out. That is now visible in `n_ref`
-# instead of being hidden by it.
-#
-# 🔑 sigma_rate IS NOT A PARAMETER. The machine compares turns observed against the
-# thickness it BELIEVES it deposited -- the nominal one, since nothing told it
-# otherwise -- and the simulator holds both numbers. So its estimate is reproduced,
-# not replaced by a draw. There is nothing to tune here.
-#
-#   layer k, deposited under POEM: real d_real_k, so n_k = d_real_k / q turns,
-#   while the machine believes d_nom_k. Its rate estimate is v.d_nom_k/d_real_k.
-#   Averaged:  v_hat = v . mean_k(d_nom_k / d_real_k) = v . A
-#   Rate layer i: it commands round(d_nom_i / (A.q)) turns, hence
-#
-#       d_real_i = round(d_nom_i / (A.q)) . q
-#
-# 📏 Without the rounding this is d_nom_i / A, i.e. the HARMONIC MEAN of the
-# previous ratios -- so averaging divides the inherited scatter by sqrt(n): 2,0 %
-# at one reference layer, 0,41 % at twenty-four (measured 2026-08-11). The Rate
-# gets steadily more accurate deeper into the stack.
-# ⚠️ n counts OPTICAL reference layers only (see the Q3 correction above), so in a
-# Rate tail it stops growing at the tail entry and the 1/sqrt(n) gain stops with it.
-#
-# ⚠️ THE ROUNDING IS NEGLIGIBLE AND NOTHING SHOULD BE BUILT ON IT -- 👤 2026-08-19:
-# *"we do not take the rounding into account, it is of a higher order"*. An earlier version
-# of this comment claimed the rounding "IS 9bis-7's U(0, 0.125 nm) stopping law,
-# appearing on its own with no parameter to pose". That was an over-claim: 0.125 nm on
-# a layer of ~100 nm is 1.2e-3 relative, against an inherited scatter of 2e-2 at one
-# reference layer -- more than an order of magnitude below, and it does not model the
-# optical stopping quantisation at all. The rounding is kept because it is what a turn
-# counter physically does; it is not evidence for anything.
-#
-# ⚠️ C2 is safe BY CONSTRUCTION, and it is worth saying why. A Rate layer reads
-# nothing, so it consumes no reading noise -- and that shifts nothing, because
-# `_seeded_noise_sample` is a pure function of (seed, group, run, element), a hash
-# and not a sequential stream. Skipping draws cannot misalign another layer. This
-# is exactly the property 12.4 chose the generator for.
-# 🔴 THIS LOOP IS NOT CUT AT A TESTGLASS SWAP, AND THAT IS DELIBERATE. Everything
-# else the kernel reads is truncated at `witness_base_layer`; this one spans the
-# whole run. The rate estimate is a property of the MACHINE -- what the source is
-# actually doing -- not of the glass the beam looks at.
-# Swapping the witness restores the optical signal; it does not make the machine
-# forget its own calibration. Cutting here would throw away the sqrt(n) averaging of
-# 17-... above and hand the Rate layers a worse estimate for no physical reason.
-#
 @njit(cache=True, fastmath=True, nogil=True, error_model="numpy", inline="always")
-def _rate_layer_thickness(i_layer: int, prev_thicknesses_sim: np.ndarray, p_thick_nominal: np.ndarray, prev_rate_flags: np.ndarray | None) -> tuple[bool, float]:
-    """The thickness of a layer deposited by RATE, when the machine has a rate to go by: (True, thickness), else (False, 0.0).
-
-    The estimate averages d_nominal / d_real over the previous layers of the same material (same parity) that were
-    deposited under OPTICAL control (`prev_rate_flags` marks the layers laid by rate, which carry no measurement); a layer
-    is then laid for `round(d_nominal / (A * RATE_TURN_NM))` turns of the turntable, at least one. With no optical layer of
-    the material before it there is no rate: (False, 0.0), and the layer falls back on optical monitoring.
-    """
-    n_ref = 0
-    acc = 0.0
-    for j in range(i_layer - 2, -1, -2):        # same parity = same material
-        # 👤 2026-08-19: "the rate is only computed with the optically deposited
-        # layers". A Rate layer carries no measurement -- it was laid BLIND from the
-        # current estimate, so its ratio equals that estimate itself. Taking it back as
-        # a reference is quoting oneself.
-        if prev_rate_flags is not None and j < prev_rate_flags.shape[0] and prev_rate_flags[j]:
-            continue
-        d_real_j = prev_thicknesses_sim[j]
-        d_nom_j = p_thick_nominal[j]
-        if d_real_j > 1e-9 and d_nom_j > 1e-9:
-            acc += d_nom_j / d_real_j
-            n_ref += 1
-    if n_ref > 0:                                # Q2: otherwise fall through to POEM
-        a_est = acc / n_ref
-        d_nom_i = p_thick_nominal[i_layer]
-        if a_est > 1e-9 and d_nom_i > 0.0:
-            turns = np.round(d_nom_i / (a_est * RATE_TURN_NM))
-            if turns < 1.0:
-                turns = 1.0
-            return True, float(turns * RATE_TURN_NM)
-    return False, 0.0
+def _read_toms_fkt_anchors(
+    fkt_mode: int,
+    i_layer: int,
+    j0: int,
+    n_hist: int,
+    Ts_r: np.ndarray,
+    Ts_n: np.ndarray,
+    n_tot: int,
+    idx_nom_stop: int,
+    tp_hysteresis: float,
+    poem_enabled: bool,
+    direction_at_window_start: bool,
+) -> tuple[bool, float, float, float, float]:
+    """Resolve (ok, T_prev_nom, T_last_nom, T_prev_real, T_last_real) for FORWARD_2 or OFFSET."""
+    start_is_tp = i_layer == 0 and j0 == 0
+    start_dir = 0
+    if start_is_tp or direction_at_window_start:
+        for k_dir in range(1, n_tot):
+            if Ts_n[k_dir] != Ts_n[0]:
+                start_dir = -1 if Ts_n[k_dir] < Ts_n[0] else 1
+                break
+    if direction_at_window_start and not start_is_tp and start_dir != 0:
+        n_free = detect_turning_points(Ts_n, n_tot, idx_nom_stop, False, tp_hysteresis, 0)[0]
+        n_planned = detect_turning_points(Ts_n, n_tot, idx_nom_stop, False, tp_hysteresis, start_dir)[0]
+        start_is_tp = n_free > n_planned
+    n_tp_r, _, tp_b = detect_turning_points(Ts_r, n_tot, idx_nom_stop, start_is_tp, tp_hysteresis, start_dir)
+    n_tp_n, _, tp_b_n = detect_turning_points(Ts_n, n_tot, idx_nom_stop, start_is_tp, tp_hysteresis, start_dir)
+    return _toms_anchors_from_tp_counts(fkt_mode, n_hist, Ts_r, Ts_n, n_tp_r, n_tp_n, tp_b, tp_b_n, poem_enabled)
 
 
 # ---- SLIT BIAS (12.7) --------------------------------------------------
@@ -1085,6 +1022,7 @@ def simulate_growth_kernel(
     exact_inversion: bool = False,
     exact_anchors: bool = False,
     arming: int = 0,
+    toms_params: np.ndarray | None = None,
 ) -> tuple[float, float, float, float, float]:
     """Fast TMM Simulation for robustness heuristics.
 
@@ -1139,8 +1077,12 @@ def simulate_growth_kernel(
         return (float(p_thick_nominal[i_layer]), 0.0, 1e18, 1e18, 1e18)
 
     # RATE MODE: the estimate of the rate and the thickness it commands are `_rate_layer_thickness`, which carries the notes.
+    rate_turn_nm, rate_win, fkt_mode, tp_det_rel_pct, trig_tp_rel_pct = _unpack_toms_params(toms_params, RATE_TURN_NM)
+
     if is_rate:
-        has_rate, rate_thickness = _rate_layer_thickness(i_layer, prev_thicknesses_sim, p_thick_nominal, prev_rate_flags)
+        has_rate, rate_thickness = _rate_layer_thickness(
+            i_layer, prev_thicknesses_sim, p_thick_nominal, prev_rate_flags, rate_turn_nm, rate_win
+        )
         if has_rate:
             # dyn = -1.0 flags "NOT MONITORED": this layer has no observed swing at
             # all, and averaging a 0.0 into the dynamics profile would report it as
@@ -1187,6 +1129,11 @@ def simulate_growth_kernel(
     T_last_real = 0.0
     T_prev_nom = 0.0
     T_last_nom = 0.0
+    eff_hyst = tp_hysteresis
+    j0 = 0
+    n_hist = 0
+    n_tot = 0
+    idx_nom_stop = 0
     if nominal_th > 0.0001:
         j0, n_hist, npts_cur, d_max, n_tot = _scan_window(
             block_start_layer, i_layer, witness_base_layer, nominal_th,
@@ -1243,18 +1190,30 @@ def simulate_growth_kernel(
             _running_mean(
                 Ts_r, Ts_n, n_tot, smoothing_window,
             )
+        eff_hyst = _toms_detection_hysteresis(tp_hysteresis, tp_det_rel_pct, Ts_n, n_tot)
+
         # The bare substrate is a turning point: see the notes above `_read_poem_anchors`.
         n_tp_real, n_tp_nom, margin_missed, margin_fab, T_prev_nom, T_last_nom, T_prev_real, T_last_real, poem_ok = _read_poem_anchors(
-            i_layer, j0, Ts_r, Ts_n, n_tot, idx_nom_stop, tp_hysteresis, poem_enabled, use_fine_grid,
+            i_layer, j0, Ts_r, Ts_n, n_tot, idx_nom_stop, eff_hyst, poem_enabled, use_fine_grid,
         )
-        if exact_anchors and poem_ok and not use_fine_grid:  # POEM's anchors at the extremum itself (D96)
+        if exact_anchors and poem_ok and not use_fine_grid and fkt_mode == TPFKT_BACKWARD_2:  # POEM's anchors at the extremum itself (D96)
             T_prev_real, T_last_real, T_prev_nom, T_last_nom = _exact_poem_anchors(
                 wl, n_Sub, n_H_r, n_L_r, n_H, n_L, witness_base_layer, j0, i_layer, prev_thicknesses_sim,
                 p_thick_nominal, n_hist, npts_cur, d_max, Ts_r, Ts_n, n_tot, affine_scale, photo_curvature,
                 slit_profiles, T_prev_real, T_last_real, T_prev_nom, T_last_nom,
             )
 
-    if poem_ok:
+    if fkt_mode == TPFKT_ABSOLUTE:
+        poem_ok = False
+        target_level = target_nominal
+    elif (fkt_mode == TPFKT_FORWARD_2 or fkt_mode == TPFKT_OFFSET) and nominal_th > 0.0001:
+        fkt_ok, f_prev_n, f_last_n, f_prev_r, f_last_r = _read_toms_fkt_anchors(
+            fkt_mode, i_layer, j0, n_hist, Ts_r, Ts_n, n_tot, idx_nom_stop, eff_hyst, poem_enabled, use_fine_grid,
+        )
+        poem_ok, target_level, T_prev_nom, T_last_nom, T_prev_real, T_last_real = _toms_target_level(
+            fkt_mode, fkt_ok, f_prev_n, f_last_n, f_prev_r, f_last_r, target_nominal,
+        )
+    elif poem_ok:
         # frozen fraction, calculated on the nominal (eq. 2.2)
         p_poem = (target_nominal - T_prev_nom) / (T_last_nom - T_prev_nom)
         # reported on the actually observed extrema
@@ -1274,7 +1233,8 @@ def simulate_growth_kernel(
     target_T_noisy = target_level + noise_val_precalc
     never_armed = False
     if arming > 0 and T_last_real != T_prev_real:  # no stop before the last extremum is declared (D98)
-        target_T_noisy, never_armed = _armed_stop(arming, T_prev_real, T_last_real, tp_hysteresis, target_T_noisy)
+        h_arm = _toms_arming_hysteresis(tp_hysteresis, trig_tp_rel_pct, T_prev_real, T_last_real)
+        target_T_noisy, never_armed = _armed_stop(arming, T_prev_real, T_last_real, h_arm, target_T_noisy)
 
     # Hard failure, in this order: the stopping level is never reached (see the notes above `_level_reachability`: a
     # non-terminable deposition); the extrema counted on the real deposition are not those of the nominal one (the machine does

@@ -326,12 +326,12 @@ class StateManager:
             )
             if stack and mats:
                 loaded_ep = init_thickness(stack, self.ui.l0_spin.value(), mats)
-                loaded_ep_len = len(loaded_ep) if loaded_ep is not None else None
+                loaded_ep_len = len(loaded_ep) if isinstance(loaded_ep, list) else None
                 self.ui.log(
                     f"[LOAD] ep_current rebuild result | loaded_ep_len={loaded_ep_len} | stack_len={len(stack)}",
                     "INFO",
                 )
-                if loaded_ep is not None and len(loaded_ep) == len(stack):
+                if isinstance(loaded_ep, list) and len(loaded_ep) == len(stack):
                     self.ui.ep_current = np.asarray(loaded_ep, dtype=float).copy()
                     self.ui._use_exact_ep = True
                     self.ui.log(f"[LOAD] ep_current rebuilt from loaded stack | ep_len={len(self.ui.ep_current)}", "INFO")

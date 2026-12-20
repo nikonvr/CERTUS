@@ -37,6 +37,6 @@ def attach_index_share(
         evaluate_off = native_evaluator({**params, "index_corridor": 0.0}, nominal, clues, grid)
         for row in ranker(list(rows))[:k]:
             plan = row["strategy"]
-            row.update(index_share(evaluate_on(plan, seed, runs), evaluate_off(plan, seed, runs), level))
+            row.update(index_share(evaluate_on(plan, seed, runs), evaluate_off(plan, seed, runs), level))  # type: ignore[arg-type]
     params["logger"].info(f"[INDEX-SHARE] index share of the first {k} strategies, {runs} draws, seed {seed}")
     return rows

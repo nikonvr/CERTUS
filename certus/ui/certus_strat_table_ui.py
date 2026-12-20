@@ -45,6 +45,7 @@ from certus.ui.certus_ui import (
 )
 from certus.utils.certus_atomic_io import atomic_open
 from certus.utils.certus_data import numpy_encoder, to_csv_robust
+from certus.utils.certus_lpr_export import export_strategy_to_lpr
 from certus.utils.certus_ux import Typography
 
 #: The columns of the strategies table, left to right: the base columns, one SEEL column per noise level, one column per block, then the ten worst layers.
@@ -208,6 +209,28 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
         save_strat_btn.clicked.connect(self.save_current_strategy)
 
         button_layout.addWidget(save_strat_btn)
+
+        export_lpr_btn = create_styled_button("Export Selected Strategy (LPR)", variant="secondary")
+
+        export_lpr_btn.setToolTip(
+            "Export the currently selected strategy row as a Leybold MCalc (.lpr) process file.\n"
+            "Click a row first to select it, then click this button."
+        )
+
+        export_lpr_btn.clicked.connect(self.export_current_strategy_lpr)
+
+        button_layout.addWidget(export_lpr_btn)
+
+        import_lpr_btn = create_styled_button("Import .LPR for Re-optimization", variant="secondary")
+
+        import_lpr_btn.setToolTip(
+            "Import a Leybold MCalc (.lpr) file to extract its stack, monitoring plan,\n"
+            "machine constraints (TGW, calibration range), and dispersions for re-optimization."
+        )
+
+        import_lpr_btn.clicked.connect(self.import_lpr_for_reoptimization)
+
+        button_layout.addWidget(import_lpr_btn)
 
         export_btn = create_styled_button("Export to CSV", variant="secondary")
 
@@ -1002,7 +1025,19 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
             if extrema_distances or theo_profile:
                 msg = "Theoretical no-noise per-layer profile\n"
 
-                msg += "Fields: Tinit, Textrema[], Tfinal, and distances to extrema (nm)\n\n"
+                msg += "Fields: Tinit, Textrema[], Tfinal, TOMS MonitoringStrategyLimits, and distances to extrema (nm)\n"
+                abs_layers = strat.get("absolute_fallback_layers") or []
+                sw_info = strat.get("oms5100_switches") or {}
+                if abs_layers:
+                    msg += f"ABSOLUTE fallback layers (no POEM): {abs_layers}\n"
+                if sw_info:
+                    msg += (
+                        f"OMS5100 switches: total={sw_info.get('total_switches', 0)} "
+                        f"(filter={sw_info.get('filter_switches', 0)}, "
+                        f"grating={sw_info.get('grating_switches', 0)}, "
+                        f"detector={sw_info.get('detector_switches', 0)})\n"
+                    )
+                msg += "\n"
 
                 n_layers = max(len(extrema_distances), len(theo_profile))
 
@@ -1050,6 +1085,21 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
 
                         if np.isfinite(near_dist):
                             msg += f"  Tfinal class: {tf_class} (nearest {near_type}, d={near_dist:.2f}nm)\n"
+
+                        stop_side = prof.get("stop_side")
+                        margin_pct = prof.get("margin_next_pct_swing")
+                        sw_in = prof.get("swing_in_pct")
+                        sw_out = prof.get("swing_out_pct")
+                        toms_ok = prof.get("toms_strategy_ok")
+                        if stop_side or margin_pct is not None or toms_ok is not None:
+                            msg += (
+                                f"  TOMS: ok={toms_ok}, stop_side={stop_side}, "
+                                f"swing_in={sw_in}%, swing_out={sw_out}%, "
+                                f"margin_next={margin_pct}%, pre_tp={bool(prof.get('pre_tp_warning', False))}\n"
+                            )
+                            toms_reasons = prof.get("toms_strategy_reasons") or []
+                            if toms_reasons:
+                                msg += f"  TOMS reasons: {'; '.join(str(r) for r in toms_reasons)}\n"
 
                     except (TypeError, ValueError):
                         logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
@@ -1173,6 +1223,80 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
 
             except NUMERICAL_FAULT_EXCEPTIONS as e:
                 logging.getLogger("ThinFilm").error(f"✗ Error saving strategy: {e}")
+
+    def export_current_strategy_lpr(self) -> None:
+        """Export the selected strategy in Leybold MCalc ``.LPR`` format."""
+        current_row = self.table.currentRow()
+        if current_row < 0:
+            logging.getLogger("ThinFilm").warning("No strategy selected to export as LPR.")
+            return
+
+        rank_item = self.table.item(current_row, 0)
+        if not rank_item:
+            return
+
+        result_obj = rank_item.data(Qt.ItemDataRole.UserRole)
+        if not result_obj or "strategy" not in result_obj:
+            return
+
+        strategy_data = result_obj["strategy"]
+        strat_id = strategy_data.get("strategy_id", "unknown")
+
+        filename, _ = QFileDialog.getSaveFileName(
+            self,
+            f"Export Strategy #{strat_id} (LPR)",
+            str(Path(get_certus_last_dir() or ".") / f"strategy_{strat_id}.lpr"),
+            "Leybold Process Files (*.lpr);;All Files (*)",
+        )
+        if not filename:
+            return
+
+        set_certus_last_dir(filename)
+        params: dict[str, Any] = {}
+        if self._parent is not None and hasattr(self._parent, "collect_params"):
+            try:
+                params = self._parent.collect_params()
+            except NUMERICAL_FAULT_EXCEPTIONS:
+                params = {}
+        db_instance = getattr(self._parent, "materials_db", None)
+
+        try:
+            export_strategy_to_lpr(
+                filename,
+                self.p_thick_nominal.tolist(),
+                strategy_data,
+                params=params,
+                db_instance=db_instance,
+            )
+            logging.getLogger("ThinFilm").info(f"✓ Strategy #{strat_id} exported as LPR to {filename}")
+        except (NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
+            logging.getLogger("ThinFilm").error(f"✗ Error exporting strategy as LPR: {e}")
+
+    def import_lpr_for_reoptimization(self) -> Any:
+        """Import a ``.LPR`` file and store the STRAT round-trip configuration."""
+        from certus.utils.certus_lpr_roundtrip import build_roundtrip_config
+
+        filename, _ = QFileDialog.getOpenFileName(
+            self,
+            "Import Leybold Process File (.lpr)",
+            str(Path(get_certus_last_dir() or ".")),
+            "Leybold Process Files (*.lpr);;All Files (*)",
+        )
+        if not filename:
+            return None
+
+        set_certus_last_dir(filename)
+        try:
+            config = build_roundtrip_config(filename, dispersion_mode="lpr")
+            self.last_imported_lpr_config = config
+            logging.getLogger("ThinFilm").info(
+                f"✓ Imported LPR {filename} ({len(config.thicknesses_nm)} layers, "
+                f"TGW={config.machine_profile.tgw}, cal={config.calibration_min_nm:.0f}-{config.calibration_max_nm:.0f} nm)"
+            )
+            return config
+        except (NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
+            logging.getLogger("ThinFilm").error(f"✗ Error importing LPR: {e}")
+            return None
 
     def handle_export_csv(self) -> None:
 

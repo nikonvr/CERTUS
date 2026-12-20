@@ -168,3 +168,118 @@ def test_the_free_stage_runs_before_the_forbidden_layers_are_converted(monkeypat
     assert calls[0]["convert"] == ()
     assert calls[1]["start_rate"] == [2, 6, 7]
     assert calls[1]["convert"] == (2, 6)
+
+
+def test_b270i_is_in_substrate_mapping() -> None:
+    from certus.core.certus_substrate_db import SUBSTRATE_MAPPING
+
+    assert "B270i" in SUBSTRATE_MAPPING
+    assert SUBSTRATE_MAPPING["B270i"] == "B270i"
+
+
+def test_require_preceding_optical_inactive_by_default() -> None:
+    from certus.core.certus_strat_rate_rules import RateRules, optical_thicknesses_nm, sanitize_rate_layers
+
+    rules = RateRules()
+    assert rules.active is False
+    ot = optical_thicknesses_nm({"stack_string": ",".join(str(m) for m in MULTIPLIERS), "l0": L0})
+    kept, converted = sanitize_rate_layers([0, 1], rules, ot)
+    assert (kept, converted) == ([0, 1], [])
+
+
+def test_require_preceding_optical_forces_first_optical_per_material_before_cap() -> None:
+    from certus.core.certus_strat_rate_rules import RateRules, optical_thicknesses_nm, sanitize_rate_layers
+
+    ot = optical_thicknesses_nm({"stack_string": ",".join(str(m) for m in MULTIPLIERS), "l0": L0})
+    rules = RateRules(require_preceding_optical=True)
+    assert rules.active is True
+    assert sanitize_rate_layers([0, 1, 2, 3], rules, ot) == ([2, 3], [0, 1])
+
+    capped = RateRules(max_fraction=0.1, require_preceding_optical=True)  # cap=1 on 10 layers
+    assert sanitize_rate_layers([0, 2], capped, ot) == ([2], [0])
+
+    # Explicit material_ids grouping: ["A", "A", "B", "B", ...]
+    kept, converted = sanitize_rate_layers([0, 1, 2, 3], rules, ot, material_ids=["A", "A", "B", "B", "A", "B", "A", "B", "A", "B"])
+    assert (kept, converted) == ([1, 3], [0, 2])
+
+
+def test_rate_rules_params_parses_require_preceding_optical() -> None:
+    from certus.core.certus_strat_rate_rules import rate_rules_from_params, rate_rules_params
+
+    assert rate_rules_params(None)["rate_require_preceding_optical"] is False
+    assert rate_rules_from_params({}).require_preceding_optical is False
+
+    cfg = {"rate_require_preceding_optical": True}
+    parsed = rate_rules_params(cfg)
+    assert parsed["rate_require_preceding_optical"] is True
+    assert rate_rules_from_params(parsed).require_preceding_optical is True
+
+
+def test_rate_max_physical_thickness_nm_keeps_thin_layers_only() -> None:
+    from certus.core.certus_strat_rate_rules import (
+        RateRules,
+        apply_rate_rules,
+        optical_thicknesses_nm,
+        rate_rules_from_params,
+        rate_rules_params,
+    )
+
+    parsed = rate_rules_params({"rate_max_physical_thickness_nm": 15.0})
+    assert parsed["rate_max_physical_thickness_nm"] == 15.0
+    rules = rate_rules_from_params(parsed)
+    assert rules.active is True
+
+    phys = np.array([10.0, 25.0, 14.5, 40.0, 12.0, 30.0, 50.0, 8.0, 20.0, 60.0], dtype=np.float64)
+    strats = [{"rate_layers": [0, 1, 2, 3, 4, 7]}]
+    params = {
+        "stack_string": ",".join(str(m) for m in MULTIPLIERS),
+        "l0": L0,
+        "p_thick_nominal": phys,
+        "rate_max_physical_thickness_nm": 15.0,
+    }
+    assert apply_rate_rules(strats, params) == 1
+    assert strats[0]["rate_layers"] == [0, 2, 4, 7]
+    assert strats[0]["rate_rules_converted"] == [1, 3]
+    assert RateRules().max_physical_thickness_nm == 0.0
+
+
+def test_pre_tp_min_swing_fraction_ranking_filter_is_c1_inactive_by_default() -> None:
+    from certus.core.certus_strat_ranking import _apply_strategy_ranking, strategy_pre_tp_compliant
+
+    violator = {
+        "robustness_score": 0.05,
+        "min_resolution": 2.0,
+        "strategy": {
+            "strategy_id": "v1",
+            "origin": "SMART",
+            "blocks": [],
+            "rate_layers": [],
+            "theoretical_layer_profile": [{"margin_next_pct_swing": 1.5}],
+        },
+    }
+    compliant = {
+        "robustness_score": 0.08,
+        "min_resolution": 2.0,
+        "strategy": {
+            "strategy_id": "c1",
+            "origin": "SMART",
+            "blocks": [],
+            "rate_layers": [],
+            "theoretical_layer_profile": [{"margin_next_pct_swing": 25.0}],
+        },
+    }
+    # C1 default (0.0): violator ranks first due to lower robustness_score
+    c1_ranked = _apply_strategy_ranking([violator, compliant], {}, {"SMART": 0})
+    assert [r["strategy"]["strategy_id"] for r in c1_ranked] == ["v1", "c1"]
+
+    # TOMS filter (0.05 = 5% swing margin): compliant ranks ahead of violator
+    assert strategy_pre_tp_compliant(violator, 0.05) is False
+    assert strategy_pre_tp_compliant(compliant, 0.05) is True
+    toms_ranked = _apply_strategy_ranking(
+        [violator, compliant],
+        {"pre_tp_min_swing_fraction": 0.05},
+        {"SMART": 0},
+    )
+    assert [r["strategy"]["strategy_id"] for r in toms_ranked] == ["c1", "v1"]
+
+

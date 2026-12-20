@@ -1,12 +1,17 @@
-# CERTUS runs from source (CLAUDE.md, section 8). There is no build system: uv installs the
-# dependencies, never the project, and `pip install .` is not supported. The Windows
-# release is a PyInstaller build (certus_hub.spec).
+# CERTUS supports both PEP 517 PyPI packaging (setuptools) and source execution (`uv sync --no-install-project`).
+# The Windows desktop release is a PyInstaller build (certus_hub.spec).
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "certus-optical-suite"
 version = "26.05.0"
 description = "CERTUS optical thin-film suite (design, strat, RE, index, metal)."
-requires-python = ">=3.15.1,<3.16"
+readme = "README.md"
+requires-python = ">=3.15.3"
 license = "GPL-3.0-only"
+keywords = ["optics", "thin-films", "transfer-matrix", "optical-coatings", "spectroscopy"]
 authors = [
   { name = "CERTUS Team" }
 ]
@@ -45,6 +50,20 @@ freeze = [
   "pyinstaller>=6.10.0",
 ]
 
+[project.scripts]
+certus = "certus.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/nikonvr/CERTUS"
+Repository = "https://github.com/nikonvr/CERTUS"
+Issues = "https://github.com/nikonvr/CERTUS/issues"
+Changelog = "https://github.com/nikonvr/CERTUS/blob/master/CHANGELOG.md"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["certus", "certus.*"]
+namespaces = true
+
 # -----------------------------------------------------------------------------
 # Ruff (lint + format)
 # -----------------------------------------------------------------------------
@@ -71,7 +90,6 @@ extend-ignore = [
   
   # Ruff-specific legacy
   "RUF001", "RUF002", "RUF003",
-  "RUF022",
   "RUF100",
 ]
 
@@ -153,7 +171,89 @@ directory = "htmlcov"
 # Le cliquet des annotations est `tests/architecture_debt.json` (`fonctions_non_annotees`), qui n'a pas besoin de mypy.
 [tool.mypy]
 python_version = "3.15"
-files = ["certus/domain", "certus/physics", "certus/core"]
+files = [
+  "certus/domain",
+  "certus/physics",
+  "certus/core",
+  "certus/metal",
+  "certus/utils",
+  "certus/spline",
+  "certus/workers",
+  "certus/ui",
+  "certus/api.py",
+  "certus/cli.py",
+]
+# Legacy multi-mixin UI files pending typing cleanup (shrinking ratchet; new UI files are checked automatically).
+exclude = [
+  "certus[/\\\\]ui[/\\\\]certus_base_app\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_config_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_engine_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_plot_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_run_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_stack_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_base_app_undo_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_design_resonances_dialog\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_design_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_design_ui_final_cleanup\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_design_ui_optimization\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_common\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_events_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_layout_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_plot_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_state_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_field_workers_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_data\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_gen\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_interval\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_nk\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_rmse_plot\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_rmse_view\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_run\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_tab\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_worker\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridorui_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_eventsextras_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_execution\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_layoutextras_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_manualmesh_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_mixins_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_rendering\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_settings\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_smartinit_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_spectrumui_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_state_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_spline_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_events\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_export\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_layout\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_plot\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_state\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_index_ui_worker\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_manual_sigma_knot_dialog\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_metal_base_app\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_metal_single_gui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_plot\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_re_excel_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_re_layout_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_re_state_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_re_table_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_re_workers_mixin\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_mixins_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_plots_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_table_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_events\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_export\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_layout\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_plot\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_state\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_strat_ui_worker\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_ui_widgets_progress\\.py$",
+  "certus[/\\\\]ui[/\\\\]certus_ui_widgets_utils\\.py$",
+  "certus[/\\\\]ui[/\\\\]mixins[/\\\\]certus_base_core_mixins\\.py$",
+]
 namespace_packages = true
 explicit_package_bases = true
 mypy_path = "$MYPY_CONFIG_FILE_DIR"
@@ -169,3 +269,13 @@ show_error_codes = true
 # Ses noyaux sont donc verifies comme du Python ordinaire, et `numba` lui-meme reste opaque.
 module = ["numba", "numba.*"]
 follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# PyQt6 6.11 stubs declare `arguments` as required on `pyqtSignal`, producing false-positive call-arg errors.
+module = ["PyQt6", "PyQt6.*"]
+follow_imports = "skip"
+
+[[tool.mypy.overrides]]
+# Enforce full parameter and return annotations on the three lower layers.
+module = ["certus.domain.*", "certus.physics.*", "certus.core.*"]
+disallow_untyped_defs = true

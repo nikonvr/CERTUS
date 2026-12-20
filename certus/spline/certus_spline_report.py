@@ -50,15 +50,18 @@ def _mergesort_order_lambda(lam_nm: np.ndarray) -> np.ndarray:
 def _get_script_dir() -> Path:
     """Lazy resolve to avoid circular imports."""
     try:
-        from CERTUS_INDEX_SPLINE import _SCRIPT_DIR
-        return Path(_SCRIPT_DIR)
+        import CERTUS_INDEX_SPLINE
+
+        script_dir = getattr(CERTUS_INDEX_SPLINE, "_SCRIPT_DIR", None)
+        return Path(script_dir) if script_dir is not None else Path(".")
     except ImportError:
         return Path(".")
 
 
 def _get_substrate_n_array_spline(substrate_id: int, wavelengths_nm: np.ndarray) -> np.ndarray:
-    """Delegate to the main module function."""
-    from CERTUS_INDEX_SPLINE import _get_substrate_n_array_spline as _impl
+    """Delegate to the canonical substrate index helper."""
+    from certus.utils.certus_index_utils import _get_substrate_n_array_spline as _impl
+
     return _impl(substrate_id, wavelengths_nm)
 
 
@@ -535,6 +538,7 @@ class SplineReportBuilder:
             "Spectral RMSE - cubic spline sigma (polish)",
         ]
 
+        profile_interval = result.get("profile_d_interval_nm")
         val_rows = [
             "numpy.interp on lambda (sorted result mesh) from n(lambda), k(lambda) "
             "curves of the best polish; uniform sub-sampling steps 2, 5 and 10 nm on [lambda_min, lambda_max].",
@@ -545,10 +549,10 @@ class SplineReportBuilder:
             f"{d_best_export:.4f}" if np.isfinite(d_best_export) else "N/A",
             "Yes (corridor_* vectors present, aligned with lam_nm)" if corr_grid_ok else "No",
             (
-                f"[{float(result.get('profile_d_interval_nm')[0]):.3f}, {float(result.get('profile_d_interval_nm')[1]):.3f}]"
+                f"[{float(profile_interval[0]):.3f}, {float(profile_interval[1]):.3f}]"
                 if corr_grid_ok
-                and isinstance(result.get("profile_d_interval_nm"), (tuple, list))
-                and len(result.get("profile_d_interval_nm")) == 2
+                and isinstance(profile_interval, (tuple, list))
+                and len(profile_interval) == 2
                 else "-"
             ),
             str(result.get("profile_d_mode", "-")),
@@ -861,7 +865,7 @@ class SplineReportBuilder:
         d_spl_f: float,
         cfg_ex: Any,
         lam_src_full: np.ndarray,
-    ) -> tuple[np.ndarray, np.ndarray, float, str, str, Any, str]:
+    ) -> tuple[np.ndarray, np.ndarray, float, str, str, Any, str, str]:
         best_lbl = str(result.get("spectral_rmse_best_label", "")).strip()
         best_v = result.get("spectral_rmse_best_value")
         best_pretty = {"Spline_cubique_sigma": "Polish on cubic sigma-spline mesh"}.get(best_lbl, best_lbl or "-")
@@ -882,7 +886,7 @@ class SplineReportBuilder:
         )
         return n_best_src, k_best_src, d_best_export, best_pretty, best_lbl, best_v, rmse_best_recalc_txt, best_line
 
-    def _prepare_export_arrays(self, result: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, Any, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool, bool, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    def _prepare_export_arrays(self, result: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, Any, float, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool, bool, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool, bool]:
         lam_src_raw = result.get("lam_nm")
         if lam_src_raw is None and self.ctx.df is not None and "lambda" in self.ctx.df.columns:
             lam_src_raw = ensure_lam_nm_array(self.ctx.df["lambda"].to_numpy(dtype=np.float64))

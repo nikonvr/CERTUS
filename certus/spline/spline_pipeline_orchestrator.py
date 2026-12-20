@@ -599,12 +599,12 @@ def worker_spline_optimization(cfg: SplineOptConfig, stop_event: Event, progress
         out["post_s3_scientific_candidate_id"] = str(scientific_candidate.get("id"))
         out["post_s3_scientific_candidate_label"] = str(scientific_candidate.get("label"))
         out["post_s3_scientific_candidate_origin"] = str(scientific_candidate.get("origin"))
-        out["post_s3_scientific_candidate_rmse"] = float(scientific_candidate.get("rmse"))
+        out["post_s3_scientific_candidate_rmse"] = float(_v) if (_v := scientific_candidate.get("rmse")) is not None else float("nan")
         log.info(
             "INDEX_SPLINE [POST-S3 SCIENTIFIC] Final candidate -> %s (%s) RMSE=%.8f | corridor_compatible=%s | export_compatible=%s",
             str(scientific_candidate.get("label")),
             str(scientific_candidate.get("origin")),
-            float(scientific_candidate.get("rmse")),
+            out["post_s3_scientific_candidate_rmse"],
             bool(scientific_candidate.get("corridor_seed_compatible")),
             bool(scientific_candidate.get("export_compatible")),
         )

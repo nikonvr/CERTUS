@@ -1,5 +1,7 @@
 """The substrate and stack information line of a CERTUS window (moved out of certus_base_app.py, S5.3)."""
 
+from typing import Any
+
 import numpy as np
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS
@@ -66,14 +68,15 @@ class CertusAppStackInfoMixin:
     def _update_substrate_info(self) -> None:
         """Update stack information window with current/best design (layers in QWOT)."""
 
-        if not getattr(self, "substrate_info_window", None) or not self.substrate_info_window.isVisible():
+        win: Any = getattr(self, "substrate_info_window", None)
+        if not win or not win.isVisible():
             return
 
         substrate_type, substrate_index = self._get_substrate_info_display()
 
-        self.substrate_type_label.setText(substrate_type)
+        self.substrate_type_label.setText(substrate_type)  # type: ignore[attr-defined]
 
-        self.substrate_index_label.setText(substrate_index)
+        self.substrate_index_label.setText(substrate_index)  # type: ignore[attr-defined]
 
         structure_text = "\n=== DESIGN STRUCTURE ===\n\n"
 
@@ -153,4 +156,4 @@ class CertusAppStackInfoMixin:
         if best_rmse is not None and np.isfinite(best_rmse):
             structure_text += f"\n=== OPTIMIZATION ===\n\nBest RMSE: {best_rmse:.6f}\n"
 
-        self.structure_text.setText(structure_text)
+        self.structure_text.setText(structure_text)  # type: ignore[attr-defined]

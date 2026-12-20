@@ -3,7 +3,7 @@ import time
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -69,6 +69,12 @@ from certus.utils.certus_re_results_builder import REResultsBuilder as REResults
 
 
 class REContextStrategy:
+    if TYPE_CHECKING:
+        _stop: bool
+        cfg: dict[str, Any]
+        signals: Any
+        _last_live_emit_time: float
+
     def _finalize_re_run(worker, *, results: list[dict], rmse_initial_sp: float, rmse_initial_q: float, rmse_initial_u: float, rmse_initial_milestone: list[float], rmse_phase1_milestone: list[float], rmse_final_milestone: list[float], _alpha_slot: list[float], _alpha_rank_ref: float, re_qwot_alphas: tuple[float, float, float, float], _compute_qwot_rmse_raw, _compute_qwot_rmse, _correc_nom: tuple, _emit_re_spectrum_live, _report_t0: float, _re_pct_hi: list[float], n_sub_nominal: np.ndarray, wls: np.ndarray, lambda_ref: float, ep0: np.ndarray, _thickness_uncertainty=None) -> None:
         """Sort/finalize RE results, emit final spectrum, logs and finished payload."""
         _top_result = REResultsPayloadBuilder.finalize_reconcile_top(results=results, stop_requested=bool(worker._stop), cfg_ep0=worker.cfg.get('ep0'), rmse_initial_sp=rmse_initial_sp, rmse_initial_q=rmse_initial_q, rmse_initial_u=rmse_initial_u, alpha_rank_ref=_alpha_rank_ref, compute_qwot_rmse_raw=_compute_qwot_rmse_raw, sort_results=_re_sort_results_best_for_table_and_apply, enrich_results=re_enrich_results_ranking_fields)
@@ -249,7 +255,7 @@ class REContextStrategy:
         _pct_p2a = re_progress_pct_p2a
         _pct_p2b = re_progress_pct_p2b
         _pct_p3 = partial(re_progress_pct_p3, re_n_sh_cfg=_re_n_sh_cfg)
-        results = []
+        results: list[dict[str, Any]] = []
         rmse_initial_milestone = [float(rmse_initial_u)]
         rmse_phase1_milestone = [float('nan')]
         rmse_final_milestone = [float('nan')]

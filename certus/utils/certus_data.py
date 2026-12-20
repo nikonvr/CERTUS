@@ -48,12 +48,13 @@ import base64
 import logging
 import time
 from collections import defaultdict
+from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from multiprocessing import shared_memory
 from pathlib import Path
 from threading import RLock
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -432,7 +433,7 @@ class SharedIndicesManager:
         >>> manager.close() # Do not forget to close!"""
 
     def __init__(self, clues_at_wl: dict[float, dict[str, float]]) -> None:
-        self.shm = None
+        self.shm: shared_memory.SharedMemory | None = None
         # Complex float64, as phase A holds them: float32 real parts dropped k and rounded n to 1e-7 for the phase B
         # workers (audit 2026-11-15, L4-m4).
         self.dtype = np.complex128
@@ -442,7 +443,7 @@ class SharedIndicesManager:
         """Context manager entry."""
         return self
 
-    def __exit__(self, exc_type, _exc_val, _exc_tb) -> bool:
+    def __exit__(self, exc_type, _exc_val, _exc_tb) -> Literal[False]:
         """Context manager exit - automatically closes shared memory."""
         self.close()
         return False  # Don't suppress exceptions
@@ -463,10 +464,11 @@ class SharedIndicesManager:
 
         arr = np.array(data, dtype=self.dtype)
         self.shape = arr.shape
-        self.shm = shared_memory.SharedMemory(create=True, size=arr.nbytes)
-        self.shm_name = self.shm.name
+        shm = shared_memory.SharedMemory(create=True, size=arr.nbytes)
+        self.shm = shm
+        self.shm_name = shm.name
 
-        target = np.ndarray(self.shape, dtype=self.dtype, buffer=self.shm.buf)
+        target = np.ndarray(self.shape, dtype=self.dtype, buffer=shm.buf)
         target[:] = arr[:]
 
     def get_context_info(self) -> dict[str, Any]:
@@ -520,17 +522,17 @@ class SharedIndicesWorker:
         >>> worker.close()"""
 
     def __init__(self, ctx: dict[str, Any]) -> None:
-        self.shm = shared_memory.SharedMemory(name=ctx["shm_name"])
+        self.shm: shared_memory.SharedMemory | None = shared_memory.SharedMemory(name=ctx["shm_name"])
         self.arr = np.ndarray(ctx["shape"], dtype=ctx["dtype"], buffer=self.shm.buf)
         self.wls = np.ascontiguousarray(self.arr[:, 0].real)
         self.vals = self.arr[:, 1:]
-        self._cache = {}
+        self._cache: dict[float, dict[str, complex]] = {}
 
     def __enter__(self) -> Any:
         """Context manager entry."""
         return self
 
-    def __exit__(self, exc_type, _exc_val, _exc_tb) -> bool:
+    def __exit__(self, exc_type, _exc_val, _exc_tb) -> Literal[False]:
         """Context manager exit - automatically closes shared memory."""
         self.close()
         return False
@@ -546,7 +548,7 @@ class SharedIndicesWorker:
     def __del__(self) -> None:
         self.close()
 
-    def get(self, wl: float) -> dict[str, float]:
+    def get(self, wl: float) -> dict[str, complex]:
         """Retrieves optical clues for a given wavelength.
 
         Uses linear interpolation if exact wavelength is missing.
@@ -595,7 +597,7 @@ class SharedArrayManager:
     """
 
     def __init__(self, arr: np.ndarray) -> None:
-        self.shm = None
+        self.shm: shared_memory.SharedMemory | None = None
         self.shape = arr.shape
         self.dtype = arr.dtype
         self._serialize(arr)
@@ -603,14 +605,15 @@ class SharedArrayManager:
     def __enter__(self) -> Any:
         return self
 
-    def __exit__(self, exc_type, _exc_val, _exc_tb) -> bool:
+    def __exit__(self, exc_type, _exc_val, _exc_tb) -> Literal[False]:
         self.close()
         return False
 
     def _serialize(self, arr: np.ndarray) -> None:
-        self.shm = shared_memory.SharedMemory(create=True, size=arr.nbytes)
-        self.shm_name = self.shm.name
-        target = np.ndarray(self.shape, dtype=self.dtype, buffer=self.shm.buf)
+        shm = shared_memory.SharedMemory(create=True, size=arr.nbytes)
+        self.shm = shm
+        self.shm_name = shm.name
+        target = np.ndarray(self.shape, dtype=self.dtype, buffer=shm.buf)
         target[:] = arr[:]
 
     def get_context_info(self) -> dict[str, Any]:
@@ -641,14 +644,14 @@ class SharedArrayWorker:
     """
 
     def __init__(self, ctx: dict[str, Any]) -> None:
-        self.shm = shared_memory.SharedMemory(name=ctx["shm_name"])
+        self.shm: shared_memory.SharedMemory | None = shared_memory.SharedMemory(name=ctx["shm_name"])
         self.dtype = np.dtype(ctx["dtype"])
         self.arr = np.ndarray(ctx["shape"], dtype=self.dtype, buffer=self.shm.buf)
 
     def __enter__(self) -> Any:
         return self
 
-    def __exit__(self, exc_type, _exc_val, _exc_tb) -> bool:
+    def __exit__(self, exc_type, _exc_val, _exc_tb) -> Literal[False]:
         self.close()
         return False
 
@@ -741,7 +744,7 @@ class PerformanceMonitor:
         self._lock = RLock()
 
     @contextmanager
-    def measure(self, name: str) -> None:
+    def measure(self, name: str) -> Iterator[None]:
         """
         Context manager to measure a code section.
 

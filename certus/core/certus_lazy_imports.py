@@ -74,7 +74,7 @@ class LazyModule:
         module = self._load()
         return getattr(module, name)
 
-    def __call__(self, *args, **kwargs) -> Any:
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
         """Support calling the module directly if it's callable."""
         module = self._load()
         return module(*args, **kwargs)

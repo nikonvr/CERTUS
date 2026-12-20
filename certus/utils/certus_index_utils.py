@@ -63,7 +63,7 @@ def log_structured_json_event(
     try:
         log.info("%s %s", channel, json.dumps(payload, cls=NumpyEncoder, ensure_ascii=True, separators=(",", ":")))
 
-    except (TypeError, *NUMERICAL_FAULT_EXCEPTIONS) as ex:
+    except (TypeError, *NUMERICAL_FAULT_EXCEPTIONS) as ex:  # type: ignore[misc]
         # Keep observability even when payload contains non-serializable fields.
         safe_payload = {
             "event": str(event),
@@ -518,7 +518,7 @@ def _sellmeier_residuals(params, wl_um, n_exp) -> Any:
 
 def fit_sellmeier_global(
     wls_nm: np.ndarray, n_exp: np.ndarray, material: str = "other", valid_mask: np.ndarray | None = None
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray | None]:
     """Robust 3-pole Sellmeier fit using differential_evolution to find the global minimum."""
     from scipy.optimize import differential_evolution, least_squares
 
@@ -730,7 +730,7 @@ def detect_data_type(data: np.ndarray, threshold: float = 0.80) -> str:
     return _detect_data_type_from_array(data, threshold=threshold)
 
 
-def analyze_loaded_data(df: pd.DataFrame) -> tuple[DataType, dict[str, np.ndarray]]:
+def analyze_loaded_data(df: pd.DataFrame) -> tuple[DataType, dict[str, np.ndarray | None]]:
     """Analyze a loaded DataFrame to detect data type.
 
     Detection priority:

@@ -111,6 +111,7 @@ class REPhase3Strategy:
                 dl_sh = np.asarray(x_sh[i0 + _nk:i_lam], dtype=np.float64).flatten()
                 lam_sh = float(x_sh[i_lam])
                 knots_sh = re_knots_wavelengths(lam_sh)
+                cor_sh: tuple[object, ...]
                 if _use_sub_c3:
                     th_sh = np.asarray(x_sh[i_cu:i_cu + 3], dtype=np.float64).ravel()
                     cor_sh = ('spline_sub3', dh_sh, dl_sh, lam_sh, float(th_sh[0]), float(th_sh[1]), float(th_sh[2]))

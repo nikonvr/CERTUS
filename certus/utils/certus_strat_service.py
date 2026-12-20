@@ -32,15 +32,15 @@ NOISE_DISTRIBUTION_GAUSSIAN = "gaussian"
 NON_MONOTONIC_MODE_ATTENUATE = "attenuate"
 WL_INDEX_SCALE = 10**WL_DECIMALS
 
-try:
-    from certus.core.certus_strat_core import APP_CONTEXT as _APP_CONTEXT
-except ImportError:
-    try:
-        from certus.core.certus_strat_config import APP_CONTEXT as _APP_CONTEXT
-    except ImportError:
-        _APP_CONTEXT = {"materials_db": None}
-
-APP_CONTEXT = _APP_CONTEXT
+# Single canonical definition of the shared STRAT application context.
+# This module used to try importing APP_CONTEXT from certus.core.certus_strat_core
+# and certus.core.certus_strat_config, which both import certus_strat_service
+# (directly or via certus_strat_utils), creating a 10-module runtime import cycle.
+# Defining it here keeps the lower-layer contract acyclic while preserving the
+# exact object shared by certus_strat_utils, certus_strat_config, and consumers.
+#
+# Do not reintroduce module-level imports from certus.core.certus_strat_*.
+APP_CONTEXT: dict[str, Any] = {"materials_db": None}
 
 
 class _PhysicsBridge:
@@ -288,8 +288,8 @@ class StratStrategyService(BaseHeadlessService):
         
         # Verify scan limits consistency
         try:
-            req_min = float(params.scan_wl_min)
-            req_max = float(params.scan_wl_max)
+            req_min = float(params.scan_wl_min) if params.scan_wl_min is not None else float("nan")
+            req_max = float(params.scan_wl_max) if params.scan_wl_max is not None else float("nan")
             if req_min > req_max:
                 logging.getLogger(__name__).warning(
                     "Domain validation: scan_wl_min > scan_wl_max, will be swapped dynamically."
@@ -600,7 +600,7 @@ def calculate_seel_analysis(params: dict[str, Any], nominal_results: dict[str, A
     batch_T_bulk = batch_T_flat.reshape((len(target_sigmas), batches_per_sigma, runs_per_batch, len(wavelengths)))
 
     results = []
-    all_rmses_per_sigma = [[] for _ in target_sigmas]
+    all_rmses_per_sigma: list[list[float]] = [[] for _ in target_sigmas]
     for i in range(len(target_sigmas)):
         for b in range(batches_per_sigma):
             T_batch = batch_T_bulk[i, b]
@@ -1014,7 +1014,7 @@ def _validate_candidates_phase_a(
     clues_at_wl: dict[float, dict[str, complex]],
     params: dict[str, Any],
     run_states: list[dict[str, Any]],
-    layer_noise_array: np.ndarray = None,
+    layer_noise_array: np.ndarray | None = None,
 ) -> tuple[list[dict[str, float]], list[list[float]]]:
     """Phase A - Step 2: Validate candidate wavelengths with Monte Carlo noise."""
     if not candidates:
@@ -1193,8 +1193,8 @@ def _validate_candidates_phase_a(
         phase_a_slit_profiles(cand_wls_arr, list(p_thick_nom_arr), params, i_layer),
         stop_model_flags(params),
     )
-    results_thickness = []
-    p_thick_sim_updates = [[] for _ in range(len(candidate_wls))]
+    results_thickness: list[dict[str, Any]] = []
+    p_thick_sim_updates: list[list[float]] = [[] for _ in range(len(candidate_wls))]
 
     # Build results with extrema metadata pass-through from candidates
     _EXT_KEYS = ("ext_prev_start", "ext_next_start", "ext_prev_end", "ext_next_end", "dynamics")

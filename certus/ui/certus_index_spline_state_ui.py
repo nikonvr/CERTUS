@@ -23,7 +23,7 @@ class SmartInitPayload(BaseModel):
 
     @classmethod
     def from_dict(cls: type[SmartInitPayload], d: dict[str, Any]) -> SmartInitPayload:
-        clean_d = {}
+        clean_d: dict[str, Any] = {}
         clean_d["cfg"] = d.get("cfg")
         clean_d["sigma_knots"] = np.asarray(d.get("sigma_knots", []), dtype=np.float64).ravel()
         clean_d["preview_grids"] = d.get("preview_grids", {})

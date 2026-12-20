@@ -132,6 +132,9 @@ class _LambdaKnotRow(QFrame):
         self.preview_line: pg.InfiniteLine | None = None
         self.selection_label: pg.TextItem | None = None
         self.origin = "propose"
+        self._on_remove = on_remove
+        self._on_value_changed = on_value_changed
+        self._on_select = on_select
         self.setFrameShape(QFrame.Shape.StyledPanel)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -144,13 +147,22 @@ class _LambdaKnotRow(QFrame):
         self.spin.setRange(float(lam_min_nm), float(lam_max_nm))
         self.spin.setSingleStep(max(1.0, 0.01 * (float(lam_max_nm) - float(lam_min_nm))))
         self.spin.setValue(float(np.clip(initial_nm, lam_min_nm, lam_max_nm)))
-        self.spin.valueChanged.connect(lambda _value: on_value_changed(self))
-        self.spin.lineEdit().selectionChanged.connect(lambda: on_select(self))
+        self.spin.valueChanged.connect(self._emit_value_changed)
+        self.spin.lineEdit().selectionChanged.connect(self._emit_select)
         layout.addWidget(self.spin, 1)
 
         btn_remove = QPushButton("Remove", self)
-        btn_remove.clicked.connect(lambda: on_remove(self))
+        btn_remove.clicked.connect(self._emit_remove)
         layout.addWidget(btn_remove)
+
+    def _emit_value_changed(self, _value: float = 0.0) -> None:
+        self._on_value_changed(self)
+
+    def _emit_select(self, *_args: object) -> None:
+        self._on_select(self)
+
+    def _emit_remove(self, *_args: object) -> None:
+        self._on_remove(self)
 
     def set_kind(self, kind_label: str, *, color: str | None = None) -> None:
         txt = str(kind_label or "").strip()
@@ -723,7 +735,10 @@ class ManualSigmaKnotDialog(QDialog):
                 line.setBounds((self._lam_min_nm, self._lam_max_nm))
         except AttributeError:
             pass
-        line.sigPositionChanged.connect(lambda _line: self._on_line_position_changed(row))
+        def _on_pos(_line: object = None, r: int = row) -> None:
+            self._on_line_position_changed(r)
+
+        line.sigPositionChanged.connect(_on_pos)
         return line
 
     def _update_selection_label(self, row: _LambdaKnotRow) -> None:
@@ -1372,7 +1387,10 @@ class ManualSigmaKnotDialog(QDialog):
             marker = " ★" if K == abs_best_k else ""
             action = self._recall_menu.addAction(f"K={K}  |  RMSE={rmse:.6f}{marker}")
             action.setData(K)
-            action.triggered.connect(lambda checked, k=K: self._on_recall_for_k(k))
+            def _on_recall(_checked: bool = False, k: int = K) -> None:
+                self._on_recall_for_k(k)
+
+            action.triggered.connect(_on_recall)
 
     def _on_recall_for_k(self, k: int) -> None:
         """Emit recall signal for a specific knot count."""

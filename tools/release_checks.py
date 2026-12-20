@@ -324,15 +324,15 @@ def check_release_structure() -> list[str]:
         errors.append("Missing file: pyproject.toml")
     else:
         py_text = pyproject.read_text(encoding="utf-8")
-        if 'requires-python = ">=3.15.1,<3.16"' not in py_text:
-            errors.append("pyproject.toml must enforce requires-python >= 3.15.1,<3.16")
+        if 'requires-python = ">=3.15.3"' not in py_text:
+            errors.append("pyproject.toml must enforce requires-python >= 3.15.3")
 
     workflow = REPO_ROOT / ".github" / "workflows" / "release-windows.yml"
     if not workflow.exists():
         return ["Missing workflow: .github/workflows/release-windows.yml"]
     wf_text = workflow.read_text(encoding="utf-8")
     required_tokens = [
-        'python-version: [ "3.15.2" ]',
+        'python-version: [ "3.15.3" ]',
         "Confirm Python release target",
         "python tools/release_checks.py",
         "python tools/release_checks.py --check-frozen",

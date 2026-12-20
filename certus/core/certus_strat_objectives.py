@@ -479,6 +479,65 @@ def _extract_local_extrema_points(d_vals: np.ndarray, t_vals: np.ndarray, eps: f
 
     return extrema
 
+PRE_TP_OT_THRESHOLD_NM: float = 15.0
+PRE_TP_SWING_PCT_THRESHOLD: float = 5.0
+
+# Official Bühler TOMS v1.9.10.0 MonitoringStrategyLimits defaults & TP threshold:
+TOMS_SWING_IN_MIN_PCT: float = 1.0
+TOMS_SWING_OUT_MIN_PCT: float = 1.0
+TOMS_SWING_OUT_MAX_ONE_TP_PCT: float = 80.0
+TOMS_SWING_OUT_MAX_MANY_TP_PCT: float = 95.0
+TOMS_MIN_AMPLITUDE_PCT: float = 1.0
+TOMS_TP_DETECTION_THRESHOLD_QWOT: float = 0.005
+
+
+def _find_first_extremum_after_end(
+    wl_nm: float,
+    n_current: complex,
+    n_sub: complex,
+    d_nom: float,
+    M00: complex,
+    M01: complex,
+    M10: complex,
+    M11: complex,
+) -> tuple[float | None, str | None, float | None]:
+    """Scan forward from ``d_nom`` to find the first turning point after layer end."""
+    if wl_nm < 0.1 or d_nom <= 0.0:
+        return (None, None, None)
+
+    step = 0.5
+    n_real = max(float(n_current.real), 1.0)
+    lookahead_nm = min(max(40.0, d_nom), wl_nm / (2.0 * n_real) + 2.0, 250.0)
+    d_start = max(0.0, d_nom - step)
+    n_pts = max(4, int(np.ceil((d_nom + lookahead_nm - d_start) / step)) + 1)
+    d_fwd = d_start + np.arange(n_pts, dtype=np.float64) * step
+    t_fwd = compute_T_front_profile(wl_nm, n_current, n_sub, M00, M01, M10, M11, d_fwd)
+
+    eps = 1e-10
+    for k in range(1, len(d_fwd) - 1):
+        d_left = float(t_fwd[k] - t_fwd[k - 1])
+        d_right = float(t_fwd[k + 1] - t_fwd[k])
+        is_max = (d_left > eps) and (d_right < -eps)
+        is_min = (d_left < -eps) and (d_right > eps)
+        if not (is_max or is_min):
+            continue
+
+        denom = float(t_fwd[k + 1] - 2.0 * t_fwd[k] + t_fwd[k - 1])
+        slope_2 = float(t_fwd[k + 1] - t_fwd[k - 1])
+        if abs(denom) > 1e-15:
+            d_ext = float(d_fwd[k] - 0.5 * step * slope_2 / denom)
+            t_ext = float(t_fwd[k] - 0.125 * (slope_2 * slope_2) / denom)
+        else:
+            d_ext = float(d_fwd[k])
+            t_ext = float(t_fwd[k])
+
+        if d_ext < d_nom - 1e-6:
+            continue
+        return (max(0.0, d_ext - d_nom), "max" if is_max else "min", t_ext)
+
+    return (None, None, None)
+
+
 def _compute_theoretical_layer_profile(
     wl_nm: float,
     n_current: complex,
@@ -511,6 +570,8 @@ def _compute_theoretical_layer_profile(
 
     t_final = float(t_grid[-1])
 
+    swing_T = float(np.max(t_grid) - np.min(t_grid))
+
     extrema = _extract_local_extrema_points(d_grid, t_grid)
 
     dist_ps, dist_ns, dist_pe, dist_ne = calculate_extrema_distances(
@@ -519,28 +580,159 @@ def _compute_theoretical_layer_profile(
 
     d_end_nearest = float(min(dist_pe, dist_ne))
 
-    nearest_end_type = "between"
+    margin_prev_T: float | None = (
+        float(abs(t_final - float(extrema[-1]["T"]))) if extrema else None
+    )
 
-    nearest_curve_dist = d_end_nearest
+    next_end_dist_nm, next_end_type, next_end_T = _find_first_extremum_after_end(
+        float(wl_nm), complex(n_current), complex(n_sub), d_nom, M00, M01, M10, M11
+    )
+    margin_next_T: float | None = (
+        float(abs(next_end_T - t_final)) if next_end_T is not None else None
+    )
+    margin_next_pct_swing: float | None = (
+        float(100.0 * margin_next_T / swing_T)
+        if (margin_next_T is not None and swing_T > 1e-12)
+        else None
+    )
 
-    if extrema:
-        nearest_ext = min(extrema, key=lambda e: abs(float(e.get("d_nm", 0.0)) - d_nom))
+    prev_phys_nm: float | None = (
+        float(max(0.0, d_nom - float(extrema[-1]["d_nm"]))) if extrema else None
+    )
+    prev_type: str | None = (
+        str(extrema[-1].get("type", "between")).lower() if extrema else None
+    )
 
-        nearest_curve_dist = float(abs(float(nearest_ext.get("d_nm", 0.0)) - d_nom))
-
-        nearest_end_type = str(nearest_ext.get("type", "between")).lower()
+    # Compare pre-TP and post-TP distances consistently in physical nm so an
+    # interior extremum no longer hides a much closer extremum right after d_nom.
+    if next_end_dist_nm is not None and (
+        prev_phys_nm is None or next_end_dist_nm <= prev_phys_nm
+    ):
+        nearest_curve_dist = float(next_end_dist_nm)
+        nearest_end_type = str(next_end_type)
+        stop_side = "pre-TP"
+    elif prev_phys_nm is not None:
+        nearest_curve_dist = float(prev_phys_nm)
+        nearest_end_type = str(prev_type)
+        stop_side = "post-TP"
+    else:
+        n_real = max(float(n_current.real), 1e-9)
+        nearest_curve_dist = float(d_end_nearest / n_real) if d_end_nearest < 999.0 else 999.0
+        nearest_end_type = "between"
+        stop_side = "between"
 
     if nearest_end_type in {"min", "max"} and nearest_curve_dist <= 2.0:
         tfinal_class = f"near {nearest_end_type}"
-
     else:
         tfinal_class = "between"
+
+    pre_tp_by_ot = bool(dist_ne <= PRE_TP_OT_THRESHOLD_NM)
+    pre_tp_by_swing = bool(
+        margin_next_pct_swing is not None
+        and margin_next_pct_swing < PRE_TP_SWING_PCT_THRESHOLD
+    )
+    pre_tp_warning = pre_tp_by_ot or pre_tp_by_swing
+    if pre_tp_warning:
+        dist_txt = f"+{next_end_dist_nm:.2f} nm" if next_end_dist_nm is not None else "n/a"
+        ot_txt = f"+{dist_ne:.1f} nm OT" if dist_ne < 999.0 else ">16 nm OT"
+        m_txt = f"{margin_next_T * 100:.2f} pt" if margin_next_T is not None else "n/a"
+        pct_txt = (
+            f"{margin_next_pct_swing:.1f}% swing"
+            if margin_next_pct_swing is not None
+            else "n/a"
+        )
+        pre_tp_reason = (
+            f"pre-TP stop before {next_end_type or 'extremum'} "
+            f"({dist_txt} / {ot_txt}, m_next={m_txt}, {pct_txt})"
+        )
+    else:
+        pre_tp_reason = ""
+
+    amplitude_pct = float(swing_T * 100.0)
+    if extrema:
+        swing_in_pct = (
+            float(100.0 * abs(float(extrema[0]["T"]) - t_init) / swing_T)
+            if swing_T > 1e-12
+            else 0.0
+        )
+        t_last_tp = float(extrema[-1]["T"])
+        if next_end_T is not None and abs(next_end_T - t_last_tp) > 1e-12:
+            swing_out_pct = float(
+                min(
+                    100.0,
+                    max(0.0, 100.0 * abs(t_final - t_last_tp) / abs(next_end_T - t_last_tp)),
+                )
+            )
+        else:
+            swing_out_pct = (
+                float(100.0 * abs(t_final - t_last_tp) / swing_T)
+                if swing_T > 1e-12
+                else 0.0
+            )
+    else:
+        if next_end_T is not None and abs(next_end_T - t_init) > 1e-12:
+            frac_pct = float(
+                min(100.0, max(0.0, 100.0 * abs(t_final - t_init) / abs(next_end_T - t_init)))
+            )
+        else:
+            frac_pct = 100.0 if swing_T > 1e-12 else 0.0
+        swing_in_pct = frac_pct
+        swing_out_pct = frac_pct
+
+    n_real_toms = max(float(n_current.real), 1e-9)
+    toms_next_tp_qwot: float | None = (
+        float(4.0 * n_real_toms * next_end_dist_nm / wl_nm)
+        if (next_end_dist_nm is not None and wl_nm > 1e-9)
+        else None
+    )
+    toms_tp_qwot_flag = bool(
+        toms_next_tp_qwot is not None and toms_next_tp_qwot <= TOMS_TP_DETECTION_THRESHOLD_QWOT
+    )
+    swing_out_max_limit = (
+        TOMS_SWING_OUT_MAX_MANY_TP_PCT
+        if len(extrema) >= 2
+        else TOMS_SWING_OUT_MAX_ONE_TP_PCT
+    )
+    toms_strategy_reasons: list[str] = []
+    if amplitude_pct < TOMS_MIN_AMPLITUDE_PCT:
+        toms_strategy_reasons.append(
+            f"amplitude {amplitude_pct:.2f}% < {TOMS_MIN_AMPLITUDE_PCT:.1f}%"
+        )
+    if swing_in_pct < TOMS_SWING_IN_MIN_PCT:
+        toms_strategy_reasons.append(
+            f"swing_in {swing_in_pct:.2f}% < {TOMS_SWING_IN_MIN_PCT:.1f}%"
+        )
+    if swing_out_pct < TOMS_SWING_OUT_MIN_PCT:
+        toms_strategy_reasons.append(
+            f"swing_out {swing_out_pct:.2f}% < {TOMS_SWING_OUT_MIN_PCT:.1f}%"
+        )
+    if swing_out_pct > swing_out_max_limit:
+        toms_strategy_reasons.append(
+            f"swing_out {swing_out_pct:.1f}% > {swing_out_max_limit:.0f}% ({len(extrema)} TP)"
+        )
+    toms_strategy_ok = len(toms_strategy_reasons) == 0
 
     return {
         "Tinit": t_init,
         "Tfinal": t_final,
         "Textrema": extrema,
         "d_nom_nm": d_nom,
+        "swing_T": swing_T,
+        "margin_prev_T": margin_prev_T,
+        "margin_next_T": margin_next_T,
+        "margin_next_pct_swing": margin_next_pct_swing,
+        "next_end_dist_nm": next_end_dist_nm,
+        "next_end_type": next_end_type,
+        "stop_side": stop_side,
+        "pre_tp_warning": pre_tp_warning,
+        "pre_tp_reason": pre_tp_reason,
+        "amplitude_pct": amplitude_pct,
+        "swing_in_pct": swing_in_pct,
+        "swing_out_pct": swing_out_pct,
+        "toms_next_tp_qwot": toms_next_tp_qwot,
+        "toms_tp_qwot_flag": toms_tp_qwot_flag,
+        "toms_strategy_ok": toms_strategy_ok,
+        "toms_strategy_reasons": toms_strategy_reasons,
         "ext_prev_start": float(dist_ps),
         "ext_next_start": float(dist_ns),
         "ext_prev_end": float(dist_pe),

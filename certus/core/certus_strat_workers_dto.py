@@ -143,7 +143,7 @@ class WorkerThreadResult:
             object.__setattr__(self, "opti_results", StratOptiResultsDTO.model_validate(self.opti_results))
 
     @staticmethod
-    def _build(*, nominal_results=None, seel_data=None, opti_results=None, final_results=None) -> WorkerThreadResult:
+    def _build(*, nominal_results: Any = None, seel_data: Any = None, opti_results: Any = None, final_results: Any = None) -> WorkerThreadResult:
         return WorkerThreadResult(
             nominal_results=dict(nominal_results) if nominal_results is not None else None,
             seel_data=dict(seel_data) if seel_data is not None else None,

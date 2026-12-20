@@ -94,7 +94,7 @@ class DesignStrategyService(BaseHeadlessService[DesignStrategyRequest, DesignStr
         raise TypeError(f"Unsupported request type: {type(request).__name__}")
 
     @staticmethod
-    def _build_runner_payload(cfg: dict[str, Any]) -> dict[str, Any]:
+    def _build_runner_payload(cfg: dict[str, Any]) -> dict[str, Any]:  # type: ignore[override]
         """Convert a validated config into the exact payload expected by the worker runner."""
         params = DesignParamsDTO.model_validate(cfg)
         legacy_cfg = OptimWorkerRequest.from_legacy(cfg).cfg

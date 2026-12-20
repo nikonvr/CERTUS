@@ -96,7 +96,7 @@ def _re_precompute_union_indices(oblique_config_meta: list[dict[str, Any]]) -> N
             bucket["idx_selector"] = _contiguous_selector(bucket["idx_union"])
             bucket["pos_selector"] = _contiguous_selector(np.asarray(pos, dtype=np.int64)) if pos.size else pos
 
-def _re_init_context_fields(self, _re_t0: float) -> tuple:
+def _re_init_context_fields(self: Any, _re_t0: float) -> tuple:
     """Gather RE context inputs needed by _build_re_run_context."""
     re_pct_hi = [0.0]
 
@@ -135,7 +135,7 @@ def _re_init_context_fields(self, _re_t0: float) -> tuple:
         _emit_re_prog,
     )
 
-def _prepare_re_run_context_setup(self, _re_t0: float) -> tuple[Any, dict[str, Any]]:
+def _prepare_re_run_context_setup(self: Any, _re_t0: float) -> tuple[Any, dict[str, Any]]:
     _RE_P_SETUP, _RE_P_P1, oblique_config_meta, ep0, wls, n_layers_nominal, n_sub_nominal, is_H, is_L, n_ref_nom_per_layer, lambda_ref, _lref_arr, _p4_beam_knots_lam, _re_pct_hi, _emit_re_prog = _re_init_context_fields(self, _re_t0)
     mats = self.cfg["mats"]
     stack = self.cfg["stack"]
@@ -154,12 +154,12 @@ def _prepare_re_run_context_setup(self, _re_t0: float) -> tuple[Any, dict[str, A
     prep = {"mats": mats, "stack": stack, "ep0": ep0, "radius": radius, "oblique_tgts": oblique_tgts, "lambda_ref": lambda_ref, "n_layers_count": n_layers_count, "n_layers_nominal": n_layers_nominal, "n_sub_nominal": n_sub_nominal, "is_H": is_H, "is_L": is_L, "n_ref_nom_per_layer": n_ref_nom_per_layer, "_lref_arr": _lref_arr, "_p4_beam_knots_lam": _p4_beam_knots_lam, "oblique_config_meta": oblique_config_meta, "wt_spectral": wt_spectral, "re_env_s": re_env_s, "_re_env_on_wls": _re_env_on_wls, "_ap_gui": _ap_gui, "_re_state": _re_state, "wls_min": wls_min, "wls_max": wls_max, "wls": wls, "_RE_P_SETUP": _RE_P_SETUP, "_RE_P_P1": _RE_P_P1, "_re_pct_hi": _re_pct_hi, "_emit_re_prog": _emit_re_prog}
     return ctx, prep
 
-def _build_re_mse_grad_helper(self, ctx: Any) -> Callable[..., Any]:
+def _build_re_mse_grad_helper(self: Any, ctx: Any) -> Callable[..., Any]:
     def _mse_grad_accumulate_ep(ep_arr: np.ndarray, wt: np.ndarray, want_grad: bool, correc: tuple, return_residuals: bool = False, data_only: bool = False) -> tuple | None:
         return _global_compute_re_mse_gradient(self.cfg, ctx, ep_arr, wt, want_grad, correc, return_residuals=return_residuals, data_only=data_only)
     return _mse_grad_accumulate_ep
 
-def _build_qwot_helpers(self, ep0: Any, n_ref_nom_per_layer: Any, is_H: Any, is_L: Any, lambda_ref: Any, re_env_s: Any, _lref_arr: Any, _alpha_slot: Any) -> dict[str, Callable[..., Any]]:
+def _build_qwot_helpers(self: Any, ep0: Any, n_ref_nom_per_layer: Any, is_H: Any, is_L: Any, lambda_ref: Any, re_env_s: Any, _lref_arr: Any, _alpha_slot: Any) -> dict[str, Callable[..., Any]]:
     _dz_qw_cfg = float(self.cfg.get("re_qwot_deadzone_abs", RE_RE_DEADZONE_QWOT_ABS))
     def _get_delta_qwot(ep: np.ndarray, correc: tuple) -> np.ndarray:
         _qc = correc if (correc and len(correc) > 0 and correc[0] in RE_SPLINE_CORREC_KINDS) else None
@@ -178,7 +178,7 @@ def _build_qwot_helpers(self, ep0: Any, n_ref_nom_per_layer: Any, is_H: Any, is_
         return _re_rmse_combined_spectral_qwot(float(rmse_sp), float(rmse_qwot), float(_alpha_slot[0]))
     return {"_get_delta_qwot": _get_delta_qwot, "_compute_qwot_rmse": _compute_qwot_rmse, "_compute_qwot_rmse_raw": _compute_qwot_rmse_raw, "_rmse_combined": _rmse_combined}
 
-def _prepare_phase2_fd_settings(self, re_env_s: float) -> dict[str, Any]:
+def _prepare_phase2_fd_settings(self: Any, re_env_s: float) -> dict[str, Any]:
     _p2fd_spl = float(self.cfg.get("re_phase2_spline_fd_step", RE_PHASE2_SPLINE_FD_STEP))
     _p2fd_lam = float(self.cfg.get("re_phase2_lam2_fd_step", RE_PHASE2_LAM2_FD_STEP))
     _fd_1s = bool(self.cfg.get("re_phase2_onesided_spline_fd", RE_PHASE2_ONESIDED_SPLINE_FD))
@@ -202,7 +202,7 @@ def _prepare_phase2_fd_settings(self, re_env_s: float) -> dict[str, Any]:
         "_env_knot": _env_knot,
     }
 
-def _prepare_phase2_bounds_and_topk(self, *, results: Any, bind_p2_plan: Any, emit_re_prog: Any, re_p2_plan: Any, nk: Any, wls: np.ndarray, re_use_staged_order: Any, env_knot: Any, bounds: Any) -> dict[str, Any]:
+def _prepare_phase2_bounds_and_topk(self: Any, *, results: Any, bind_p2_plan: Any, emit_re_prog: Any, re_p2_plan: Any, nk: Any, wls: np.ndarray, re_use_staged_order: Any, env_knot: Any, bounds: Any) -> dict[str, Any]:
     results.sort(key=lambda r: r.get("rmse_combined", r["rmse"]))
     re_p2_plan[0] = bind_p2_plan(len(results))
     pl = re_p2_plan[0]

@@ -14,6 +14,7 @@ CERTUS Substrate Index - Substrate refractive index determination only
 import logging
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -118,7 +119,7 @@ class SubstrateIndexGUI(CertusBaseApp):
         return getattr(self.presenter, "last_run_manifest", None)
 
     @property
-    def validation_status(self) -> str:
+    def validation_status(self) -> str:  # type: ignore[override]
         """Presenter-backed validation status string."""
         return getattr(self.presenter, "validation_status", "OK")
 
@@ -217,7 +218,7 @@ class SubstrateIndexGUI(CertusBaseApp):
         if not hasattr(self, "log_panel") or self.log_panel is None:
             return
 
-        underlying_logger = getattr(logger, "logger", logger)
+        underlying_logger: Any = getattr(logger, "logger", logger)
         for h in underlying_logger.handlers:
             if isinstance(h, SubstrateIndexGUI._UILogHandler):
                 return
@@ -567,7 +568,10 @@ class SubstrateIndexGUI(CertusBaseApp):
         self.progress_widget = EnhancedProgressWidget()
 
         if hasattr(self.progress_widget, "canceled"):
-            self.progress_widget.canceled.connect(lambda: self.log("Cancellation requested by user...", "WARNING"))
+            def _on_progress_canceled(*_args: object) -> None:
+                self.log("Cancellation requested by user...", "WARNING")
+
+            self.progress_widget.canceled.connect(_on_progress_canceled)
 
         self.statusBar().addPermanentWidget(self.progress_widget)
 
@@ -809,8 +813,8 @@ class SubstrateIndexGUI(CertusBaseApp):
                     c += 1
                 else:
                     for _mk, mlabel in models_by_bk.get(bk, []):
-                        arr = self.n_results_by_model.get(bk, {}).get(mlabel)
-                        table.setItem(i, c, QTableWidgetItem(f"{arr[i]:.4f}" if arr is not None else ""))
+                        arr_opt = self.n_results_by_model.get(bk, {}).get(mlabel)
+                        table.setItem(i, c, QTableWidgetItem(f"{arr_opt[i]:.4f}" if arr_opt is not None else ""))
                         c += 1
         self.output_tables_area_layout.addWidget(table)
 

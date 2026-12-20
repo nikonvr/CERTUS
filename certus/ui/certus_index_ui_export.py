@@ -229,7 +229,10 @@ class CertusIndexExportMixin:
 
             self._vb_k.setXLink(pi)
 
-            pi.vb.sigResized.connect(lambda: self._vb_k.setGeometry(pi.vb.sceneBoundingRect()))
+            def _sync_vb_k_geometry(*_args: object) -> None:
+                self._vb_k.setGeometry(pi.vb.sceneBoundingRect())
+
+            pi.vb.sigResized.connect(_sync_vb_k_geometry)
 
         else:
             self._vb_k.clear()

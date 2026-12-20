@@ -246,7 +246,10 @@ class CertusStratPlotMixin:
 
             worker.finished.connect(worker.deleteLater)
 
-            thread.finished.connect(lambda: self._on_render_thread_finished(thread, plot_hash))
+            def _on_render_done(*_args: object, t: object = thread, h: object = plot_hash) -> None:
+                self._on_render_thread_finished(t, h)
+
+            thread.finished.connect(_on_render_done)
 
             # Keep ref to prevent GC while the async render is running
 

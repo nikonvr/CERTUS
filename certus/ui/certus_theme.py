@@ -100,6 +100,8 @@ class _Token(str):
     attribute) must not write the old palette back the next time the widget repaints itself.
     """
 
+    name: str
+
     def __new__(cls, value: str, name: str) -> _Token:
         token = super().__new__(cls, value)
         token.name = name
@@ -851,7 +853,7 @@ class CertusTheme:
             app.setStyleSheet(cls.get_standard_stylesheet())
 
         # If running globally, update other widgets if needed but prioritize robustness
-        instance = QApplication.instance()
+        instance: Any = QApplication.instance()
         if instance and instance != app:
             cls.apply_to_app(instance, dark_mode=dark_mode)
 

@@ -97,6 +97,7 @@ class REWorker(QThread):
                 cor_p = _cor_sub3(dh_p, dl_p, float(xv64[ctx.i_lam]), th4)
                 h = ctx._p2fd_spl
             elif j == 2 * ctx._nk:
+                assert th4 is not None
                 lam_p = float(xv64[ctx.i_lam]) + ctx._p2fd_lam
                 cor_p = (
                     "spline_sub3", dh4, dl4, lam_p, tk_w_c,
@@ -197,7 +198,7 @@ class REWorker(QThread):
 
     def _execute_phase3_shakes(self) -> None:
         from certus.workers.certus_re_workers_phase3 import REPhase3Strategy
-        return REPhase3Strategy._execute_phase3_shakes(None, self)
+        return REPhase3Strategy._execute_phase3_shakes(None, self)  # type: ignore[arg-type]
 
     def _finalize_re_run(self, **kwargs) -> None:
         from certus.workers.certus_re_workers_context import REContextStrategy
@@ -274,23 +275,23 @@ class REWorker(QThread):
 
     def _get_phase4_aperture_bounds(self) -> tuple[float, float]:
         from certus.workers.certus_re_workers_phase4 import REPhase4Strategy
-        return REPhase4Strategy._get_phase4_aperture_bounds(None, self)
+        return REPhase4Strategy._get_phase4_aperture_bounds(None, self)  # type: ignore[arg-type]
 
     def _run_phase4_aperture_scan(self, **kwargs) -> tuple[list[tuple[float, float]], float, float, float, int, float]:
         from certus.workers.certus_re_workers_phase4 import REPhase4Strategy
-        return REPhase4Strategy._run_phase4_aperture_scan(None, self, **kwargs)
+        return REPhase4Strategy._run_phase4_aperture_scan(None, self, **kwargs)  # type: ignore[arg-type]
 
     def _get_phase4_scan_inputs(self, x0_base: np.ndarray, _nap: int, _ap_gui: float, wls: np.ndarray, oblique_config_meta: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[float], list[float], str]:
         from certus.workers.certus_re_workers_phase4 import REPhase4Strategy
-        return REPhase4Strategy._get_phase4_scan_inputs(None, self, x0_base, _nap, _ap_gui, wls, oblique_config_meta)
+        return REPhase4Strategy._get_phase4_scan_inputs(None, self, x0_base, _nap, _ap_gui, wls, oblique_config_meta)  # type: ignore[arg-type]
 
     def _build_phase4_result(self, **kwargs) -> tuple[REPhase4Result, float]:
         from certus.workers.certus_re_workers_phase4 import REPhase4Strategy
-        return REPhase4Strategy._build_phase4_result(None, self, **kwargs)
+        return REPhase4Strategy._build_phase4_result(None, self, **kwargs)  # type: ignore[arg-type]
 
     def _execute_phase4_beam(self) -> None:
         from certus.workers.certus_re_workers_phase4 import REPhase4Strategy
-        return REPhase4Strategy._execute_phase4_beam(None, self)
+        return REPhase4Strategy._execute_phase4_beam(None, self)  # type: ignore[arg-type]
 
 class REPhasesService:
     """Thin service layer to orchestrate RE worker phases."""

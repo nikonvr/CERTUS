@@ -277,6 +277,29 @@ def _est_correction(ligne: str) -> bool:
     return any(m.lower() in bas for m in CONTEXTES_DE_CORRECTION)
 
 
+def _eval_numeric_const(node):
+    """Evalue un litteral numerique ou une operation arithmetique simple entre constantes."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return node.value
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        inner = _eval_numeric_const(node.operand)
+        if inner is not None:
+            return +inner if isinstance(node.op, ast.UAdd) else -inner
+    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+        left = _eval_numeric_const(node.left)
+        right = _eval_numeric_const(node.right)
+        if left is not None and right is not None:
+            if isinstance(node.op, ast.Add):
+                return left + right
+            if isinstance(node.op, ast.Sub):
+                return left - right
+            if isinstance(node.op, ast.Mult):
+                return left * right
+            if right != 0:
+                return left / right
+    return None
+
+
 def _du_code(fichier: str, nom: str):
     """La valeur d'une constante, lue par AST dans la source -- jamais par grep."""
     p = ROOT / fichier
@@ -287,13 +310,17 @@ def _du_code(fichier: str, nom: str):
     except SyntaxError:
         return None
     for n in arbre.body:
-        cible = None
+        cible = val = None
         if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
             cible, val = n.target.id, n.value
         elif isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
             cible, val = n.targets[0].id, n.value
-        if cible == nom and isinstance(val, ast.Constant):
-            return val.value
+        if cible == nom:
+            parsed = _eval_numeric_const(val)
+            if parsed is not None:
+                return parsed
+            if isinstance(val, ast.Constant):
+                return val.value
     return None
 
 

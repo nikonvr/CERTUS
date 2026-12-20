@@ -41,7 +41,7 @@ def re_objective_wls_grid(
     cfg: dict[str, Any],
     oblique_tgts: list,
     *,
-    float_dtype=np.float64,
+    float_dtype: Any = np.float64,
 ) -> tuple[np.ndarray, float, float]:
     """
 
@@ -145,7 +145,7 @@ def re_nominal_indices_at_wls(
     wls: np.ndarray,
     lambda_ref: float,
     *,
-    complex_dtype=np.complex128,
+    complex_dtype: Any = np.complex128,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
 
@@ -378,8 +378,8 @@ def re_live_plot_wls_and_dispersion_nk(
     *,
     n_points: int = 300,
     margin_frac: float = 0.20,
-    float_dtype=np.float64,
-    complex_dtype=np.complex128,
+    float_dtype: Any = np.float64,
+    complex_dtype: Any = np.complex128,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
 
@@ -505,7 +505,7 @@ def re_enrich_results_ranking_fields(
     results: list[dict[str, Any]],
     *,
     alpha_rank_ref: float,
-    compute_qwot_rmse_raw,
+    compute_qwot_rmse_raw: Any,
 ) -> None:
     """
 

@@ -132,7 +132,10 @@ class CertusStratExportMixin:
         if widget.property("certus_material_watch"):
             return
         widget.setProperty("certus_material_watch", True)
-        widget.activated.connect(lambda _index, k=key: self.__dict__.get("_unmatched_materials", {}).pop(k, None))
+        def _clear_unmatched(_index: int, k: object = key) -> None:
+            self.__dict__.get("_unmatched_materials", {}).pop(k, None)
+
+        widget.activated.connect(_clear_unmatched)
 
     def material_problems(self) -> list[str]:
         """The materials a run would take although the loaded configuration asked for others (D88)."""
@@ -517,6 +520,8 @@ class CertusStratExportMixin:
                 )
                 if len(extrema_items) > 8:
                     extrema_summary += f", ... +{len(extrema_items) - 8}"
+                abs_set = set(best.get("absolute_fallback_layers") or ())
+                reasons = layer_prof.get("toms_strategy_reasons") or []
                 ext_data.append(
                     {
                         "Layer": i + 1,
@@ -527,6 +532,26 @@ class CertusStratExportMixin:
                         "Start - Next Extremum (OT nm)": fmt(dists.get("next_start", 999.0)),
                         "End - Prev Extremum (OT nm)": fmt(dists.get("prev_end", 999.0)),
                         "End - Next Extremum (OT nm)": fmt(dists.get("next_end", 999.0)),
+                        "Stop Side": str(layer_prof.get("stop_side", "")) if layer_prof else "",
+                        "Margin Next Swing (%)": (
+                            f"{float(layer_prof['margin_next_pct_swing']):.2f}"
+                            if layer_prof.get("margin_next_pct_swing") is not None
+                            else ""
+                        ),
+                        "Swing In (%)": (
+                            f"{float(layer_prof['swing_in_pct']):.2f}"
+                            if layer_prof.get("swing_in_pct") is not None
+                            else ""
+                        ),
+                        "Swing Out (%)": (
+                            f"{float(layer_prof['swing_out_pct']):.2f}"
+                            if layer_prof.get("swing_out_pct") is not None
+                            else ""
+                        ),
+                        "Pre-TP Warning": bool(layer_prof.get("pre_tp_warning", False)) if layer_prof else False,
+                        "TOMS Strategy OK": layer_prof.get("toms_strategy_ok", "") if layer_prof else "",
+                        "TOMS Reasons": "; ".join(str(r) for r in reasons),
+                        "Absolute Fallback": (i + 1) in abs_set,
                     }
                 )
             if ext_data:

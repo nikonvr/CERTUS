@@ -18,7 +18,7 @@ CRASH_RATE_TOLERANCE = 0.05
 def _filter_finite_robustness_scores(
     strategies_results: list[dict[str, Any]],
     *,
-    logger,
+    logger: Any,
 ) -> list[dict[str, Any]]:
     """Keep only strategies with finite robustness score.
 

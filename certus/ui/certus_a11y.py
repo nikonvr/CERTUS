@@ -439,8 +439,11 @@ def keep_names_current(root, *, delay_ms: int = 1500, label_map: Mapping[str, st
             apply_accessibility_defaults(target, label_map=label_map)
 
     QTimer.singleShot(delay_ms, run)
+    def _on_page_changed(*_args: object) -> None:
+        QTimer.singleShot(0, run)
+
     for pages in root.findChildren((QTabWidget, QStackedWidget)):
-        pages.currentChanged.connect(lambda *_args: QTimer.singleShot(0, run))
+        pages.currentChanged.connect(_on_page_changed)
 
 
 def install_accessible_names(window, *, label_map: Mapping[str, str] | None = None) -> int:

@@ -400,6 +400,8 @@ def simulate_stack_robustness_batch(
     exact_inversion: bool = False,
     exact_anchors: bool = False,
     arming: int = 0,
+    oms_calibration_error_amp: float = 0.0,
+    toms_params: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
 
@@ -541,6 +543,23 @@ def simulate_stack_robustness_batch(
             # Out of the call: past 30 arguments Python packs them into a tuple, which Numba cannot build around a
             # branch (`UnsupportedBytecodeError: CALL_FUNCTION_EX`).
             rate_layer = rate_flags is not None and rate_flags[i_layer]
+            if oms_calibration_error_amp != 0.0:
+                cal_key = round(wl * 10.0) + int(block_start[i_layer]) * 100003
+                z_cal_s = _seeded_noise_sample(affine_seed + 17, 3, r, cal_key, True)
+                z_cal_o = _seeded_noise_sample(affine_seed + 31, 4, r, cal_key, True)
+                layer_aff_s = aff_s * (1.0 + oms_calibration_error_amp * z_cal_s)
+                layer_aff_o = aff_o + oms_calibration_error_amp * z_cal_o
+            else:
+                layer_aff_s = aff_s
+                layer_aff_o = aff_o
+            if toms_params is not None:
+                layer_toms = np.empty(5, dtype=np.float64)
+                for _ti in range(5):
+                    layer_toms[_ti] = toms_params[_ti] if _ti < toms_params.shape[0] else 0.0
+                if toms_params.shape[0] >= 5 + n_layers:
+                    layer_toms[2] = toms_params[5 + i_layer]
+            else:
+                layer_toms = None
             val, dyn, m_lvl, m_mis, m_fab = simulate_growth_kernel(
                 p_thick_nominal,
                 i_layer,
@@ -558,8 +577,8 @@ def simulate_stack_robustness_batch(
                 signal_noise_seed,
                 r,
                 tp_hysteresis,
-                aff_s,
-                aff_o,
+                layer_aff_s,
+                layer_aff_o,
                 photo_curv,
                 poem_enabled,
                 smoothing_window,
@@ -586,6 +605,7 @@ def simulate_stack_robustness_batch(
                 exact_anchors,
                 # D98: no stop before the last extremum is declared. Off by default.
                 arming,
+                layer_toms,
             )
             current_run_th_buffer[r, i_layer] = val
             results[r, i_layer] = val

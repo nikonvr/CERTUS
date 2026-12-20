@@ -650,3 +650,36 @@ def test_certus_field_app_reset():
     
     app.close()
 
+
+def test_tir_evanescent_layer_decays_and_reflects_totally():
+    """Under TIR (n_super * sin(theta) > n_layer, n_sub), R must equal 1 and |E|^2 must decay."""
+    from certus.core.certus_field_core import calculate_electric_field, calculate_opt_metrics
+
+    l0 = 1000.0
+    n_super = 1.52
+    n_sub = 1.0
+    n1 = 1.46
+    n2 = 1.0
+    # Thick low-index layer so an inverted evanescent branch diverges massively.
+    emp_factors = [4.0 * 2000.0 * n2 / l0]
+    layer_types = [1]
+    theta_inc = np.deg2rad(50.0)  # n_super * sin(50 deg) = 1.164 > n2 = n_sub = 1.0
+
+    for pol_flag in (0, 1, 2):
+        metrics = calculate_opt_metrics(
+            n1, n2, n_sub, l0, emp_factors, layer_types,
+            n_super=n_super, integral_points=101, theta_inc=theta_inc, pol_flag=pol_flag, lambda_calc=l0,
+        )
+        assert metrics["R"] == pytest.approx(1.0, abs=1e-9)
+
+        z, e2, _ep, _ints, _avgs = calculate_electric_field(
+            n1, n2, n_sub, l0, l0, emp_factors, layer_types,
+            n_superstrate_real=n_super, integral_points=101, theta_inc=theta_inc, pol_flag=pol_flag,
+        )
+        assert np.all(np.isfinite(e2))
+        # z goes from substrate (0) to superstrate (z_total): field decays toward z = 0.
+        assert z[0] < z[-1]
+        assert e2[0] < e2[-1] * 1e-3
+        assert e2[-1] < 10.0
+
+

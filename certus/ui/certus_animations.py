@@ -38,7 +38,7 @@ Public API
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Any, Final
 
 DEFAULT_DURATION_MS: Final[int] = 200
 HOVER_DURATION_MS: Final[int] = 140
@@ -304,7 +304,7 @@ def hover_lift(
     if widget is None:
         return None
     # Already installed: update params silently
-    existing = _HOVER_FILTERS.get(id(widget))
+    existing: Any = _HOVER_FILTERS.get(id(widget))
     if existing is not None:
         try:
             existing._lift = int(lift_px)

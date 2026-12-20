@@ -1,5 +1,5 @@
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from certus.core.certus_strat_pipeline import optimize_block_strategy_hybrid
 from certus.core.certus_strat_workers_dto import WorkerThreadResult
@@ -46,7 +46,7 @@ class StrategySearchStrategy:
         if worker.timing_logger:
             worker.timing_logger.start("Step 2: Optimized Hybrid Strategy")
 
-        opti_results = optimize_block_strategy_hybrid(worker.params, worker.signals.progress, worker.signals.plot)
+        opti_results = optimize_block_strategy_hybrid(cast(dict[str, Any], worker.params), worker.signals.progress, worker.signals.plot)
 
         if worker.params.get("show_plots", True) and "raw_results_thickness" in opti_results:
             worker.signals.plot.emit(opti_results["raw_results_thickness"], "pyqtgraph_heatmap")

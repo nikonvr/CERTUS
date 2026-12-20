@@ -1,7 +1,7 @@
 
 import logging
 import queue
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import QMetaObject, Qt, QThread
 
@@ -13,6 +13,8 @@ from certus.utils.certus_strat_context import _compute_blocks_range_for_params
 
 if TYPE_CHECKING:
     from certus.workers.certus_strat_workers import WorkerThread
+
+_GLOBAL_STATS_QUEUE: Any = None
 
 class FullPipelineStrategy:
     def execute(self, worker: WorkerThread) -> None:
@@ -27,12 +29,13 @@ class FullPipelineStrategy:
         - Results aggregation and analysis
         """
 
-        rate_post = bool(worker.params.get("rate_post_refinement", False) and worker.params.get("allow_rate", True))
+        params: Any = worker.params
+        rate_post = bool(params.get("rate_post_refinement", False) and params.get("allow_rate", True))
         if rate_post:
             # The opt-in refinement runs after the whole search: refuse a setup it cannot score with now, not then.
             from certus.workers.certus_strat_workers_rate import check_rate_post_preconditions
 
-            check_rate_post_preconditions(worker.params)
+            check_rate_post_preconditions(params)
 
         import multiprocessing as mp
 
@@ -72,20 +75,20 @@ class FullPipelineStrategy:
         # multiprocessing.Queue uses OS pipes and hangs when consumed from threads.
         # DO NOT replace with multiprocessing.Queue without switching the pool to
         # ProcessPoolExecutor and verifying picklability of all enqueued objects.
-        live_preview_queue = queue.Queue()
+        live_preview_queue: queue.Queue[Any] = queue.Queue()
 
         shm_manager = None
 
         try:
             pre_calc_data, p_thick_nom, nucleation_info, nominal_res = _execute_nucleation_and_cost_mapping(
-                params=worker.params,
+                params=params,
                 signals=worker.signals,
                 nominal_res=getattr(worker, "nominal_results", None),
             )
 
             num_layers = pre_calc_data["num_layers"]
 
-            blocks_range = _compute_blocks_range_for_params(num_layers, worker.params, dense=True)
+            blocks_range = _compute_blocks_range_for_params(num_layers, params, dense=True)
 
             n_screen = int(worker.params.get("n_screen_runs", 25))
 
@@ -180,7 +183,7 @@ class FullPipelineStrategy:
                     nucleation_info=nucleation_info,
                     num_layers=num_layers,
                     cost_map_sq_clean=cost_map_sq_clean,
-                    params=worker.params,
+                    params=params,
                     signals=worker.signals,
                     dyn_grid=pre_calc_data.get("full_dynamics_grid", {}),
                     stats_queue=stats_queue,
@@ -197,33 +200,33 @@ class FullPipelineStrategy:
                     if not worker.monitor_thread.wait(3000):
                         worker.params["logger"].warning("Live preview monitor thread did not stop within 3s")
 
-                finalize_options = {}
+                finalize_options: dict[str, Any] = {}
                 if rate_post:
                     from certus.core.certus_strat_rate_post import rank_complete_first
                     from certus.workers.certus_strat_workers_rate import refine_rate_output
-                    worker.params["logger"].info("[RATE-POST] Bounded final native refinement, additional full-depth scoring.")
+                    params["logger"].info("[RATE-POST] Bounded final native refinement, additional full-depth scoring.")
                     accumulated_strategies_results, post_report = refine_rate_output(
-                        accumulated_strategies_results, pre_calc_data, worker.params, shm_manager.get_context_info()
+                        accumulated_strategies_results, pre_calc_data, params, shm_manager.get_context_info()
                     )
                     finalize_options = {"ranker": rank_complete_first, "post_report": post_report}
                 from certus.core.certus_strat_local_search import is_armed
                 ls_report = None
-                if is_armed(worker.params):
+                if is_armed(params):
                     from certus.core.certus_strat_ranking import rank_final_results
                     from certus.workers.certus_strat_workers_local_search import run_local_search
-                    worker.params["logger"].info("[LOCAL-SEARCH] Joint (mode, wavelength) local search on the winner.")
+                    params["logger"].info("[LOCAL-SEARCH] Joint (mode, wavelength) local search on the winner.")
                     accumulated_strategies_results, ls_report, ls_ranker = run_local_search(
-                        accumulated_strategies_results, pre_calc_data, worker.params, shm_manager.get_context_info(),
+                        accumulated_strategies_results, pre_calc_data, params, shm_manager.get_context_info(),
                         finalize_options.get("ranker", rank_final_results),
                     )
                     finalize_options = {**finalize_options, "ranker": ls_ranker}
                 from certus.core.certus_strat_index_share import top_k as index_share_top_k
-                if index_share_top_k(worker.params) > 0:
+                if index_share_top_k(params) > 0:
                     from certus.core.certus_strat_ranking import rank_final_results
                     from certus.workers.certus_strat_workers_index_share import attach_index_share
                     accumulated_strategies_results = attach_index_share(
-                        accumulated_strategies_results, pre_calc_data, worker.params, shm_manager.get_context_info(),
-                        finalize_options.get("ranker", rank_final_results), index_share_top_k(worker.params),
+                        accumulated_strategies_results, pre_calc_data, params, shm_manager.get_context_info(),
+                        finalize_options.get("ranker", rank_final_results), index_share_top_k(params),
                     )
                 worker.signals.progress_snapshot.emit(build_progress_snapshot(message="Finalizing results...", display_ratio=1.0, progress_ratio=1.0, eta_seconds=0.0, confidence=1.0, state=StepState.DONE, module='STRAT', phase='FINALIZE'))
 
@@ -234,7 +237,7 @@ class FullPipelineStrategy:
                     accumulated_strategies_results=accumulated_strategies_results,
                     pre_calc_data=pre_calc_data,
                     nominal_res=nominal_res,
-                    params=worker.params,
+                    params=params,
                     signals=worker.signals,
                     timing_logger=worker.timing_logger,
                     **finalize_options,

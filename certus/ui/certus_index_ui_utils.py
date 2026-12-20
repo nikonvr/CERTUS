@@ -14,7 +14,7 @@ from certus.utils.certus_index_utils import DataType
 try:
     from certus.spline.certus_index_spline_core import NUMERICAL_FAULT_EXCEPTIONS
 except ImportError:
-    NUMERICAL_FAULT_EXCEPTIONS = Exception
+    NUMERICAL_FAULT_EXCEPTIONS = (Exception,)
 
 def _log_loaded_spectrum_metadata(logger, filepath: str, df: pd.DataFrame) -> None:
     """Log canonical metadata for a newly loaded spectrum file."""

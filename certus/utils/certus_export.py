@@ -203,7 +203,7 @@ def plot_dataframe_from_widget(plot_widget: Any) -> pd.DataFrame | None:
     if not isinstance(curves, dict) or not curves:
         return None
 
-    series: list[tuple[str, np.ndarray, np.ndarray]] = []
+    series = []
     for name, curve in curves.items():
         try:
             x_data, y_data = curve.getData()
@@ -231,7 +231,10 @@ def copy_plot_to_clipboard_excel(plot_widget: Any) -> bool:
     if df is None or df.empty:
         return False
     tsv = df.to_csv(sep="\t", index=False, lineterminator="\n")
-    QApplication.clipboard().setText(tsv)
+    clipboard = QApplication.clipboard()
+    if clipboard is None:
+        return False
+    clipboard.setText(tsv)
     return True
 
 
@@ -272,6 +275,8 @@ def attach_excel_clipboard_context_menu(plot_widget: pg.PlotWidget) -> None:
     def _on_menu(pos) -> None:
         menu = QMenu(plot_widget)
         act = menu.addAction(CERTUS_UI_STRINGS["copy_excel_tsv"])
+        if act is None:
+            return
         act.setToolTip("TSV format for Excel")
         chosen = menu.exec(plot_widget.mapToGlobal(pos))
         if chosen != act:

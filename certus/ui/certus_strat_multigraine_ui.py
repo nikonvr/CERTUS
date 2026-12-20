@@ -300,7 +300,7 @@ class CertusStratMultigraineMixin:
         self._mg_tampon = ""
 
         onglet = QWidget()
-        self.tabs.addTab(onglet, "Multi-seed")
+        self.tabs.addTab(onglet, "Multi-seed")  # type: ignore[attr-defined]
         v = QVBoxLayout(onglet)
         v.setSpacing(10)
         v.setContentsMargins(5, 5, 5, 5)
@@ -385,7 +385,10 @@ class CertusStratMultigraineMixin:
             "merge and the final scoring.\nNothing is wasted — but you must wait for the "
             "runs still in flight."
         )
-        self._mg_bouton_finaliser.clicked.connect(lambda: self._mg_finaliser("attendre"))
+        def _on_finalize_wait(*_args: object) -> None:
+            self._mg_finaliser("attendre")
+
+        self._mg_bouton_finaliser.clicked.connect(_on_finalize_wait)
 
         self._mg_bouton_finaliser_vite = QPushButton("Finalise now")
         self._mg_bouton_finaliser_vite.setEnabled(False)
@@ -394,7 +397,10 @@ class CertusStratMultigraineMixin:
             "⚠️ Runs in flight are killed and their work is LOST — four 91-minute measurements "
             "went that way on 2026-08-22, cut at 98.9 % of their progress."
         )
-        self._mg_bouton_finaliser_vite.clicked.connect(lambda: self._mg_finaliser("abandonner"))
+        def _on_finalize_now(*_args: object) -> None:
+            self._mg_finaliser("abandonner")
+
+        self._mg_bouton_finaliser_vite.clicked.connect(_on_finalize_now)
 
         barre.addWidget(self._mg_bouton_lancer)
         barre.addWidget(self._mg_bouton_finaliser)
@@ -406,13 +412,16 @@ class CertusStratMultigraineMixin:
         self._mg_table.setHorizontalHeaderLabels(
             ["Seed", "Status", "SEEL (nm)", "Blocks", "Crash rate", "Duration"]
         )
-        self._mg_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        hdr = self._mg_table.horizontalHeader()
+        if hdr is not None:
+            hdr.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         # A results table: the operator reads and sorts it (best SEEL first, say), never types in it.
         # The refresh rewrites every cell from the state, so an edit would be lost at the next event.
         self._mg_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         # Seeds in increasing order until the operator picks another column: enabling the sort
         # applies the header's current indicator, and Qt's default is descending.
-        self._mg_table.horizontalHeader().setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+        if hdr is not None:
+            hdr.setSortIndicator(0, Qt.SortOrder.AscendingOrder)
         self._mg_table.setSortingEnabled(True)
         v.addWidget(self._mg_table, 1)
 
@@ -530,6 +539,8 @@ class CertusStratMultigraineMixin:
         )
 
     def _mg_sur_sortie(self) -> None:
+        if self._mg_proc is None:
+            return
         brut = bytes(self._mg_proc.readAllStandardOutput()).decode("utf-8", errors="replace")
         self._mg_tampon += brut
         # ⚠️ Only COMPLETE lines are split: a JSON event cut in two by the boundary

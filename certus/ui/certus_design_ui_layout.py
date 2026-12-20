@@ -81,7 +81,9 @@ class LayoutManager:
 
         self.ui.btn_theme = CertusThemeToggle(header_widget)
 
-        header_widget.layout().addWidget(self.ui.btn_theme)
+        header_layout = header_widget.layout()
+        if header_layout is not None:
+            header_layout.addWidget(self.ui.btn_theme)
 
         left_layout.addWidget(header_widget)
 
@@ -214,7 +216,10 @@ class LayoutManager:
 
                 spin.valueChanged.connect(self.ui._on_tikhonravov_points_changed)
 
-            combo.currentTextChanged.connect(lambda t, s4=n4_spin, s7=n7_spin: self.ui._apply_preset(t, s4, s7))
+            def _on_preset_changed(text: str, s4: object = n4_spin, s7: object = n7_spin) -> None:
+                self.ui._apply_preset(text, s4, s7)
+
+            combo.currentTextChanged.connect(_on_preset_changed)
 
             mat_grid.addWidget(combo, row, 1)
 
@@ -1149,7 +1154,8 @@ class LayoutManager:
 
             f_btns.addWidget(b)
 
-        self.ui.undo_btn = f_btns.itemAt(2).widget()
+        undo_item = f_btns.itemAt(2)
+        self.ui.undo_btn = undo_item.widget() if undo_item is not None else None
 
         self.ui.undo_btn.setEnabled(False)
 

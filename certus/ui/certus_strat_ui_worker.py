@@ -273,7 +273,10 @@ class CertusStratWorkerMixin:
 
         self.logger.debug("[STRAT-UI] Register worker thread label=%s id=%s running=%s", label, id(thread), running)
         self._active_worker_threads.append(thread)
-        thread.finished.connect(lambda: self._unregister_worker_thread(thread, label))
+        def _on_worker_done(*_args: object, t: QThread = thread, lbl: str = label) -> None:
+            self._unregister_worker_thread(t, lbl)
+
+        thread.finished.connect(_on_worker_done)
 
     def _unregister_worker_thread(self, thread: QThread | None, label: str = "unknown") -> None:
         self.logger.info("[DEBUG-UI] _unregister_worker_thread called for %s", label)

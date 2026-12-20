@@ -189,9 +189,9 @@ def _polish_lbfgsb_chunked(
         return f
 
     # Replace obj for minimize() so all evaluations are tracked
-    obj = _tracking_obj
+    obj_fn: Any = _tracking_obj
 
-    state = {
+    state: dict[str, Any] = {
         "x": x_cur.copy(),
         "nfev": 0,
         "nit": 0,
@@ -248,7 +248,7 @@ def _polish_lbfgsb_chunked(
             raise LBFGSBStop()
 
     # Attempt to combine fun+grad into single call (jac=True) to halve TMM evals.
-    _minimize_fn = obj  # already the tracking wrapper
+    _minimize_fn: Any = obj_fn  # already the tracking wrapper
     _minimize_jac = None
 
     try:
@@ -260,7 +260,7 @@ def _polish_lbfgsb_chunked(
                 _grad_fn = _orig_obj.analytic_gradient
 
                 def _combined_fun_and_grad(xv):
-                    f = obj(xv)  # goes through tracking wrapper
+                    f = obj_fn(xv)  # goes through tracking wrapper
                     g = _grad_fn(xv)
                     if g is None:
                         return f  # scipy falls back to FD
@@ -274,11 +274,11 @@ def _polish_lbfgsb_chunked(
 
     try:
         _fd_prefix = int(getattr(_orig_obj.cfg, "spline_polish_fd_prefix_maxfun", 3000) or 0)
-        res = minimize_polish(_minimize_fn, obj, x_cur, _minimize_jac, bds, int(maxfun_total), _fd_prefix, _cb)
+        res = minimize_polish(_minimize_fn, obj_fn, x_cur, _minimize_jac, bds, int(maxfun_total), _fd_prefix, _cb)
 
         _xf = np.asarray(res.x, dtype=np.float64).ravel().copy()
 
-        _ff = float(obj(_xf))
+        _ff = float(obj_fn(_xf))
 
         if _ff < float(_best_fun_seen[0]) - 1e-18:
             _best_fun_seen[0] = _ff
@@ -303,7 +303,7 @@ def _polish_lbfgsb_chunked(
         state["last_fun"] = float(_best_fun_seen[0])
         logging.getLogger("CERTUS").warning("L-BFGS-B raised in _polish_lbfgsb_chunked: best point seen kept", exc_info=True)
 
-    return state["x"], state["last_fun"], state["nfev"]
+    return np.asarray(state["x"], dtype=np.float64), float(state["last_fun"]), int(state["nfev"])
 
 def _pack_spline_stage_result(
     cfg: SplineOptConfig,
@@ -569,8 +569,8 @@ class FreeKnotStageContext:
     n_sub_f_mg: np.ndarray
     w_f: np.ndarray
     inv_npix: float
-    t_exp_f: np.ndarray
-    r_exp_f: np.ndarray
+    t_exp_f: np.ndarray | None
+    r_exp_f: np.ndarray | None
     
     s_lo: float
     s_hi: float

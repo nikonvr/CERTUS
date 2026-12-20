@@ -102,22 +102,22 @@ from certus_physics import (  # STRAT-specific kernels (previously imported from
 
 
 class WorkerSignals(QObject):
-    finished = pyqtSignal(object)
+    finished = pyqtSignal(object)  # type: ignore[call-arg]
 
-    error = pyqtSignal(tuple)
+    error = pyqtSignal(tuple)  # type: ignore[call-arg]
 
-    progress = pyqtSignal(int, str)
-    progress_snapshot = pyqtSignal(object)
+    progress = pyqtSignal(int, str)  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
 
-    plot = pyqtSignal(object, str)
+    plot = pyqtSignal(object, str)  # type: ignore[call-arg]
 
-    excel_ready = pyqtSignal(object, object)  # (BytesIO, metadata)
+    excel_ready = pyqtSignal(object, object)  # type: ignore[call-arg]  # (BytesIO, metadata)
 
-    show_strategies_table = pyqtSignal(object)
+    show_strategies_table = pyqtSignal(object)  # type: ignore[call-arg]
 
-    update_stats = pyqtSignal(str, int)
+    update_stats = pyqtSignal(str, int)  # type: ignore[call-arg]
 
-    update_live_growth = pyqtSignal(dict)
+    update_live_growth = pyqtSignal(dict)  # type: ignore[call-arg]
 
 
 # === LOGIC HELPERS ===
@@ -912,8 +912,8 @@ def _publish_best_strategy(n_blk, logger, live_queue, final_results):
 class StatsConsumerWorker(QObject):
     """Asynchronous stats queue consumer to avoid raw threading signal emission"""
 
-    finished = pyqtSignal()
-    update_stats = pyqtSignal(str, int)
+    finished = pyqtSignal()  # type: ignore[call-arg]
+    update_stats = pyqtSignal(str, int)  # type: ignore[call-arg]
 
     def __init__(self, stats_queue) -> None:
         super().__init__()
@@ -980,7 +980,7 @@ class LiveFeedMonitor(QObject):
     if the pool is ``ProcessPoolExecutor``.
     """
 
-    finished = pyqtSignal()
+    finished = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, live_preview_queue, signals, p_thick_nominal, clues_at_wl) -> None:
         super().__init__()
@@ -988,7 +988,7 @@ class LiveFeedMonitor(QObject):
         self.signals = signals
         self.p_thick_nominal = p_thick_nominal
         self.clues_at_wl = clues_at_wl
-        self._timer = None
+        self._timer: QTimer | None = None
         self._last_update = 0.0
         self._last_full_package = None
         self._latest_item = None
@@ -1197,7 +1197,7 @@ class WorkerThread(QThread):
         self.params["logger"].info("--- AUTO-STEP 1: NOMINAL CALCULATION & SENSITIVITY CHECK ---")
 
         # Track C: Orchestrate Step 0 via headless service
-        res = self._service.run_step_0(self.params, materials_db=APP_CONTEXT.get("materials_db"))
+        res = self._service.run_step_0(self.params, materials_db=APP_CONTEXT.get("materials_db"))  # type: ignore[arg-type]
         nominal_results = res["nominal_results"]
         self.nominal_results = nominal_results
         multipliers = res["multipliers"]
@@ -1263,10 +1263,10 @@ def _run_phaseB_parallel_execution(
     n_full: int,
     nucleation_info: dict[str, Any],
     num_layers: int,
-    cost_map_sq_clean: dict[str, Any],
+    cost_map_sq_clean: dict[int, dict[float, float]],
     params: dict[str, Any],
     signals: Any,
-    dyn_grid: dict[str, Any],
+    dyn_grid: dict[Any, Any],
     stats_queue: Any,
     live_preview_queue: Any,
 ) -> list[dict[str, Any]]:
@@ -1298,7 +1298,7 @@ def _run_phaseB_parallel_execution(
     params["logger"].info(f"   Using {max_workers} parallel workers for {len(segments)} independent segments")
 
     def _run_segment(segment: list[int]) -> None:
-        inherited_strategies = []
+        inherited_strategies: list[Any] = []
         logger = params["logger"]
         for n_blk in segment:
             if stop_check():
@@ -1704,9 +1704,9 @@ def _execute_nucleation_and_cost_mapping(
 
 
 class PlotRenderWorker(QObject):
-    finished = pyqtSignal(bytes, str)
+    finished = pyqtSignal(bytes, str)  # type: ignore[call-arg]
 
-    error = pyqtSignal(str)
+    error = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, fig, width, height, plot_hash) -> None:
 

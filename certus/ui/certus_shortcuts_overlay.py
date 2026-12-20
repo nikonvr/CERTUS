@@ -104,7 +104,7 @@ def collect_window_shortcuts(window) -> list[ShortcutEntry]:
         from certus.ui.certus_ui_utils import shortcut_owner
     except ImportError:  # pragma: no cover - defensive, the overlay must still open
 
-        def shortcut_owner(_win, _seq):
+        def shortcut_owner(window, sequence):  # type: ignore[misc]
             return "unchecked"
 
     # 1) Commands registered in the palette (richer metadata) take priority.
@@ -130,7 +130,7 @@ def collect_window_shortcuts(window) -> list[ShortcutEntry]:
 
     # 2) Bare QShortcut children of the window.
     try:
-        from PyQt6.QtGui import QShortcut  # type: ignore
+        from PyQt6.QtGui import QShortcut
 
         for child in list(window.children() if hasattr(window, "children") else []):
             try:
@@ -168,7 +168,7 @@ def _get_window_commands(window) -> list:
     if cmds is None:
         # Build defaults if available without mutating the window.
         try:
-            cmds = window._default_commands()  # type: ignore[attr-defined]
+            cmds = window._default_commands()
         except AttributeError, RuntimeError, TypeError:
             cmds = []
     return list(cmds or [])

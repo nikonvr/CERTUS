@@ -128,13 +128,17 @@ def field_metric_gradients(
     traces = [_field_trace_derivatives(
         indices, thickness, substrate, wavelength, superstrate, points, angle, pol
     ) for pol in ((False, True) if polarization == 2 else (polarization == 1,))]
-    gradient_r = sum(trace[1] for trace in traces) / len(traces)
-    peaks = sum(trace[2] for trace in traces) / len(traces)
-    gradient_peaks = sum(trace[3] for trace in traces) / len(traces)
+    gradient_r = np.mean([trace[1] for trace in traces], axis=0)
+    peaks = np.mean([trace[2] for trace in traces], axis=0)
+    gradient_peaks = np.mean([trace[3] for trace in traces], axis=0)
     types_reversed = np.asarray(types)[::-1]
     gradients = [gradient_r]
     for material in (0, 1):
         rows = np.flatnonzero(types_reversed == material)
         gradients.append(gradient_peaks[rows[np.argmax(peaks[rows])]] if rows.size else np.zeros(len(factors)))
     scale = l0 / (4.0 * indices.real[::-1])
-    return tuple(gradient[::-1] * scale for gradient in gradients)
+    return (
+        gradients[0][::-1] * scale,
+        gradients[1][::-1] * scale,
+        gradients[2][::-1] * scale,
+    )

@@ -53,7 +53,7 @@ class JsonViewerWindow(CertusWindowSpyMixin, QMainWindow):
 
         svg_path = get_resource_path("certus.svg")
 
-        if Path(svg_path).exists() and QSvgWidget:
+        if Path(svg_path).exists() and QSvgWidget is not None:
             mini_logo = QSvgWidget(svg_path)
 
             mini_logo.setFixedSize(180, 40)

@@ -214,7 +214,7 @@ class WorkerManager:
         self.ui._update_pareto_record(data_for_display.get("ep"), data_for_display.get("rmse"))
 
         # Also update workflow best RMSE so the label doesn't become out-of-sync
-        if optim_rmse_is_valid_for_log(rmse):
+        if optim_rmse_is_valid_for_log(rmse) and rmse is not None:
             workflow_best = getattr(self.ui, "_workflow_best_rmse", float("inf"))
             if rmse < workflow_best:
                 self.ui._workflow_best_rmse = rmse
@@ -570,14 +570,13 @@ class WorkerManager:
                 "run_context": getattr(self.ui, "_workflow_run_ctx", None),
             }
 
-        if (cfg := immersed_cfg_for(self.ui, cfg)) is None:  # immersed medium: the air-equivalent problem
+        immersed_cfg = immersed_cfg_for(self.ui, cfg)  # immersed medium: the air-equivalent problem
+        if immersed_cfg is None:
             return
+        cfg = immersed_cfg
         # Start Worker
-
         self.ui._set_busy(True)
-
         self.ui._initialize_run_optim_progress_state(cfg, keep_history)
-
         self._apply_floor_at_end_settings(cfg, mode)
         cfg.update(getattr(self.ui, "_design_optional_steps", None) or {})  # the steps the file switched on
 

@@ -73,7 +73,7 @@ class IRPGlobalCallback:
         self.n_sub_full = n_sub_full
         self.title = title
         self.emit_plot = emit_plot
-        self.state = [float("inf"), None, 0.0, float("inf"), 0.0, float("inf")]
+        self.state: list[Any] = [float("inf"), None, 0.0, float("inf"), 0.0, float("inf")]
 
     def __call__(self, sample) -> None:
         if sample.y < self.state[0]:
@@ -328,6 +328,7 @@ class IRSplineCallback:
                 )
         if self.t0 is not None:
             return time.time() - self.t0 >= 10.0
+        return False
 
 
 class IRGlobalModelWorker(QObject):
@@ -339,12 +340,12 @@ class IRGlobalModelWorker(QObject):
 
     """
 
-    finished = pyqtSignal(object)
-    error = pyqtSignal(str)
-    progress = pyqtSignal(int, str, object)
-    progress_snapshot = pyqtSignal(object)
-    evals_update = pyqtSignal(int)
-    curve_update = pyqtSignal(object)
+    finished = pyqtSignal(object)  # type: ignore[call-arg]
+    error = pyqtSignal(str)  # type: ignore[call-arg]
+    progress = pyqtSignal(int, str, object)  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
+    evals_update = pyqtSignal(int)  # type: ignore[call-arg]
+    curve_update = pyqtSignal(object)  # type: ignore[call-arg]
 
     def __init__(self, config: OptimizationConfig, tlu_results: OptimizationResults, logger=None) -> None:
         super().__init__()
@@ -353,7 +354,7 @@ class IRGlobalModelWorker(QObject):
         self.logger = logger or logging.getLogger("CertusIndex")
         self._stop_event = Event()
         self.best_mse = np.inf
-        self.best_params = None
+        self.best_params: np.ndarray | None = None
 
     def emit_progress_snapshot(self, snapshot) -> None:
         self.progress_snapshot.emit(snapshot)
@@ -532,7 +533,7 @@ class IRGlobalModelWorker(QObject):
                 svc = IndexFitService(runner=lambda _cfg: results)
                 svc_resp = svc.fit(
                     IndexFitRequest(
-                        config=c,
+                        config=c,  # type: ignore[arg-type]
                         source_paths=[str(getattr(c, "source_file", "") or "")],
                         seed=getattr(c, "random_seed", None),
                         app_id="CERTUS_INDEX",
@@ -736,12 +737,12 @@ class Phase2PolishCallback:
 class OptimizationWorker(QObject):
     """Worker thread for optimization to keep UI responsive"""
 
-    progress = pyqtSignal(int, str, object)
-    progress_snapshot = pyqtSignal(object)
-    finished = pyqtSignal(object)
-    error = pyqtSignal(str)
-    evals_update = pyqtSignal(int)
-    curve_update = pyqtSignal(object)
+    progress = pyqtSignal(int, str, object)  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
+    finished = pyqtSignal(object)  # type: ignore[call-arg]
+    error = pyqtSignal(str)  # type: ignore[call-arg]
+    evals_update = pyqtSignal(int)  # type: ignore[call-arg]
+    curve_update = pyqtSignal(object)  # type: ignore[call-arg]
 
     def emit_progress_snapshot(self, snapshot) -> None:
         self.progress_snapshot.emit(snapshot)
@@ -750,7 +751,7 @@ class OptimizationWorker(QObject):
         super().__init__()
         self.config = config
         self.best_mse = np.inf
-        self.best_params = None
+        self.best_params: np.ndarray | None = None
         self._stop_event = Event()
         self._optimizer: PGlobalOptimizerINDEX | None = None
         self.logger = logger or logging.getLogger("CertusIndex")
@@ -976,6 +977,7 @@ class OptimizationWorker(QObject):
                         exclude_range=exclude_range_p3,
                         is_frosted_glass=c.is_frosted_glass,
                     )
+                    assert self.best_params is not None
                     x0_p3 = self.best_params.copy()
                     _fb = obj_p3.get_bounds()
                     bounds_p3 = []
@@ -1023,7 +1025,7 @@ class OptimizationWorker(QObject):
                     from concurrent.futures import ThreadPoolExecutor
 
                     n_workers = min(3, get_safe_worker_count())
-                    task_runner = SubsetOptimTask(self, wls, n_sub, target_T, target_R, exclude_range)
+                    task_runner = SubsetOptimTask(self, wls, n_sub, target_T, target_R, exclude_range)  # type: ignore[arg-type]
                     with ThreadPoolExecutor(max_workers=n_workers) as executor:
                         params_list = list(executor.map(task_runner, range(3)))
                     self.emit_progress_snapshot(
@@ -1067,6 +1069,7 @@ class OptimizationWorker(QObject):
                     )
                     self.best_params = _xp
                     self.best_mse = float(obj(_xp))
+            assert self.best_params is not None
             thickness_initial = getattr(self, "thickness_initial", None)
             if thickness_initial is None:
                 if hasattr(self, "tlu_results"):
@@ -1116,7 +1119,7 @@ class OptimizationWorker(QObject):
                 svc = IndexFitService(runner=lambda _cfg: results)
                 svc_resp = svc.fit(
                     IndexFitRequest(
-                        config=c,
+                        config=c,  # type: ignore[arg-type]
                         source_paths=[str(getattr(c, "source_file", "") or "")],
                         seed=getattr(c, "random_seed", None),
                         app_id="CERTUS_INDEX",
@@ -1144,7 +1147,7 @@ class OptimizationWorker(QObject):
 
     def _package_results(
         self, thickness: float, tlu_params: TLUParameters, params_list: list | None = None
-    ) -> list[OptimizationResults]:
+    ) -> OptimizationResults:
         from certus.workers.certus_index_workers_opt_strat import IndexOptimizationStrategy
 
         return IndexOptimizationStrategy()._package_results(self, thickness, tlu_params, params_list)
@@ -1159,9 +1162,9 @@ class IndexBeamAnalysisWorker(QObject):
 
     """
 
-    finished = pyqtSignal(list)
-    progress = pyqtSignal(int, int)
-    error = pyqtSignal(str)
+    finished = pyqtSignal(list)  # type: ignore[call-arg]
+    progress = pyqtSignal(int, int)  # type: ignore[call-arg]
+    error = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(
         self, start_params: np.ndarray, config: OptimizationConfig, scan_range_nm: float = 1.0, step_nm: float = 0.1

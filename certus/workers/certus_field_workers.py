@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import traceback
 from collections.abc import Iterable
+from typing import Any
 
 import numpy as np
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
@@ -45,7 +46,7 @@ def _normalize_layer_types(layer_types: Iterable[int] | None, n_layers: int) -> 
     return [0 if int(v) == 0 else 1 for v in layer_types_list]
 
 
-def _safe_metric_value(value: float) -> float:
+def _safe_metric_value(value: float | None) -> float:
     if value is None or not np.isfinite(value):
         return _MAX_COST
     return float(value)
@@ -213,11 +214,11 @@ def top_level_objective_function(
 
 
 class WorkerSignals(QObject):
-    finished = pyqtSignal(object)
-    error = pyqtSignal(tuple)
-    progress = pyqtSignal(int, str)
-    progress_snapshot = pyqtSignal(object)
-    plot = pyqtSignal(object, str)
+    finished = pyqtSignal(object)  # type: ignore[call-arg]
+    error = pyqtSignal(tuple)  # type: ignore[call-arg]
+    progress = pyqtSignal(int, str)  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
+    plot = pyqtSignal(object, str)  # type: ignore[call-arg]
 
 
 class FieldWorkerThread(QThread):
@@ -283,7 +284,18 @@ class FieldWorkerThread(QThread):
     def _run_calculate(self, params: FieldParamsDTO) -> None:
         logger = logging.getLogger("certus")
         params = self._require_params(params)
-        logger.info(f"Starting _run_calculate. Number of layers: {len(params.emp_factors)}, λ={params.lambda_calcs} nm")
+        emp_factors = list(params.emp_factors or [])
+        lambda_calcs = list(params.lambda_calcs or [])
+        n1_rs = list(params.n1_rs or [])
+        n2_rs = list(params.n2_rs or [])
+        nSub_rs = list(params.nSub_rs or [])
+        n_supers = list(params.n_supers or [])
+        layer_types = list(params.layer_types or [])
+        l0_val = float(params.l0 or 0.0)
+        integral_pts = int(params.integral_points or 5)
+        theta_inc_val = float(params.theta_inc or 0.0)
+        pol_flag_val = int(params.pol_flag or 0)
+        logger.info(f"Starting _run_calculate. Number of layers: {len(emp_factors)}, λ={lambda_calcs} nm")
 
         self.signals.progress_snapshot.emit(build_progress_snapshot(message="Calculating field...", display_ratio=0.10, progress_ratio=0.10, eta_seconds=None, confidence=0.25, state=StepState.RUNNING, module="FIELD", phase="CALCULATE", is_indeterminate=True))
 
@@ -293,14 +305,14 @@ class FieldWorkerThread(QThread):
         E2_values_list = []
         ep_c1_cn_final = None
 
-        for i, lambda_calc in enumerate(params.lambda_calcs):
+        for i, lambda_calc in enumerate(lambda_calcs):
             if not self._is_running:
                 return
             z_coords, E2_values, ep_c1_cn, _, _ = calculate_electric_field(
-                n1_r=params.n1_rs[i], n2_r=params.n2_rs[i], nSub_r=params.nSub_rs[i],
-                l0=params.l0, lambda_calc=lambda_calc,
-                emp_factors=params.emp_factors, layer_types=params.layer_types, n_superstrate_real=params.n_supers[i],
-                integral_points=params.integral_points, theta_inc=params.theta_inc, pol_flag=params.pol_flag
+                n1_r=n1_rs[i], n2_r=n2_rs[i], nSub_r=nSub_rs[i],
+                l0=l0_val, lambda_calc=lambda_calc,
+                emp_factors=emp_factors, layer_types=layer_types, n_superstrate_real=n_supers[i],
+                integral_points=integral_pts, theta_inc=theta_inc_val, pol_flag=pol_flag_val
             )
             if i == 0:
                 z_coords_final = z_coords.tolist()
@@ -322,7 +334,8 @@ class FieldWorkerThread(QThread):
 
     def _run_tolerate(self, params: FieldParamsDTO) -> None:
         logger = logging.getLogger("certus")
-        params = self._require_params(params)
+        p_cfg: Any = self._require_params_any(params)
+        params = p_cfg
         error_pct = float(params.tolerate_error or 0.0)
         logger.info(f"Starting _run_tolerate with error {error_pct*100}%")
 
@@ -335,7 +348,7 @@ class FieldWorkerThread(QThread):
         n_layers = len(params.emp_factors)
 
         z_coords_mc = []
-        E2_mc_runs = [[] for _ in params.lambda_calcs]
+        E2_mc_runs: list[list[Any]] = [[] for _ in params.lambda_calcs]
 
         z_coords_nominal = None
         E2_nominal_list = []
@@ -360,7 +373,7 @@ class FieldWorkerThread(QThread):
 
         perturbations = np.random.default_rng(FIELD_RANDOM_SEED).normal(1.0, error_pct, (num_iterations, n_layers))
 
-        def _mc_task(it: int) -> tuple[int, list, list]:
+        def _mc_task(it: int) -> tuple[int, list | None, list | None]:
             if not self._is_running:
                 return it, None, None
             p_emp = np.clip(np.asarray(params.emp_factors, dtype=float) * perturbations[it], 1e-4, None).tolist()
@@ -396,7 +409,7 @@ class FieldWorkerThread(QThread):
         results = [f.result() for f in futures]
         results.sort(key=lambda x: x[0])
         for _it, z_c_iter, e2_out in results:
-            if z_c_iter is None:
+            if z_c_iter is None or e2_out is None:
                 continue
             z_coords_mc.append(z_c_iter)
             for j in range(len(params.lambda_calcs)):
@@ -419,7 +432,8 @@ class FieldWorkerThread(QThread):
 
     def _run_needle(self, params: FieldParamsDTO) -> None:
         logger = logging.getLogger("certus")
-        params = self._require_params(params)
+        p_cfg: Any = self._require_params_any(params)
+        params = p_cfg
         logger.info(f"Starting Needle Scan. Number of layers: {len(params.emp_factors)}")
 
         self.signals.progress_snapshot.emit(build_progress_snapshot(message="Preparing needle scan...", display_ratio=0.05, progress_ratio=0.05, eta_seconds=None, confidence=0.25, state=StepState.RUNNING, module="FIELD", phase="NEEDLE_SCAN"))
@@ -450,11 +464,11 @@ class FieldWorkerThread(QThread):
         STEP_QWOT = 0.05
         PROBE_QWOT = 0.0001
 
-        best_res = None
+        best_res: dict[str, Any] | None = None
         min_cost = current_cost
 
         # Build list of possible insertions
-        candidates = []
+        candidates: list[tuple[int, Any]] = []
         for i in range(n_layers):
             qwot_layer = params.emp_factors[i]
             if qwot_layer < (2 * STEP_QWOT):
@@ -588,9 +602,13 @@ class FieldWorkerThread(QThread):
                 message="No beneficial needle insertion found (cost did not decrease).",
             ))
 
+    def _require_params_any(self, params: FieldParamsDTO) -> Any:
+        return self._require_params(params)
+
     def _run_optimize(self, params: FieldParamsDTO) -> None:
         logger = logging.getLogger("certus")
-        params = self._require_params(params)
+        p_cfg: Any = self._require_params_any(params)
+        params = p_cfg
         if not SCIPY_AVAILABLE:
             logger.error("scipy is not installed. Optimization impossible.")
             raise RuntimeError("scipy is not installed. Optimization impossible.")
@@ -725,7 +743,7 @@ class FieldWorkerThread(QThread):
             logger.info(f"OptimWorker: Starting PGLOBAL optimization - mode=global, max_iter={max_iter_run}, dim={n_layers}")
             logger.info(f"OptimWorker: Initial state - best_rmse_seen={state.best_cost:.6e}, callback_counter={state.iteration}")
 
-            de_best = {"x": None, "fun": float("inf")}
+            de_best: dict[str, Any] = {"x": None, "fun": float("inf")}
 
             def de_callback(sample) -> None:
                 if not self._is_running:
@@ -764,7 +782,7 @@ class FieldWorkerThread(QThread):
 
             optimizer = PGlobalOptimizer(
                 cost_func,
-                bounds,
+                np.asarray(bounds, dtype=np.float64),
                 config=pg_conf,
                 stop_event=self._stop_event,
                 x0=np.asarray(params.emp_factors, dtype=float),

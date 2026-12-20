@@ -650,6 +650,8 @@ def _apply_wl_diversity(
             d = min(_distance(sets[i], sets[j]) for j in chosen)
             if d > best_d:
                 best_idx, best_d = i, d
+        if best_idx is None:
+            break
         chosen.append(best_idx)
         restants.discard(best_idx)
 

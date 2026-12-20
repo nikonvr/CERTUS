@@ -219,7 +219,7 @@ def _corridor_profile_walk_side(
             seed_gate_eval_count += 1
             if bool(fit.get("seed_kept_over_refit", False)):
                 seed_gate_kept_count += 1
-            seed_gate_delta_refit_minus_seed.append(float(rmse_refit_fit) - float(rmse_seed_fit))
+            seed_gate_delta_refit_minus_seed.append(float(rmse_refit_fit) - float(rmse_seed_fit))  # type: ignore[arg-type]
 
         # P0.3 FIX: Auto-escalation if seed-gate saturating (>50% kept on first 3 evals)
         if seed_gate_eval_count >= 3 and nsteps <= 5:
@@ -272,7 +272,7 @@ def _corridor_profile_walk_side(
                 float(rm),
                 float(rm - rmse_opt) if np.isfinite(rmse_opt) else float("nan"),
                 "kept" if bool(fit.get("seed_kept_over_refit", False)) else "refit",
-                (f"{(float(rmse_refit_fit) - float(rmse_seed_fit)):+.8f}" if has_seed_gate else "n/a"),
+                (f"{(float(rmse_refit_fit) - float(rmse_seed_fit)):+.8f}" if has_seed_gate else "n/a"),  # type: ignore[arg-type]
                 int(fit.get("nit", 0)),
                 int(fit.get("nfev", 0)),
             )
@@ -976,8 +976,8 @@ def compute_bootstrap_corridors_by_d(
         _LOG_PREFIX,
         int(n_ok),
         int(B),
-        float(out["boot_d_lo_q_nm"]),
-        float(out["boot_d_hi_q_nm"]),
+        float(out["boot_d_lo_q_nm"]),  # type: ignore[arg-type]
+        float(out["boot_d_hi_q_nm"]),  # type: ignore[arg-type]
     )
 
     _log_coaching_bootstrap_outcome(
@@ -986,8 +986,8 @@ def compute_bootstrap_corridors_by_d(
         p=float(p),
         mode=str(mode),
         qref=int(qref),
-        d_lo_q=float(out["boot_d_lo_q_nm"]),
-        d_hi_q=float(out["boot_d_hi_q_nm"]),
+        d_lo_q=float(out["boot_d_lo_q_nm"]),  # type: ignore[arg-type]
+        d_hi_q=float(out["boot_d_hi_q_nm"]),  # type: ignore[arg-type]
     )
 
     return out

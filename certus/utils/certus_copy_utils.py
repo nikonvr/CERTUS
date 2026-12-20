@@ -9,6 +9,8 @@ Performance: ~3x faster than deepcopy for typical result dictionaries.
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 
 
@@ -35,7 +37,7 @@ def copy_spline_result(result: dict) -> dict:
         from certus.utils.certus_copy_utils import copy_spline_result
         backup = copy_spline_result(result)
     """
-    copied = {}
+    copied: dict[Any, Any] = {}
 
     for key, value in result.items():
         if isinstance(value, np.ndarray):
@@ -67,7 +69,7 @@ def copy_optimization_result(result: dict) -> dict:
     Returns:
         Deep copy of result
     """
-    copied = {}
+    copied: dict[Any, Any] = {}
 
     for key, value in result.items():
         if isinstance(value, np.ndarray):
@@ -103,7 +105,7 @@ def copy_result_dict(result: dict, deep_lists: bool = False) -> dict:
     Returns:
         Deep copy of result
     """
-    copied = {}
+    copied: dict[Any, Any] = {}
 
     for key, value in result.items():
         if isinstance(value, np.ndarray):

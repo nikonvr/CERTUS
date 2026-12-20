@@ -95,8 +95,6 @@ certus.domain.optical.value_objects.wavelength:Wavelength.frequency_hz
 certus.physics.certus_material_db:numba_interp_vectorized
 # MaterialDatabase vector query; test_certus_physics_hotpaths checks its real index output.
 certus.physics.certus_material_db:MaterialDatabase.get_clues_vectorized
-# MaterialDatabase spectral range query; test_certus_physics_hotpaths checks its bounds.
-certus.physics.certus_material_db:MaterialDatabase.get_wavelength_range
 # MaterialDatabase memoization API; test_certus_physics_hotpaths checks hit and miss behavior.
 certus.physics.certus_material_db:MaterialDatabase.get_cached_computation
 # MaterialDatabase cache statistics API; test_certus_physics_hotpaths checks its counters.
@@ -179,3 +177,21 @@ certus.utils.certus_validation:NumericValidator.validate_float
 certus.utils.certus_validation:NumericValidator.validate_int
 # String validation API; test_certus_validation checks length and pattern.
 certus.utils.certus_validation:StringValidator.validate_string
+
+# 2026-12-20 -- clean-room TOMS/LPR/TPR/LMR public helpers exercised by unit contracts.
+# LPR strategy comparison helper; contract in test_certus_lpr_roundtrip.
+certus.utils.certus_lpr_roundtrip:compare_lpr_strategies
+# LPR round-trip export helper; contract in test_certus_lpr_roundtrip.
+certus.utils.certus_lpr_roundtrip:export_roundtrip_lpr
+# TPR XML import helper; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:import_tpr_file
+# TPR XML export helper; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:export_strategy_to_tpr
+# LMR thickness accessor property; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:LmrImportData.physical_thicknesses_nm
+# LMR XML import helper; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:import_lmr_file
+# LMR XML builder helper; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:build_lmr_xml
+# LMR vs nominal comparison helper; contract in test_certus_toms_tpr_lmr.
+certus.utils.certus_toms_tpr_lmr:compare_lmr_to_nominal

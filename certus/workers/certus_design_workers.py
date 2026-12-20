@@ -93,14 +93,15 @@ class OptimWorker(QObject):
         self.on_result = self.signals.result.emit
         self._stop_event = Event()
         float_dtype = get_float_dtype()
-        self._wls_display = optim_display_wavelength_grid(cfg, float_dtype=float_dtype)
+        self._wls_display = optim_display_wavelength_grid(self.cfg, float_dtype=float_dtype)
         self.best_rmse_seen = float('inf')
-        self.best_ep_final = None
+        self.best_ep_final: np.ndarray | None = None
         self.best_rmse_final = float('inf')
         self._callback_counter = 0
         self._last_result_emit_time = 0.0
         self._last_live_emit_time = 0.0
         self._progress_snapshot_sent = False
+        self._normal_fast_ctx: dict[str, Any] | None = None
 
     def isInterruptionRequested(self) -> bool:
         return QThread.currentThread().isInterruptionRequested()
@@ -337,7 +338,7 @@ class OptimWorker(QObject):
 
         """
         try:
-            logger = logging.getLogger("CERTUS")
+            logger: Any = logging.getLogger("CERTUS")
             if hasattr(self.request.trace, "run_id") and self.request.trace.run_id:
                 logger = get_structured_logger(
                     logger, 
@@ -384,21 +385,22 @@ class OptimWorker(QObject):
                 tgt_vals = None
                 tgt_weights = None
             else:
-                self._compute_oblique_error = None
-                self._compute_oblique_error_and_grad_analytic = None
+                self._compute_oblique_error = None  # type: ignore[assignment,method-assign]
+                self._compute_oblique_error_and_grad_analytic = None  # type: ignore[assignment,method-assign]
                 tgt_vals, tgt_weights = context.normal_targets()
                 display_oblique_keys = []
-            var_idx = optim_var_indices_from_stack(stack)
+            var_idx_arr = optim_var_indices_from_stack(stack)
+            var_idx = [int(i) for i in var_idx_arr]
             if self._abort_if_no_variable_layers(var_idx):
                 return
             float_dtype = get_float_dtype()
             if mode == 'local':
                 delta_nm = self.cfg.get('local_delta_nm', 2.0)
-                bounds = optim_bounds_thickness_local(ep0, var_idx, delta_nm, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
+                bounds = optim_bounds_thickness_local(ep0, var_idx_arr, delta_nm, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
             elif mode == 'healing':
-                bounds = optim_bounds_thickness_healing(ep0, var_idx, stack, mats, l0, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
+                bounds = optim_bounds_thickness_healing(ep0, var_idx_arr, stack, mats, l0, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
             else:
-                bounds = optim_bounds_thickness_global(ep0, var_idx, stack, mats, l0, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
+                bounds = optim_bounds_thickness_global(ep0, var_idx_arr, stack, mats, l0, float_dtype=float_dtype, opaque_limits=optim_opaque_thickness_limits(n_layers_T, wls))
             layer_floor = self.cfg.get('layer_floor_nm')
             if layer_floor is not None and len(layer_floor) == len(stack):
                 # Floor applied at the end of the workflow (window's floor_at_end): every layer stays at or above it.
@@ -408,7 +410,7 @@ class OptimWorker(QObject):
                 bounds[:, 1] = np.maximum(bounds[:, 1], bounds[:, 0])
             complex_dtype = get_complex_dtype()
             _mats_disp, n_sub_disp, n_lay_T_disp, n_back_T_disp, _d_back_disp = optim_prepare_stack_nk_back(mats, stack, self._wls_display, stack_back=stack_back, ep_back=ep_back, has_back_stack=has_back_stack, complex_dtype=complex_dtype, float_dtype=float_dtype)
-            self._initialize_runtime_state_for_optimization(has_back_calc=has_back_calc, has_back_stack=has_back_stack, d_back=d_back, n_back_T=n_back_T, var_idx=var_idx, ep0=ep0, wls=wls, tgt_vals=tgt_vals, tgt_weights=tgt_weights, n_layers_T=n_layers_T, n_sub=n_sub, oblique_mode=oblique_mode, oblique_configs=oblique_configs if oblique_mode else None, display_oblique_keys=display_oblique_keys, oblique_tgts=oblique_tgts, n_lay_T_disp=n_lay_T_disp, n_sub_disp=n_sub_disp, n_back_T_disp=n_back_T_disp)
+            self._initialize_runtime_state_for_optimization(has_back_calc=has_back_calc, has_back_stack=has_back_stack, d_back=float(d_back) if np.ndim(d_back) == 0 else d_back, n_back_T=n_back_T, var_idx=var_idx, ep0=ep0, wls=wls, tgt_vals=tgt_vals, tgt_weights=tgt_weights, n_layers_T=n_layers_T, n_sub=n_sub, oblique_mode=oblique_mode, oblique_configs=oblique_configs if oblique_mode else None, display_oblique_keys=display_oblique_keys, oblique_tgts=oblique_tgts, n_lay_T_disp=n_lay_T_disp, n_sub_disp=n_sub_disp, n_back_T_disp=n_back_T_disp)  # type: ignore[arg-type]
             dim, gradient_func_to_use, pg_conf, max_iter_run = self._prepare_pglobal_inputs(var_idx=var_idx, mode=mode)
             x0_start, objective_wrapper, callback, compute_oblique_error, compute_oblique_error_and_grad_analytic = self._prepare_optimizer_entry(ep0=ep0, var_idx=var_idx, mode=mode, gradient_func_to_use=gradient_func_to_use)
             optimizer, opt_start_time = self._run_pglobal_setup(mode, max_iter_run, dim, objective_wrapper, bounds, pg_conf, x0_start, gradient_func_to_use)
@@ -429,7 +431,7 @@ class OptimWorker(QObject):
                     maybe_upgrade_grid_tikhonravov,
                 )
                 from certus.physics.design_fast_kernels import prepare_normal_fast_context
-                had_weak_k = bool(getattr(self, "_normal_fast_ctx", None) and self._normal_fast_ctx.get("has_weak_k"))
+                had_weak_k = bool(self._normal_fast_ctx is not None and self._normal_fast_ctx.get("has_weak_k"))
                 wls_prev_len = len(wls)
                 if self._optional_step('auto_wavelength_grid') and not oblique_mode:
                     old_wls = wls
@@ -570,7 +572,7 @@ class ColorWorker(QObject):
                     pct = int(100 * i / n_samples)
                     self.signals.progress_snapshot.emit(build_progress_snapshot(message=f"Monte Carlo: {i}/{n_samples}", display_ratio=pct / 100.0, progress_ratio=pct / 100.0, eta_seconds=None, confidence=0.25, state=StepState.RUNNING, module='DESIGN', phase='MONTE_CARLO', metadata={'sample': i, 'total_samples': n_samples}))
             result_payload = ColorWorkerResult.success(
-                lab_nom=lab_nom,
+                lab_nom=[float(v) for v in lab_nom],
                 labs=labs,
                 trace=self.request.trace,
             )

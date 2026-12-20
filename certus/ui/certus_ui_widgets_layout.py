@@ -45,7 +45,7 @@ class CertusSectionHeader(QWidget):
 class CertusStepper(QWidget):
     """Compact vertical stepper. step_activated(int) emitted on click."""
 
-    step_activated = pyqtSignal(int)
+    step_activated = pyqtSignal(int)  # type: ignore[call-arg]
 
     def __init__(self, steps: list, parent=None, columns: int = 1) -> None:
         super().__init__(parent)

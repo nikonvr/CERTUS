@@ -183,7 +183,8 @@ class EventsManager:
         """Pastes data from Excel into layer table"""
 
         clipboard = QApplication.clipboard()
-
+        if clipboard is None:
+            return
         text = clipboard.text()
 
         if not text:
@@ -464,7 +465,10 @@ class EventsManager:
 
                 sb.valueChanged.connect(self.ui._update_optim_point_count)
 
-                sb.valueChanged.connect(lambda _checked=False: self.ui.orchestrator.schedule_update_tikhonravov_points(300))
+                def _schedule_tk_points(_value: object = 0) -> None:
+                    self.ui.orchestrator.schedule_update_tikhonravov_points(300)
+
+                sb.valueChanged.connect(_schedule_tk_points)
 
                 self.ui.target_table.setCellWidget(r, col_idx, sb)
 
@@ -512,7 +516,10 @@ class EventsManager:
                 if i in [0, 1]:
                     sb.valueChanged.connect(self.ui._update_optim_point_count)
 
-                    sb.valueChanged.connect(lambda _checked=False: self.ui.orchestrator.schedule_update_tikhonravov_points(300))
+                    def _schedule_tk_points(_value: object = 0) -> None:
+                        self.ui.orchestrator.schedule_update_tikhonravov_points(300)
+
+                    sb.valueChanged.connect(_schedule_tk_points)
 
                 self.ui.target_table.setCellWidget(r, col_idx, sb)
 

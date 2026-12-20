@@ -311,7 +311,7 @@ def update_global_plot_config(dark_mode: bool = False) -> None:
 
     pg.setConfigOption("foreground", fg)
 
-    app = QApplication.instance()
+    app: Any = QApplication.instance()
 
     if app:
         for widget in app.allWidgets():
@@ -662,7 +662,7 @@ def show_status_feedback(parent: QWidget, text: str, level: str = "info", durati
     for attr in ("status_label", "lbl_status", "status_text", "statusMessage"):
         try:
             widget = getattr(parent, attr, None)
-            if hasattr(widget, "setText"):
+            if widget is not None and hasattr(widget, "setText"):
                 widget.setText(text)
                 break
         except (AttributeError, RuntimeError, TypeError, ValueError):
@@ -745,7 +745,7 @@ def process_log_queue_standard(q: queue.Queue, widget: Any, max_items: int = 50)
 
     widget_thread = widget.thread() if hasattr(widget, "thread") else None
 
-    current = QThread.currentThread()
+    current: Any = QThread.currentThread()
 
     while count < max_items:
         try:
@@ -1394,7 +1394,7 @@ def remove_skeleton_loader(target_widget: QWidget) -> bool:
         for child in target_widget.findChildren(SkeletonLoaderWidget):
             try:
                 child.hide()
-                child.setParent(None)
+                child.setParent(None)  # type: ignore[call-overload]
                 child.deleteLater()
                 removed = True
             except Exception:

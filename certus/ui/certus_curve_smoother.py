@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -132,7 +133,7 @@ class CurveSmootherGUI(CertusBaseApp):
     def _attach_ui_log_handler(self) -> None:
         if not hasattr(self, "log_panel") or self.log_panel is None:
             return
-        underlying_logger = getattr(logger, "logger", logger)
+        underlying_logger: Any = getattr(logger, "logger", logger)
         for h in underlying_logger.handlers:
             if isinstance(h, CurveSmootherGUI._UILogHandler):
                 return

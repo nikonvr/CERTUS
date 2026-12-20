@@ -189,22 +189,8 @@ def _eval_clean_variant(
     return _auto_clean_cache_result(step_eval_cache, cache_key, cand, rmse_cand)
 
 
-def worker_spline_auto_clean_knots(
-    base_result: dict,
-    cfg: SplineOptConfig,
-    stop_event: Event,
-    *,
-    target_sigma_knots: np.ndarray,
-    tolerance: float,
-    force_clean: bool = False,
-    progress_cb=None,
-    live_cb=None,
-) -> dict | None:
-    """Standalone worker: iteratively remove the least sensitive knots until RMSE degrades by more than tolerance."""
-
-    log = logging.getLogger("CERTUS")
-    step_eval_cache: dict[tuple[float, ...], tuple[dict[str, Any] | None, float]] = {}
-
+def _parse_auto_clean_settings(cfg: SplineOptConfig, tolerance: float, log: logging.Logger) -> dict[str, Any]:
+    """Parse and log auto-clean configuration knobs from ``SplineOptConfig``."""
     pull_enabled = bool(getattr(cfg, "auto_clean_neighbor_pull_enabled", True))
     pull_ratios_raw = getattr(cfg, "auto_clean_neighbor_pull_ratios", (0.20,))
     pull_ratios: list[float] = []
@@ -220,15 +206,10 @@ def worker_spline_auto_clean_knots(
             pull_ratios = [0.20]
 
     strict_tol_mode = bool(float(tolerance) <= 1e-12)
-
-    # Conditional local refinement around the best per-removal variant.
-    # We exclusively respect the user's choice (GUI checkbox). The
-    # forced deactivation in strict mode was masking valid removals.
     local_refine_enabled = bool(getattr(cfg, "auto_clean_neighbor_pull_local_refine_enabled", False))
     local_refine_rel_step = float(getattr(cfg, "auto_clean_neighbor_pull_local_refine_rel_step", 0.05) or 0.05)
     local_refine_rel_step = float(np.clip(local_refine_rel_step, 0.005, 0.20))
 
-    # Performance knobs (absolute acceptance criterion remains unchanged).
     candidate_polish_maxfun = int(max(120, int(getattr(cfg, "auto_clean_candidate_polish_maxfun", 2000) or 2000)))
     prescreen_enabled = bool(getattr(cfg, "auto_clean_candidate_prescreen_enabled", True))
     prescreen_maxfun = int(max(80, int(getattr(cfg, "auto_clean_candidate_prescreen_maxfun", 120) or 120)))
@@ -252,9 +233,29 @@ def worker_spline_auto_clean_knots(
         float(prescreen_margin_abs),
         int(candidate_polish_maxfun),
     )
+    return {
+        "pull_enabled": pull_enabled,
+        "pull_ratios": pull_ratios,
+        "strict_tol_mode": strict_tol_mode,
+        "local_refine_enabled": local_refine_enabled,
+        "local_refine_rel_step": local_refine_rel_step,
+        "candidate_polish_maxfun": candidate_polish_maxfun,
+        "prescreen_enabled": prescreen_enabled,
+        "prescreen_maxfun": prescreen_maxfun,
+        "prescreen_margin_abs": prescreen_margin_abs,
+    }
 
-    current_result = copy_spline_result(base_result)
-    current_knots = np.sort(target_sigma_knots)
+
+def _compute_auto_clean_nominal_reference(
+    cfg: SplineOptConfig,
+    current_result: dict[str, Any],
+    current_knots: np.ndarray,
+    stop_event: Event,
+    progress_cb: Any,
+    live_cb: Any,
+    log: logging.Logger,
+) -> tuple[dict[str, Any], float] | None:
+    """Evaluate and log the nominal K-knot reference result before knot removal."""
     if current_knots.size >= 2:
         _diff = np.diff(current_knots)
         if np.any(_diff <= 0.0):
@@ -292,9 +293,8 @@ def worker_spline_auto_clean_knots(
     if not np.isfinite(nominal_rmse):
         log.warning("INDEX_SPLINE [AUTO_CLEAN] abort: nominal RMSE is non-finite.")
         return None
-    _d_nom = nominal_result.get("d_nm", float("nan"))
     try:
-        _d_nom_f = float(_d_nom)
+        _d_nom_f = float(nominal_result.get("d_nm", float("nan")))
     except TypeError, ValueError:
         _d_nom_f = float("nan")
     log.info(
@@ -303,376 +303,342 @@ def worker_spline_auto_clean_knots(
         float(nominal_rmse),
         f"{_d_nom_f:.3f} nm" if np.isfinite(_d_nom_f) else "n/a",
     )
+    return nominal_result, nominal_rmse
 
-    best_result_out = nominal_result
+
+def _evaluate_removal_index_candidates(
+    *,
+    step: int,
+    i: int,
+    K: int,
+    active_knots: np.ndarray,
+    best_result_out: dict[str, Any],
+    stop_event: Event,
+    step_eval_cache: dict[tuple[float, ...], tuple[dict[str, Any] | None, float]],
+    cfg_prescreen: SplineOptConfig,
+    cfg_candidate: SplineOptConfig,
+    nominal_rmse: float,
+    tolerance: float,
+    settings: dict[str, Any],
+    ctx: AutoCleanKnotsContext,
+    log: logging.Logger,
+) -> tuple[float, dict[str, Any] | None, np.ndarray | None, str]:
+    """Evaluate baseline, neighbor-pull, and conditional 2D-refine variants for one knot removal."""
+    pull_enabled = settings["pull_enabled"]
+    pull_ratios = settings["pull_ratios"]
+    prescreen_enabled = settings["prescreen_enabled"]
+    prescreen_margin_abs = settings["prescreen_margin_abs"]
+    candidate_polish_maxfun = settings["candidate_polish_maxfun"]
+    prescreen_maxfun = settings["prescreen_maxfun"]
+
+    variants = _build_local_pull_variants(active_knots, i, pull_enabled, pull_ratios)
+    log.debug(
+        "INDEX_SPLINE [AUTO_CLEAN] step=%d evaluating removal idx=%d/%d | variants=%d",
+        int(step + 1), int(i), int(K - 2), len(variants),
+    )
+    local_best_rmse = float("inf")
+    local_best_result: dict[str, Any] | None = None
+    local_best_knots: np.ndarray | None = None
+    local_best_variant = "baseline"
+
+    def _eval_one(vname: str, tk: np.ndarray, is_refine: bool = False) -> float:
+        nonlocal local_best_rmse, local_best_result, local_best_knots, local_best_variant
+        cand, cand_rmse = _eval_clean_variant(
+            tk, stop_event, step_eval_cache, cfg_prescreen, cfg_candidate,
+            best_result_out, nominal_rmse, tolerance, prescreen_enabled,
+            prescreen_margin_abs, candidate_polish_maxfun, prescreen_maxfun, log,
+        )
+        if cand is not None:
+            if cand_rmse < local_best_rmse:
+                local_best_rmse = cand_rmse
+                local_best_result = cand
+                local_best_knots = tk
+                local_best_variant = str(vname)
+            return cand_rmse
+        kind_str = f"refine_variant={vname}" if is_refine else ("baseline" if vname == "baseline" else f"variant={vname}")
+        if np.isfinite(cand_rmse):
+            gate = float(nominal_rmse + tolerance + prescreen_margin_abs)
+            log.debug(
+                "INDEX_SPLINE [AUTO_CLEAN] step=%d idx=%d %s rejected before polish | rmse_fast=%.8f | gate=%.8f",
+                int(step + 1), int(i), kind_str, float(cand_rmse), float(gate),
+            )
+        else:
+            log.debug("INDEX_SPLINE [AUTO_CLEAN] step=%d idx=%d %s failed/non-finite", int(step + 1), int(i), kind_str)
+        return cand_rmse
+
+    baseline_name, baseline_knots = variants[0]
+    ctx.emit_progress(1, f"Step {step + 1}: testing knot removal {i}/{K - 2} [{baseline_name}]...")
+    baseline_rmse = _eval_one(baseline_name, baseline_knots)
+    if baseline_name == "baseline" and np.isfinite(baseline_rmse) and baseline_rmse < nominal_rmse - tolerance:
+        log.debug(
+            "INDEX_SPLINE [AUTO_CLEAN] step=%d knot=%d early-exit (baseline rmse=%.8f << nominal-tol %.8f)",
+            int(step + 1), int(i), float(baseline_rmse), float(nominal_rmse - tolerance),
+        )
+    else:
+        for vname, tk in variants[1:]:
+            if stop_event.is_set() or ctx.have_decisive_local_candidate(local_best_rmse):
+                break
+            ctx.emit_progress(1, f"Step {step + 1}: testing knot removal {i}/{K - 2} [{vname}]...")
+            try:
+                _eval_one(vname, tk)
+            except (ValueError, TypeError, RuntimeError) as e:
+                log.debug("INDEX_SPLINE [AUTO_CLEAN] variant %s failed: %s", vname, e)
+
+    refine_trigger = np.isfinite(local_best_rmse) and (local_best_rmse <= nominal_rmse + 1.25 * tolerance)
+    if refine_trigger and local_best_knots is not None and not stop_event.is_set() and not ctx.have_decisive_local_candidate(local_best_rmse):
+        refine_variants = _build_local_refine_variants(
+            active_knots, i, local_best_knots, pull_enabled,
+            settings["local_refine_enabled"], settings["local_refine_rel_step"],
+        )
+        for vname, tk in refine_variants:
+            if stop_event.is_set() or ctx.have_decisive_local_candidate(local_best_rmse):
+                break
+            ctx.emit_progress(1, f"Step {step + 1}: 2D refinement [{vname}]...")
+            try:
+                _eval_one(vname, tk, is_refine=True)
+            except (ValueError, TypeError, RuntimeError) as e:
+                log.debug("INDEX_SPLINE [AUTO_CLEAN] refine variant %s failed: %s", vname, e)
+        log.debug(
+            "INDEX_SPLINE [AUTO_CLEAN] local refine summary | step=%d | removed_idx=%d | best_variant=%s | local_rmse=%.8f",
+            int(step + 1), int(i), str(local_best_variant), float(local_best_rmse),
+        )
+    else:
+        log.debug(
+            "INDEX_SPLINE [AUTO_CLEAN] step=%d removed_idx=%d local refine skipped | trigger=%s | have_seed=%s",
+            int(step + 1), int(i), str(refine_trigger), str(local_best_knots is not None),
+        )
+    return local_best_rmse, local_best_result, local_best_knots, local_best_variant
+
+
+def _validate_and_accept_clean_step(
+    *,
+    step: int,
+    K: int,
+    active_knots: np.ndarray,
+    best_result_out: dict[str, Any],
+    best_cand_rmse: float,
+    best_cand_result: dict[str, Any] | None,
+    best_cand_knots: np.ndarray | None,
+    best_cand_variant: str,
+    nominal_rmse: float,
+    tolerance: float,
+    force_clean: bool,
+    ctx: AutoCleanKnotsContext,
+    progress_cb: Any,
+    live_cb: Any,
+    log: logging.Logger,
+) -> tuple[bool, np.ndarray, dict[str, Any], int]:
+    """Validate the best removal candidate of a step and return ``(accepted, knots, result, step)``."""
+    if not np.isfinite(best_cand_rmse):
+        log.info("INDEX_SPLINE [AUTO_CLEAN] stop: no finite candidate at step=%d | K=%d", int(step + 1), int(K))
+        if progress_cb:
+            progress_cb(-1, "Cleaning finished: no finite candidate found for knot removal.")
+        return False, active_knots, best_result_out, step
+
+    if not (best_cand_rmse <= nominal_rmse + tolerance or force_clean):
+        log.info(
+            "INDEX_SPLINE [AUTO_CLEAN] stop: best candidate exceeds tolerance | step=%d | best_variant=%s | best_delta=%+.8f | tolerance=+%.8f",
+            int(step + 1), str(best_cand_variant), float(best_cand_rmse - nominal_rmse), float(tolerance),
+        )
+        if progress_cb:
+            progress_cb(-1, f"Cleaning finished: best candidate exceeds tolerance (+{best_cand_rmse - nominal_rmse:.6f}).")
+        return False, active_knots, best_result_out, step
+
+    ctx.emit_progress(1, f"Accepting best removal [{best_cand_variant}]...")
+    log.info(
+        "INDEX_SPLINE [AUTO_CLEAN] step=%d candidate accepted for validation | variant=%s | K_before=%d -> K_after=%d | rmse_candidate=%.8f | nominal=%.8f | delta=%+.8f | force_clean=%s",
+        int(step + 1), str(best_cand_variant), int(K),
+        int(best_cand_knots.size) if best_cand_knots is not None else -1,
+        float(best_cand_rmse), float(nominal_rmse), float(best_cand_rmse - nominal_rmse), str(force_clean),
+    )
+    final_cand = best_cand_result
+    final_rmse = float(best_cand_rmse)
+    d_prev = _fmt_d_nm(best_result_out.get("d_nm"))
+    d_new = _fmt_d_nm(final_cand.get("d_nm")) if isinstance(final_cand, dict) else "n/a"
+    final_mesh_ok = _candidate_mesh_matches_target(final_cand, np.asarray(best_cand_knots, dtype=np.float64))
+
+    if final_cand is not None and final_mesh_ok and (final_rmse <= nominal_rmse + tolerance or force_clean):
+        active_knots = np.asarray(best_cand_knots, dtype=np.float64).ravel().copy()
+        best_result_out = final_cand
+        if live_cb is not None:
+            live_cb(best_result_out)
+        step += 1
+        lam_pos = ", ".join(f"{1.0/max(s, 1e-30):.1f}" for s in active_knots)
+        log.info(
+            "INDEX_SPLINE [AUTO_CLEAN] step=%d accepted | variant=%s | K=%d | RMSE=%.8f | nominal_delta=%+.8f | force_clean=%s\n    Lambda positions (nm): %s",
+            int(step), str(best_cand_variant), int(active_knots.size),
+            float(final_rmse), float(final_rmse - nominal_rmse), str(force_clean), lam_pos,
+        )
+        if progress_cb:
+            progress_cb(
+                -1,
+                f"Knot removed! [{best_cand_variant}] K={active_knots.size}. RMSE={final_rmse:.6f} (+{final_rmse - nominal_rmse:.6f}) | d: {d_prev} -> {d_new}",
+            )
+        return (not force_clean), active_knots, best_result_out, step
+
+    log.info(
+        "INDEX_SPLINE [AUTO_CLEAN] step=%d rejected after final consistency check | variant=%s | mesh_ok=%s | RMSE=%.8f | nominal_delta=%+.8f | tolerance=+%.8f | force_clean=%s",
+        int(step + 1), str(best_cand_variant), str(final_mesh_ok),
+        float(final_rmse), float(final_rmse - nominal_rmse), float(tolerance), str(force_clean),
+    )
+    if progress_cb:
+        progress_cb(
+            -1,
+            f"Cleaning finished: removal rejected at final consistency check (mesh mismatch or +{final_rmse - nominal_rmse:.6f} > tolerance) | d: {d_prev} -> {d_new}.",
+        )
+    return False, active_knots, best_result_out, step
+
+
+def _run_final_deep_repolish(
+    cfg: SplineOptConfig,
+    active_knots: np.ndarray,
+    best_result_out: dict[str, Any],
+    candidate_polish_maxfun: int,
+    stop_event: Event,
+    progress_cb: Any,
+    live_cb: Any,
+    log: logging.Logger,
+) -> dict[str, Any]:
+    """Run final full-budget L-BFGS-B re-polish on the cleaned knot mesh."""
+    final_deep_maxfun = int(
+        max(
+            candidate_polish_maxfun + 1,
+            int(getattr(cfg, "auto_clean_final_polish_maxfun", None) or int(getattr(cfg, "polish_maxfun", 8000) or 8000)),
+        )
+    )
+    if final_deep_maxfun <= candidate_polish_maxfun:
+        return best_result_out
+    if progress_cb:
+        progress_cb(99.0, f"Deep re-polish of final mesh K={active_knots.size} (maxfun={final_deep_maxfun})...")
+    cfg_final_deep = cfg.replace(manual_node_insert_polish_maxfun=final_deep_maxfun)
+    final_knots = active_knots.copy()
+    deep_final = insert_manual_sigma_nodes(
+        cfg_final_deep,
+        copy_spline_result(best_result_out),
+        stop_event,
+        np.asarray([], dtype=np.float64),
+        target_sigma_knots=final_knots,
+        force_reopt=True,
+        live_cb=live_cb,
+    )
+    if not stop_event.is_set():
+        deep_final_rmse = float(deep_final.get("rmse", float("inf")))
+        _rmse_before_deep = float(best_result_out.get("rmse", float("nan")))
+        log.info(
+            "INDEX_SPLINE [AUTO_CLEAN] final deep re-polish | K=%d | RMSE %.8f -> %.8f | delta=%+.8f",
+            int(final_knots.size), float(_rmse_before_deep), float(deep_final_rmse), float(deep_final_rmse - _rmse_before_deep),
+        )
+        if np.isfinite(deep_final_rmse):
+            best_result_out = deep_final
+            if live_cb is not None:
+                live_cb(best_result_out)
+    return best_result_out
+
+
+def worker_spline_auto_clean_knots(
+    base_result: dict,
+    cfg: SplineOptConfig,
+    stop_event: Event,
+    *,
+    target_sigma_knots: np.ndarray,
+    tolerance: float,
+    force_clean: bool = False,
+    progress_cb=None,
+    live_cb=None,
+) -> dict | None:
+    """Standalone worker: iteratively remove the least sensitive knots until RMSE degrades by more than tolerance."""
+    log = logging.getLogger("CERTUS")
+    settings = _parse_auto_clean_settings(cfg, tolerance, log)
+    step_eval_cache: dict[tuple[float, ...], tuple[dict[str, Any] | None, float]] = {}
+
+    current_result = copy_spline_result(base_result)
+    current_knots = np.sort(target_sigma_knots)
+    nominal = _compute_auto_clean_nominal_reference(cfg, current_result, current_knots, stop_event, progress_cb, live_cb, log)
+    if nominal is None:
+        return None
+    best_result_out, nominal_rmse = nominal
     active_knots = current_knots.copy()
-    cfg_candidate = cfg.replace(manual_node_insert_polish_maxfun=int(candidate_polish_maxfun))
-    cfg_prescreen = cfg.replace(manual_node_insert_polish_maxfun=int(min(candidate_polish_maxfun, prescreen_maxfun)))
 
-    # Build a conservative work budget so progress can move during long iterative tests.
-    initial_k = int(max(active_knots.size, 0))
-    max_pull_variants = 1 + (3 * len(pull_ratios) if pull_enabled else 0)
-    max_refine_variants = 8 if (pull_enabled and local_refine_enabled) else 0
-    progress_units_total = 1  # nominal RMSE initialization
-    for kk in range(initial_k, 2, -1):
-        n_removed_candidates = max(0, kk - 2)
-        progress_units_total += n_removed_candidates * (max_pull_variants + max_refine_variants)
-        progress_units_total += 1  # validation deep polish slot per step
+    cfg_candidate = cfg.replace(manual_node_insert_polish_maxfun=int(settings["candidate_polish_maxfun"]))
+    cfg_prescreen = cfg.replace(
+        manual_node_insert_polish_maxfun=int(min(settings["candidate_polish_maxfun"], settings["prescreen_maxfun"]))
+    )
 
+    max_pull_variants = 1 + (3 * len(settings["pull_ratios"]) if settings["pull_enabled"] else 0)
+    max_refine_variants = 8 if (settings["pull_enabled"] and settings["local_refine_enabled"]) else 0
+    progress_units_total = 1 + sum(
+        max(0, kk - 2) * (max_pull_variants + max_refine_variants) + 1
+        for kk in range(int(max(active_knots.size, 0)), 2, -1)
+    )
     ctx = AutoCleanKnotsContext(
-        tolerance=tolerance,
-        nominal_rmse=nominal_rmse,
-        progress_cb=progress_cb,
-        progress_units_total=progress_units_total,
-        progress_units_done=1,
+        tolerance=tolerance, nominal_rmse=nominal_rmse, progress_cb=progress_cb,
+        progress_units_total=progress_units_total, progress_units_done=1,
     )
 
     step = 0
-    while True:
-        if stop_event.is_set():
-            break
+    top_n_sensitivity = int(max(1, int(getattr(cfg, "auto_clean_top_n_sensitivity", 4) or 4)))
+    while not stop_event.is_set() and active_knots.size > 2:
         K = active_knots.size
-        if K <= 2:
-            break
         step_eval_cache.clear()
         log.info(
             "INDEX_SPLINE [AUTO_CLEAN] step=%d start | K=%d | nominal_rmse=%.8f | acceptance_rmse<=%.8f",
-            int(step + 1),
-            int(K),
-            float(nominal_rmse),
-            float(nominal_rmse + tolerance),
+            int(step + 1), int(K), float(nominal_rmse), float(nominal_rmse + tolerance),
         )
-
-        best_cand_rmse = float("inf")
-        best_cand_result = None
-        best_cand_knots = None
-        best_cand_variant = "baseline"
-
-        top_n_sensitivity = int(max(1, int(getattr(cfg, "auto_clean_top_n_sensitivity", 4) or 4)))
         inner_indices = list(range(1, K - 1))
-
         if len(inner_indices) > top_n_sensitivity:
             inner_indices = _sensitivity_rank_inner_indices(
-                cfg,
-                active_knots,
-                best_result_out,
-                K,
-                inner_indices,
-                top_n_sensitivity,
-                tolerance,
-                strict_tol_mode,
-                log,
-                step,
+                cfg, active_knots, best_result_out, K, inner_indices,
+                top_n_sensitivity, tolerance, settings["strict_tol_mode"], log, step,
             )
 
+        best_cand_rmse = float("inf")
+        best_cand_result: dict[str, Any] | None = None
+        best_cand_knots: np.ndarray | None = None
+        best_cand_variant = "baseline"
         for i in inner_indices:
             if stop_event.is_set():
                 break
-
-            variants = _build_local_pull_variants(active_knots, i, pull_enabled, pull_ratios)
-            log.debug(
-                "INDEX_SPLINE [AUTO_CLEAN] step=%d evaluating removal idx=%d/%d | variants=%d",
-                int(step + 1),
-                int(i),
-                int(K - 2),
-                len(variants),
+            loc_rmse, loc_res, loc_knots, loc_variant = _evaluate_removal_index_candidates(
+                step=step, i=i, K=K, active_knots=active_knots, best_result_out=best_result_out,
+                stop_event=stop_event, step_eval_cache=step_eval_cache,
+                cfg_prescreen=cfg_prescreen, cfg_candidate=cfg_candidate,
+                nominal_rmse=nominal_rmse, tolerance=tolerance, settings=settings, ctx=ctx, log=log,
             )
-            local_best_rmse = float("inf")
-            local_best_knots = None
-            local_best_variant = "baseline"
-
-            # B023 does not apply: this helper runs within its own iteration of `for i`, and
-            # step, i and best_result_out are not rebound before its calls (no thread involved).
-            def _update_best_candidate(vname: str, tk: np.ndarray, is_refine: bool = False) -> float:
-                nonlocal best_cand_rmse, best_cand_result, best_cand_knots, best_cand_variant
-                nonlocal local_best_rmse, local_best_knots, local_best_variant
-
-                cand, cand_rmse = _eval_clean_variant(
-                    tk,
-                    stop_event,
-                    step_eval_cache,
-                    cfg_prescreen,
-                    cfg_candidate,
-                    best_result_out,  # noqa: B023
-                    nominal_rmse,
-                    tolerance,
-                    prescreen_enabled,
-                    prescreen_margin_abs,
-                    candidate_polish_maxfun,
-                    prescreen_maxfun,
-                    log,
-                )
-                if cand is not None:
-                    if cand_rmse < best_cand_rmse:
-                        best_cand_rmse = cand_rmse
-                        best_cand_result = cand
-                        best_cand_knots = tk
-                        best_cand_variant = str(vname)
-                    if cand_rmse < local_best_rmse:
-                        local_best_rmse = cand_rmse
-                        local_best_knots = tk
-                        local_best_variant = str(vname)
-                else:
-                    gate = float(nominal_rmse + tolerance + prescreen_margin_abs)
-                    if is_refine:
-                        kind_str = f"refine_variant={vname}"
-                    elif vname == "baseline":
-                        kind_str = "baseline"
-                    else:
-                        kind_str = f"variant={vname}"
-
-                    if np.isfinite(cand_rmse):
-                        log.debug(
-                            "INDEX_SPLINE [AUTO_CLEAN] step=%d idx=%d %s rejected before polish | rmse_fast=%.8f | gate=%.8f",
-                            int(step + 1),  # noqa: B023
-                            int(i),  # noqa: B023
-                            kind_str,
-                            float(cand_rmse),
-                            float(gate),
-                        )
-                    else:
-                        log.debug(
-                            "INDEX_SPLINE [AUTO_CLEAN] step=%d idx=%d %s failed/non-finite",
-                            int(step + 1),  # noqa: B023
-                            int(i),  # noqa: B023
-                            kind_str,
-                        )
-                return cand_rmse
-
-            # 1. Evaluate baseline first (always variants[0])
-            baseline_name, baseline_knots = variants[0]
-            ctx.emit_progress(1, f"Step {step + 1}: testing knot removal {i}/{K - 2} [{baseline_name}]...")
-            baseline_rmse = _update_best_candidate(baseline_name, baseline_knots)
-
-            # Early-exit: if baseline already improves RMSE by more than a full tolerance
-            # margin, pull-variants cannot change the final outcome meaningfully.
-            if baseline_name == "baseline" and np.isfinite(baseline_rmse) and baseline_rmse < nominal_rmse - tolerance:
-                log.debug(
-                    "INDEX_SPLINE [AUTO_CLEAN] step=%d knot=%d early-exit (baseline rmse=%.8f << nominal-tol %.8f)",
-                    int(step + 1),
-                    int(i),
-                    float(baseline_rmse),
-                    float(nominal_rmse - tolerance),
-                )
-            else:
-                # 2. Evaluate remaining pull-variants sequentially.
-                # This avoids a backlog of stale computations that would continue running
-                # even after a clearly better candidate has already been found.
-                remaining_variants = variants[1:]
-                if (
-                    remaining_variants
-                    and not stop_event.is_set()
-                    and not ctx.have_decisive_local_candidate(local_best_rmse)
-                ):
-                    for vname, tk in remaining_variants:
-                        if stop_event.is_set() or ctx.have_decisive_local_candidate(local_best_rmse):
-                            break
-                        ctx.emit_progress(1, f"Step {step + 1}: testing knot removal {i}/{K - 2} [{vname}]...")
-                        try:
-                            _update_best_candidate(vname, tk)
-                        except (ValueError, TypeError, RuntimeError) as e:
-                            log.debug("INDEX_SPLINE [AUTO_CLEAN] variant %s failed: %s", vname, e)
-
-            # Conditional local 2D refinement around local best for this removed index.
-            refine_trigger = np.isfinite(local_best_rmse) and (
-                (local_best_rmse <= nominal_rmse + tolerance) or (local_best_rmse <= nominal_rmse + 1.25 * tolerance)
-            )
-            if (
-                refine_trigger
-                and local_best_knots is not None
-                and not stop_event.is_set()
-                and not ctx.have_decisive_local_candidate(local_best_rmse)
-            ):
-                refine_variants = _build_local_refine_variants(
-                    active_knots,
-                    i,
-                    local_best_knots,
-                    pull_enabled,
-                    local_refine_enabled,
-                    local_refine_rel_step,
-                )
-                if refine_variants:
-                    for vname, tk in refine_variants:
-                        if stop_event.is_set() or ctx.have_decisive_local_candidate(local_best_rmse):
-                            break
-                        ctx.emit_progress(1, f"Step {step + 1}: 2D refinement [{vname}]...")
-                        try:
-                            _update_best_candidate(vname, tk, is_refine=True)
-                        except (ValueError, TypeError, RuntimeError) as e:
-                            log.debug("INDEX_SPLINE [AUTO_CLEAN] refine variant %s failed: %s", vname, e)
-
-                log.debug(
-                    "INDEX_SPLINE [AUTO_CLEAN] local refine summary | step=%d | removed_idx=%d | best_variant=%s | local_rmse=%.8f",
-                    int(step + 1),
-                    int(i),
-                    str(local_best_variant),
-                    float(local_best_rmse),
-                )
-            else:
-                log.debug(
-                    "INDEX_SPLINE [AUTO_CLEAN] step=%d removed_idx=%d local refine skipped | trigger=%s | have_seed=%s",
-                    int(step + 1),
-                    int(i),
-                    str(refine_trigger),
-                    str(local_best_knots is not None),
+            if loc_res is not None and loc_rmse < best_cand_rmse:
+                best_cand_rmse, best_cand_result, best_cand_knots, best_cand_variant = (
+                    loc_rmse, loc_res, loc_knots, loc_variant,
                 )
 
         if stop_event.is_set():
             break
-
-        if not np.isfinite(best_cand_rmse):
-            log.info(
-                "INDEX_SPLINE [AUTO_CLEAN] stop: no finite candidate at step=%d | K=%d",
-                int(step + 1),
-                int(K),
-            )
-            if progress_cb:
-                progress_cb(-1, "Cleaning finished: no finite candidate found for knot removal.")
-            break
-
-        if best_cand_rmse <= nominal_rmse + tolerance or force_clean:
-            # The selected candidate is already a fully polished K-1 solution.
-            # Re-running the exact same target mesh creates redundant 05b work and stale
-            # follow-up jobs without improving the acceptance guarantee meaningfully.
-            ctx.emit_progress(1, f"Accepting best removal [{best_cand_variant}]...")
-            log.info(
-                "INDEX_SPLINE [AUTO_CLEAN] step=%d candidate accepted for validation | variant=%s | K_before=%d -> K_after=%d | rmse_candidate=%.8f | nominal=%.8f | delta=%+.8f | force_clean=%s",
-                int(step + 1),
-                str(best_cand_variant),
-                int(K),
-                int(best_cand_knots.size) if best_cand_knots is not None else -1,
-                float(best_cand_rmse),
-                float(nominal_rmse),
-                float(best_cand_rmse - nominal_rmse),
-                str(force_clean),
-            )
-            final_cand = best_cand_result if best_cand_result is not None else None
-            final_rmse = float(best_cand_rmse)
-            d_prev = _fmt_d_nm(best_result_out.get("d_nm"))
-            d_new = _fmt_d_nm(final_cand.get("d_nm")) if isinstance(final_cand, dict) else "n/a"
-
-            final_mesh_ok = _candidate_mesh_matches_target(final_cand, np.asarray(best_cand_knots, dtype=np.float64))
-
-            if final_cand is not None and final_mesh_ok and (final_rmse <= nominal_rmse + tolerance or force_clean):
-                active_knots = np.asarray(best_cand_knots, dtype=np.float64).ravel().copy()
-                best_result_out = final_cand
-                if live_cb is not None:
-                    live_cb(best_result_out)
-                step += 1
-                lam_pos = ", ".join(f"{1.0/max(s, 1e-30):.1f}" for s in active_knots)
-                log.info(
-                    "INDEX_SPLINE [AUTO_CLEAN] step=%d accepted | variant=%s | K=%d | RMSE=%.8f | nominal_delta=%+.8f | force_clean=%s\n    Lambda positions (nm): %s",
-                    int(step),
-                    str(best_cand_variant),
-                    int(active_knots.size),
-                    float(final_rmse),
-                    float(final_rmse - nominal_rmse),
-                    str(force_clean),
-                    lam_pos,
-                )
-                if progress_cb:
-                    progress_cb(
-                        -1,
-                        f"Knot removed! [{best_cand_variant}] K={active_knots.size}. RMSE={final_rmse:.6f} (+{final_rmse - nominal_rmse:.6f}) | d: {d_prev} -> {d_new}",
-                    )
-                if force_clean:
-                    break
-            else:
-                log.info(
-                    "INDEX_SPLINE [AUTO_CLEAN] step=%d rejected after final consistency check | variant=%s | mesh_ok=%s | RMSE=%.8f | nominal_delta=%+.8f | tolerance=+%.8f | force_clean=%s",
-                    int(step + 1),
-                    str(best_cand_variant),
-                    str(final_mesh_ok),
-                    float(final_rmse),
-                    float(final_rmse - nominal_rmse),
-                    float(tolerance),
-                    str(force_clean),
-                )
-                if progress_cb:
-                    progress_cb(
-                        -1,
-                        f"Cleaning finished: removal rejected at final consistency check (mesh mismatch or +{final_rmse - nominal_rmse:.6f} > tolerance) | d: {d_prev} -> {d_new}.",
-                    )
-                break
-        else:
-            log.info(
-                "INDEX_SPLINE [AUTO_CLEAN] stop: best candidate exceeds tolerance | step=%d | best_variant=%s | best_delta=%+.8f | tolerance=+%.8f",
-                int(step + 1),
-                str(best_cand_variant),
-                float(best_cand_rmse - nominal_rmse),
-                float(tolerance),
-            )
-            if progress_cb:
-                progress_cb(
-                    -1, f"Cleaning finished: best candidate exceeds tolerance (+{best_cand_rmse - nominal_rmse:.6f})."
-                )
-            break
-
-    # --- Final deep re-polish of cleaned mesh (full budget, mirrors local re-opt button) ---
-    if step > 0 and not stop_event.is_set():
-        final_deep_maxfun = int(
-            max(
-                candidate_polish_maxfun + 1,
-                int(
-                    getattr(cfg, "auto_clean_final_polish_maxfun", None)
-                    or int(getattr(cfg, "polish_maxfun", 8000) or 8000)
-                ),
-            )
+        keep_going, active_knots, best_result_out, step = _validate_and_accept_clean_step(
+            step=step, K=K, active_knots=active_knots, best_result_out=best_result_out,
+            best_cand_rmse=best_cand_rmse, best_cand_result=best_cand_result,
+            best_cand_knots=best_cand_knots, best_cand_variant=best_cand_variant,
+            nominal_rmse=nominal_rmse, tolerance=tolerance, force_clean=force_clean,
+            ctx=ctx, progress_cb=progress_cb, live_cb=live_cb, log=log,
         )
-        if final_deep_maxfun > candidate_polish_maxfun:
-            if progress_cb:
-                progress_cb(99.0, f"Deep re-polish of final mesh K={active_knots.size} (maxfun={final_deep_maxfun})...")
-            cfg_final_deep = cfg.replace(manual_node_insert_polish_maxfun=final_deep_maxfun)
-            final_knots = active_knots.copy()
-            deep_final = insert_manual_sigma_nodes(
-                cfg_final_deep,
-                copy_spline_result(best_result_out),
-                stop_event,
-                np.asarray([], dtype=np.float64),
-                target_sigma_knots=final_knots,
-                force_reopt=True,
-                live_cb=live_cb,
-            )
-            if not stop_event.is_set():
-                deep_final_rmse = float(deep_final.get("rmse", float("inf")))
-                _rmse_before_deep = float(best_result_out.get("rmse", float("nan")))
-                log.info(
-                    "INDEX_SPLINE [AUTO_CLEAN] final deep re-polish | K=%d | RMSE %.8f -> %.8f | delta=%+.8f",
-                    int(final_knots.size),
-                    float(_rmse_before_deep),
-                    float(deep_final_rmse),
-                    float(deep_final_rmse - _rmse_before_deep),
-                )
-                if np.isfinite(deep_final_rmse):
-                    best_result_out = deep_final
-                    if live_cb is not None:
-                        live_cb(best_result_out)
+        if not keep_going:
+            break
+
+    if step > 0 and not stop_event.is_set():
+        best_result_out = _run_final_deep_repolish(
+            cfg, active_knots, best_result_out, settings["candidate_polish_maxfun"],
+            stop_event, progress_cb, live_cb, log,
+        )
 
     was_canceled = bool(stop_event.is_set())
+    final_rmse_val = float(best_result_out.get("rmse", 0))
     if progress_cb:
-        if was_canceled:
-            progress_cb(
-                -1,
-                f"Advanced cleaning canceled. K={active_knots.size} | RMSE={float(best_result_out.get('rmse', 0)):.6f}",
-            )
-        else:
-            progress_cb(
-                100.0,
-                f"Advanced cleaning finished. K={active_knots.size} | RMSE={float(best_result_out.get('rmse', 0)):.6f}",
-            )
+        label = "Advanced cleaning canceled." if was_canceled else "Advanced cleaning finished."
+        progress_cb(-1 if was_canceled else 100.0, f"{label} K={active_knots.size} | RMSE={final_rmse_val:.6f}")
 
+    _rmse_log = float(best_result_out.get("rmse", float("nan")))
     log.info(
         "INDEX_SPLINE [AUTO_CLEAN] done | canceled=%s | steps=%d | K_final=%d | RMSE_final=%.8f | RMSE_nominal=%.8f | delta_nominal=%+.8f",
-        str(was_canceled),
-        int(step),
-        int(active_knots.size),
-        float(best_result_out.get("rmse", float("nan"))),
-        float(nominal_rmse),
-        float(best_result_out.get("rmse", float("nan")) - nominal_rmse)
-        if np.isfinite(float(best_result_out.get("rmse", float("nan"))))
-        else float("nan"),
+        str(was_canceled), int(step), int(active_knots.size), _rmse_log, float(nominal_rmse),
+        _rmse_log - nominal_rmse if np.isfinite(_rmse_log) else float("nan"),
     )
-
     return best_result_out
 
 

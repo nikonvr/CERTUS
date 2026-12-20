@@ -188,8 +188,9 @@ class IRGlobalModelStrategy:
         pg_conf = PGlobalConfig.for_dimension(13).with_overrides(
             max_feval=150000, max_time=480.0, max_active_clusters=100, n_samples_per_iter=3000, convergence_tol=1e-10
         )
-        if getattr(c, "random_seed", None) is not None:
-            pg_conf = pg_conf.with_overrides(random_seed=int(c.random_seed))
+        _rseed = getattr(c, "random_seed", None)
+        if _rseed is not None:
+            pg_conf = pg_conf.with_overrides(random_seed=int(_rseed))
         overrides = getattr(c, "phase2_pglobal_overrides", None) or {}
         for k, v in overrides.items():
             if hasattr(pg_conf, k):

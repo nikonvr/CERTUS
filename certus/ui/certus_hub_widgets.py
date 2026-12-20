@@ -47,7 +47,7 @@ class BaseApplicationCard(QFrame):
     """Base logic for iOS-style hover animations in CERTUS Hub."""
 
     #: Emitted when the card is activated, by mouse or by keyboard.
-    activated = pyqtSignal()
+    activated = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, accent_color: str, parent=None) -> None:
         super().__init__(parent)

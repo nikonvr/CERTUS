@@ -13,7 +13,7 @@ from certus.ui.certus_ui import attach_excel_clipboard_context_menu
 
 
 class InteractiveHeatmapWindow(QWidget):  # <--- Changed here: QWidget instead of QMainWindow
-    def __init__(self, parent, raw_data_thickness) -> Any:
+    def __init__(self, parent, raw_data_thickness) -> None:
 
         super().__init__(parent)
 

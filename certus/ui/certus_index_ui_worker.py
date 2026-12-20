@@ -92,7 +92,11 @@ def _keep_until_finished(window, thread: QThread, worker) -> None:
                     pass  # not connected to this slot
     entry = (thread, worker)
     _THREADS_STILL_RUNNING.append(entry)
-    thread.finished.connect(lambda: _THREADS_STILL_RUNNING.remove(entry) if entry in _THREADS_STILL_RUNNING else None)
+    def _on_thread_finished(*_args: object) -> None:
+        if entry in _THREADS_STILL_RUNNING:
+            _THREADS_STILL_RUNNING.remove(entry)
+
+    thread.finished.connect(_on_thread_finished)
     if thread.isFinished() and entry in _THREADS_STILL_RUNNING:  # it ended before the connection
         _THREADS_STILL_RUNNING.remove(entry)
 

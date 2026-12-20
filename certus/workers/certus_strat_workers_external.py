@@ -1,4 +1,4 @@
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from certus.core.certus_strat_config import precompute_clues_and_matrices
 from certus.core.certus_strat_core import generate_excel_report
@@ -13,51 +13,54 @@ if TYPE_CHECKING:
 class ExternalEvaluationStrategy:
     def execute(self, worker: WorkerThread) -> None:
 
-        worker.params["logger"].info("--- STEP 33: EXTERNAL STRATEGIES SIMULATION ---")
+        params: Any = worker.params
+        params["logger"].info("--- STEP 33: EXTERNAL STRATEGIES SIMULATION ---")
 
-        loaded_strategies = worker.params.get("loaded_strategies", [])
+        loaded_strategies = params.get("loaded_strategies", [])
 
         if not loaded_strategies:
             raise ValueError("No strategies loaded in params['loaded_strategies']")
 
-        if not worker.opti_results:
+        opti_results: Any = worker.opti_results
+        if not opti_results:
             nominal_results = getattr(worker, "nominal_results", None)
             if nominal_results is None:
-                nominal_results, _ = calculate_nominal_properties(worker.params)
+                nominal_results, _ = calculate_nominal_properties(params)
 
             p_thick_nominal = nominal_results["physical_thicknesses_nominal"]
 
             clues_at_wl, nominal_matrix_cache, all_wls = precompute_clues_and_matrices(
-                worker.params, p_thick_nominal, worker.params["logger"]
+                params, p_thick_nominal, params["logger"]
             )
 
-            worker.opti_results = {
+            opti_results = {
                 "p_thick_nominal": p_thick_nominal,
                 "clues_at_wl": clues_at_wl,
                 "nominal_matrix_cache": nominal_matrix_cache,
                 "all_wls": all_wls,
             }
+            worker.opti_results = opti_results
 
-        sim_context = worker.opti_results.copy()
+        sim_context = opti_results.copy()
 
         sim_context["all_strategies"] = loaded_strategies
 
-        num_runs = int(worker.params.get("robustness_num_runs", 150))
+        num_runs = int(params.get("robustness_num_runs", 150))
 
-        worker.params["logger"].info(f"🚀 Simulating {len(loaded_strategies)} external strategies ({num_runs} runs)...")
+        params["logger"].info(f"🚀 Simulating {len(loaded_strategies)} external strategies ({num_runs} runs)...")
 
-        final_results = run_final_simulation_block(sim_context, worker.params, num_runs)
+        final_results = run_final_simulation_block(sim_context, params, num_runs)
 
         if "all_strategies_results" in final_results:
             worker.signals.show_strategies_table.emit(final_results["all_strategies_results"])
 
-        if worker.params.get("export_excel", True):
+        if params.get("export_excel", True):
             # SAFETY — reuse cached nominal properties to avoid redundant calculation
             nominal_results = getattr(worker, "nominal_results", None)
             if nominal_results is None:
-                nominal_results, _ = calculate_nominal_properties(worker.params)
+                nominal_results, _ = calculate_nominal_properties(params)
 
-            excel_data = generate_excel_report(nominal_results, sim_context, final_results, worker.params)
+            excel_data = generate_excel_report(nominal_results, sim_context, final_results, params)
 
             # Keep signal contract (excel_data, metadata).
 
@@ -67,18 +70,18 @@ class ExternalEvaluationStrategy:
             metadata = {
                 "rmse": best_rmse,
                 "strategies_count": len(final_results.get("all_strategies_results", [])),
-                "params": filter_params_for_serialization(worker.params),
+                "params": filter_params_for_serialization(params),
             }
 
             worker.signals.excel_ready.emit(excel_data, metadata)
 
-        if worker.params.get("show_plots", True):
+        if params.get("show_plots", True):
             if "all_strategies_results" in final_results:
-                heatmap_data = worker.opti_results.get("raw_results_thickness", None)
+                heatmap_data = opti_results.get("raw_results_thickness", None)
 
                 strat_data = {
                     "strategies": final_results["all_strategies_results"],
-                    "p_thick_nominal": worker.opti_results["p_thick_nominal"],
+                    "p_thick_nominal": opti_results["p_thick_nominal"],
                     "heatmap_data": heatmap_data,
                 }
 

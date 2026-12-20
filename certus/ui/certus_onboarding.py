@@ -40,7 +40,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Final
+from typing import Any, Final
 
 from certus.utils.certus_qsettings import certus_settings
 
@@ -321,9 +321,10 @@ def _build_overlay_class():
         def _spotlight_rect(self) -> QRect | None:
             if not self._steps:
                 return None
-            _step, target = self._steps[self._index]
-            if target is None:
+            _step, target_obj = self._steps[self._index]
+            if target_obj is None:
                 return None
+            target: Any = target_obj
             try:
                 tl = target.mapTo(self._parent, target.rect().topLeft())
                 return QRect(tl, target.size()).adjusted(-6, -6, 6, 6)
@@ -388,7 +389,7 @@ def _build_overlay_class():
         def _close(self, result: str):
             self.finished.emit(result)
             self.hide()
-            self.setParent(None)
+            self.setParent(None)  # type: ignore[call-overload]
             self.deleteLater()
 
     return _OnboardingOverlay

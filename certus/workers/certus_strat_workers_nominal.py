@@ -1,5 +1,5 @@
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from certus.core.certus_strat_core import APP_CONTEXT
 from certus.core.certus_strat_workers_dto import WorkerThreadResult
@@ -46,7 +46,7 @@ class NominalAnalysisStrategy:
         worker.params["logger"].info("--- STEP 1: NOMINAL CALCULATION & SENSITIVITY CHECK ---")
 
         # Track C: Orchestrate Step 0 via headless service
-        res = worker._service.run_step_0(worker.params, materials_db=APP_CONTEXT.get("materials_db"))
+        res = worker._service.run_step_0(cast(dict[str, Any], worker.params), materials_db=APP_CONTEXT.get("materials_db"))
         nominal_results = res["nominal_results"]
         worker.nominal_results = nominal_results
         multipliers = res["multipliers"]

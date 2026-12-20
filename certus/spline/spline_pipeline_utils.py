@@ -199,7 +199,7 @@ def _validated_extra_sigma_knots(base_sigma_knots: np.ndarray, extra_sigma_knots
     span = max(abs(sigma_lo), abs(sigma_hi), 1.0)
     tol = max(1e-12, 1e-6 * span)
 
-    valid_list = []
+    valid_list: list[float] = []
     # Sort to make comparison easier
     extra_sorted = np.sort(extra_raw)
 
@@ -340,7 +340,7 @@ def _pipeline_mesh_dimensions(
     lam_arr = np.asarray(cfg.lam_nm, dtype=np.float64).ravel()
     lam_min = float(np.min(lam_arr)) if lam_arr.size else None
     lam_max = float(np.max(lam_arr)) if lam_arr.size else None
-    if lam_arr.size:
+    if lam_arr.size and lam_min is not None and lam_max is not None:
         sk_mesh = canonical_spline_sigma_knots(
             float(lam_min),
             float(lam_max),
@@ -474,7 +474,7 @@ def _sync_theoretical_tr_from_nk_dict(
     _warn_skip = log is not None and _audit_corridor
 
     def _skip(msg: str) -> None:
-        if _warn_skip:
+        if _warn_skip and log is not None:
             log.warning(
                 "PIPELINE [MODELE_SPECTRAL_SYNC] SKIP (audit corridor) | %s | reason=%s",
                 msg,

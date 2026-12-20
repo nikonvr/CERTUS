@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+title: CERTUS
+message: "If you use CERTUS in academic or industrial work, please cite it using the metadata below."
+type: software
+authors:
+  - name: "CERTUS Team"
+repository-code: "https://github.com/nikonvr/CERTUS"
+url: "https://github.com/nikonvr/CERTUS"
+license: GPL-3.0-only
+version: "26.05.0"
+date-released: "2026-05-01"
+doi: "10.5281/zenodo.22756244"
+keywords:
+  - optical thin films
+  - multilayer coatings
+  - transfer matrix method
+  - optical monitoring
+  - reverse engineering
+  - refractive index extraction
+  - photonics

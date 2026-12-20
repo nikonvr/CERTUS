@@ -107,6 +107,8 @@ def _calculate_field_single_pol(indices_c1_cn: np.ndarray, ep_c1_cn: np.ndarray,
     for i in range(n_layers):
         nj = indices_c1_cn[i]
         cos_t = np.sqrt(1.0 - (n0_sin_theta0 / nj)**2)
+        if (nj * cos_t).imag > 0.0:
+            cos_t = -cos_t
         cos_theta[i] = cos_t
         if is_p_pol:
             Y[i] = nj / cos_t
@@ -115,6 +117,8 @@ def _calculate_field_single_pol(indices_c1_cn: np.ndarray, ep_c1_cn: np.ndarray,
             
     # Substrate admittance
     cos_theta_sub = np.sqrt(1.0 - (n0_sin_theta0 / nSub_complex)**2)
+    if (nSub_complex * cos_theta_sub).imag > 0.0:
+        cos_theta_sub = -cos_theta_sub
     Y_sub = nSub_complex / cos_theta_sub if is_p_pol else nSub_complex * cos_theta_sub
     
     # Superstrate admittance

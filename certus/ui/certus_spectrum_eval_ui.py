@@ -350,7 +350,7 @@ def spectrum_eval_build_worker_cfg(
 
     wls_vis = np.linspace(lmin_display, lmax_display, n_vis)
 
-    wls_optim = getattr(app, "_get_optim_wls", lambda: [])()
+    wls_optim: Any = getattr(app, "_get_optim_wls", lambda: [])()
     n_optim = len(wls_optim) if wls_optim is not None else 0
 
     app.log(
@@ -442,8 +442,10 @@ def spectrum_eval_start_worker(app: Any, cfg: dict[str, Any], eval_start: float)
 
     from certus.workers.certus_spectral_workers import EvalWorker
 
-    if (cfg := immersed_cfg_for(app, cfg)) is None:  # immersed medium: shown at the true wavelengths
+    immersed_cfg = immersed_cfg_for(app, cfg)  # immersed medium: shown at the true wavelengths
+    if immersed_cfg is None:
         return
+    cfg = immersed_cfg
 
     app._current_eval_generation += 1
 
@@ -469,10 +471,16 @@ def spectrum_eval_start_worker(app: Any, cfg: dict[str, Any], eval_start: float)
 
     app.eval_worker = EvalWorker(cfg)
 
-    app.eval_worker.signals.finished.connect(lambda data, gen=eval_generation_id: app._on_eval_finished(data, gen))
+    def _on_eval_done(data: object, gen: int = eval_generation_id) -> None:
+        app._on_eval_finished(data, gen)
+
+    def _on_eval_err(e: object, gen: int = eval_generation_id) -> None:
+        app._on_error(e, gen)
+
+    app.eval_worker.signals.finished.connect(_on_eval_done)
     spectrum_eval_feedback(app, f"Evaluation running ({variant})…", "info")
 
-    app.eval_worker.signals.error.connect(lambda e, gen=eval_generation_id: app._on_error(e, gen))
+    app.eval_worker.signals.error.connect(_on_eval_err)
 
     logging.info(
         "[SPECTRUM_EVAL.start_worker] starting EvalWorker thread | variant=%s | generation_id=%s",

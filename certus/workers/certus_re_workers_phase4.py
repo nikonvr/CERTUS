@@ -164,7 +164,7 @@ class REPhase4Strategy:
         _p4_band_thr = np.array(
             [0.5 * (_kn_sorted_cfg[i] + _kn_sorted_cfg[i + 1]) for i in range(_nap - 1)], dtype=np.float64
         )
-        _p4_scan_plateaus_s = _re_p4_ap_band_intervals_str(
+        _p4_scan_plateaus_s: Any = _re_p4_ap_band_intervals_str(
             _kn_log, np.full(_nap, float(_ap_gui), dtype=np.float64), float(np.min(wls)), float(np.max(wls))
         )
         return (
@@ -201,6 +201,7 @@ class REPhase4Strategy:
         b_mc = re_compute_spline_basis_matrix(re_knots_wavelengths(lam_v), wls)
         env_c = re_envelope_max_delta_n(wls, scale=worker._re_phase_ns.re_env_s)
         tk_mc = re_compute_tikhonov_weights(re_knots_wavelengths(lam_v), wls)
+        cor_p4: tuple[Any, ...]
         if _use_sub_c3 and th_v is not None:
             cor_p4 = (
                 "spline_cached_sub3",
@@ -398,7 +399,7 @@ class REPhase4Strategy:
                 _imposed_p4 = re_imposed_aperture_deg(worker.cfg)
                 _p4_scan_trace, best_ap, best_ls_sq, _p4_scan_wall_s, _p4_scan_mse_evals, best_rmse_ap = (
                     REPhase4Strategy._phase4_imposed_start(
-                        None, _imposed_p4, x0_base, _eval_both_p2, _cb2_ref, _re_state, _report_mse_spectral, _cor_base, ep_p4
+                        None, _imposed_p4, x0_base, _eval_both_p2, _cb2_ref, _re_state, _report_mse_spectral, _cor_base, ep_p4  # type: ignore[arg-type]
                     )
                     if _imposed_p4 is not None
                     else worker._run_phase4_aperture_scan(
@@ -547,7 +548,7 @@ class REPhase4Strategy:
                     _prepend_result_dto(results, phase4_scan)
                     rmse_final_milestone[0] = float(rmse_c_scan)
                 # Called on the class, like every method of this strategy: the worker passes None as `self`.
-                REPhase4Strategy._close_phase4_profile(None, _re_state, _t_p4_wall, _p4_scan_wall_s, _p4_trf_wall_s)
+                REPhase4Strategy._close_phase4_profile(None, _re_state, _t_p4_wall, _p4_scan_wall_s, _p4_trf_wall_s)  # type: ignore[arg-type]
             elif _has_high_angle:
                 logging.info(
                     "RE phase 4 skipped | reason=no_spline_state_on_best | need re_dH_knots/re_dL_knots on results[0] (phase 2 splines)"

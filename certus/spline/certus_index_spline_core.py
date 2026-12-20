@@ -568,11 +568,7 @@ SPLINE_PERF_PRESETS: dict[str, dict[str, float | int | None]] = {
 def gui_perf_preset_only(preset_name: str) -> dict[str, float | int]:
     """Subset for GUI: no PGlobal iterations (defined by dedicated spinbox)."""
 
-    d = dict(SPLINE_PERF_PRESETS.get(preset_name, {}))
-
-    d.pop("pglobal_max_iter", None)
-
-    return d
+    return {k: v for k, v in SPLINE_PERF_PRESETS.get(preset_name, {}).items() if k != "pglobal_max_iter" and v is not None}
 
 from certus.spline.certus_index_spline_io import export_spline_result_jsonable
 
@@ -818,6 +814,7 @@ def canonical_spline_sigma_knots(
                 ratio_req,
             )
 
+    assert sk12 is not None
     if hi <= SPLINE_EXTRA_IR_KNOTS_LAM_MAX_THRESHOLD_NM:
         return _enforce_sigma_min_sep(sk12, sig_lo, sig_hi)
 
@@ -882,7 +879,7 @@ def _extract_smart_preview_override(cfg: SplineOptConfig, over: tuple, k: int) -
     return n_ov, L_ov, d_ov
 
 
-def _apply_smart_preview_exact_mesh(cfg: SplineOptConfig, sk_exact, pair_ex, lam_min: float, lam_max: float) -> int:
+def _apply_smart_preview_exact_mesh(cfg: SplineOptConfig, sk_exact, pair_ex, lam_min: float, lam_max: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     """Rebuild the worker mesh from manual smart-preview knots."""
 
     sk_e = np.asarray(sk_exact, dtype=np.float64).ravel()

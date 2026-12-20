@@ -963,7 +963,7 @@ def _profile_manual_grid_coverage_audit(
     point_kind_list: list[int],
     x_seed_center: np.ndarray,
     x_nodes0: np.ndarray,
-    bounds_nodes: tuple[np.ndarray, np.ndarray],
+    bounds_nodes: np.ndarray,
     lam_full: np.ndarray,
     sk: np.ndarray,
     cfg: SplineOptConfig,

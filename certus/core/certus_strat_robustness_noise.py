@@ -41,6 +41,28 @@ RESOLUTION_NOISE_FACTOR: dict[float, float] = {5.0: 1.0 / 1.5, 2.0: 1.0, 1.0: 2.
 INDEX_CORRIDOR_DEFAULT: float = 0.005
 
 
+#: Physical slit width [mm] -> noise multiplier for TOMS/OMS profiles
+#: (aligned with RESOLUTION_NOISE_FACTOR at 0.25 / 0.5 / 1.0 / 2.0 mm).
+TOMS_SLIT_MM_NOISE_FACTOR: tuple[tuple[float, float], ...] = (
+    (0.25, 5.0),
+    (0.5, 2.0),
+    (1.0, 1.0),
+    (2.0, 1.0 / 1.5),
+)
+
+
+def _interpolate_toms_slit_mm_factor(slit_mm: float) -> float:
+    """Log-linear interpolation of noise multiplier on physical slit width [mm], clamped."""
+    mm = float(slit_mm)
+    xs = np.array([p[0] for p in TOMS_SLIT_MM_NOISE_FACTOR], dtype=np.float64)
+    ys = np.array([p[1] for p in TOMS_SLIT_MM_NOISE_FACTOR], dtype=np.float64)
+    if mm <= xs[0]:
+        return float(ys[0])
+    if mm >= xs[-1]:
+        return float(ys[-1])
+    return float(np.exp(np.interp(np.log(mm), np.log(xs), np.log(ys))))
+
+
 def _resolution_noise_factor(params: dict[str, Any]) -> float:
     """Noise multiplier for the configured slit. 1.0 at the nominal 2 nm, hence C1.
 
@@ -51,6 +73,13 @@ def _resolution_noise_factor(params: dict[str, Any]) -> float:
     plausible. Scaling the amplitude keeps the draws identical and only their size
     changes.
     """
+    slit_shape = str(params.get("slit_shape", "boxcar")).strip().lower()
+    raw_slit_mm = params.get("slit_width_mm")
+    if raw_slit_mm is not None and (slit_shape == "triangular" or params.get("toms_machine_profile") is not None):
+        try:
+            return _interpolate_toms_slit_mm_factor(float(raw_slit_mm))
+        except (TypeError, ValueError):
+            return 1.0
     raw = params.get("monochromator_resolution_nm")
     if raw is None:
         return 1.0
@@ -60,6 +89,11 @@ def _resolution_noise_factor(params: dict[str, Any]) -> float:
         return 1.0
     factor = RESOLUTION_NOISE_FACTOR.get(slit)
     if factor is None:
+        if slit_shape == "triangular":
+            # In triangular/TOMS mode, continuous FWHM values (e.g. 1.85, 2.20, 4.40 nm)
+            # are mapped via equivalent mechanical slit width in mm.
+            disp = 4.4 if str(params.get("toms_machine_profile", "")).strip().lower() == "oms5100" else 3.7
+            return _interpolate_toms_slit_mm_factor(slit / disp)
         # An unavailable slit is a configuration error, not something to interpolate:
         # a law over four estimated points would authorise settings the machine has not.
         raise ValueError(

@@ -1,5 +1,5 @@
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -39,7 +39,7 @@ class RobustnessEvaluationStrategy:
 
         num_runs = int(worker.params.get("robustness_num_runs", 150))
 
-        final_results = run_final_simulation_block(worker.opti_results, worker.params, num_runs)
+        final_results = run_final_simulation_block(cast(dict[str, Any], worker.opti_results), cast(dict[str, Any], worker.params), num_runs)
 
         if "all_strategies_results" in final_results:
             worker.signals.show_strategies_table.emit(final_results["all_strategies_results"])
@@ -48,9 +48,9 @@ class RobustnessEvaluationStrategy:
             # SAFETY — reuse cached nominal properties to avoid redundant calculation
             nominal_results = getattr(worker, "nominal_results", None)
             if nominal_results is None:
-                nominal_results, _ = calculate_nominal_properties(worker.params)
+                nominal_results, _ = calculate_nominal_properties(cast(dict[str, Any], worker.params))
 
-            excel_data = generate_excel_report(nominal_results, worker.opti_results, final_results, worker.params)
+            excel_data = generate_excel_report(nominal_results, cast(dict[str, Any], worker.opti_results), final_results, cast(dict[str, Any], worker.params))
 
             # Prepare metadata for auto-naming and HTML
 

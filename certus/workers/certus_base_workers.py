@@ -38,21 +38,21 @@ class WorkerSignals(QObject):
 
     """
 
-    started = pyqtSignal()
+    started = pyqtSignal()  # type: ignore[call-arg]
 
-    finished = pyqtSignal(object)
+    finished = pyqtSignal(object)  # type: ignore[call-arg]
 
-    error = pyqtSignal(object)  # Was tuple, now object to support str tracebacks
+    error = pyqtSignal(object)  # type: ignore[call-arg]  # Was tuple, now object to support str tracebacks
 
-    progress = pyqtSignal(int, str)
-    progress_sub = pyqtSignal(int, int, str, str)
-    progress_snapshot = pyqtSignal(object)
+    progress = pyqtSignal(int, str)  # type: ignore[call-arg]
+    progress_sub = pyqtSignal(int, int, str, str)  # type: ignore[call-arg]
+    progress_snapshot = pyqtSignal(object)  # type: ignore[call-arg]
 
-    update_stats = pyqtSignal(str, object)  # "Key", Value
+    update_stats = pyqtSignal(str, object)  # type: ignore[call-arg]  # "Key", Value
 
-    result = pyqtSignal(object)
+    result = pyqtSignal(object)  # type: ignore[call-arg]
 
-    live = pyqtSignal(object)
+    live = pyqtSignal(object)  # type: ignore[call-arg]
 
 # What a computed function can raise beyond the numerical faults: left uncaught, the thread ended without ``finished``
 # nor ``error`` and the window waiting for one of them stayed busy (audit 2026-11-15, M-L3b).

@@ -91,6 +91,8 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 
 ### STRAT
 
+- [LAM / INT, MD498 sur silice, 17 décembre 2026](../reports/LAM_MD498_H800_2026-12-17/README.md) — indices HELIOS H800 vérifiés, transfert en QWOT à 0°, choix de R3, simulations de tolérance et étude à un témoin avec Rate.
+
 - `RESULT` = score du 1er : P95 RMSE pire des 3 bruits (tirages plantés compris) ; consensus = moyenne + `consensus_std_weight × σ` (1 graine ∞ rejette la stratégie, 👤 2026-11-15). Historique POEM : 4 couches, 16 points.
 - **Arrêt** : ancre + inversion exactes POEM ; **OMS s'arrête tard** au dernier extremum (`oms_arming` = 1, 👤 2026-11-19, lecture brute ; [rapport](../reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)).
 - **Rate** : posé au temps (`_rate_layer_thickness`), secours Rate, ELITE conserve/déplace Rate, optique possible après Rate ; `rate_rescue_hard` inactif. `rank_refined_first` gardé (2026-11-17, [mesure](../reports/suite_2026-11-17/classement_recherche_locale.md)).

@@ -23,7 +23,7 @@ class CertusWorkerManager(QObject):
     Tracks active QThreads and ensures they are safely stopped.
     """
     def __init__(self, parent: QObject | None = None):
-        super().__init__(parent)
+        super().__init__(parent)  # type: ignore[arg-type]
         self._active_workers: list[QThread] = []
 
     def register_worker(self, worker: QThread) -> None:
@@ -31,7 +31,10 @@ class CertusWorkerManager(QObject):
         if worker not in self._active_workers:
             self._active_workers.append(worker)
             try:
-                worker.finished.connect(lambda w=worker: self.unregister_worker(w))
+                def _on_worker_finished(*_args: object, w: QThread = worker) -> None:
+                    self.unregister_worker(w)
+
+                worker.finished.connect(_on_worker_finished)
             except Exception as e:
                 logging.getLogger("CERTUS").error(f"Failed to connect worker finished signal: {e}")
 
@@ -62,11 +65,11 @@ class CertusNumbaWarmupManager(QObject):
     Handles Numba JIT warmup to prevent UI freezing during first spectral evaluation.
     Emits signals when ready or if an error occurs.
     """
-    sig_numba_ready = pyqtSignal()
-    sig_numba_error = pyqtSignal(str)
+    sig_numba_ready = pyqtSignal()  # type: ignore[call-arg]
+    sig_numba_error = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, app_logger: logging.Logger | None = None, parent: QObject | None = None):
-        super().__init__(parent)
+        super().__init__(parent)  # type: ignore[arg-type]
         self.numba_ready = False
         self._warmup_done = False
         self.logger = app_logger or logging.getLogger("CERTUS")

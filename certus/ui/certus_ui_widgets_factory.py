@@ -191,7 +191,9 @@ def create_log_widget(visible: bool = False, height: int | None = None) -> QText
 
     log_text.setReadOnly(True)
 
-    log_text.document().setMaximumBlockCount(5000)
+    doc = log_text.document()
+    if doc is not None:
+        doc.setMaximumBlockCount(5000)
 
     log_text.setStyleSheet(CertusTheme.get_log_stylesheet())
 
@@ -285,7 +287,9 @@ def create_header_logo_widget(
         btn_help.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         btn_help.setProperty("certus_chrome", True)
 
-        btn_help.setIcon(QApplication.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxQuestion))
+        app_style = QApplication.style()
+        if app_style is not None:
+            btn_help.setIcon(app_style.standardIcon(QStyle.StandardPixmap.SP_MessageBoxQuestion))
 
         btn_help.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
 
@@ -658,11 +662,14 @@ class CertusBooleanField(QCheckBox):
     will do, and a widget without that signal breaks the window at build time.
     """
 
-    textChanged = pyqtSignal(str)
+    textChanged = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.toggled.connect(lambda _checked: self.textChanged.emit(self.text()))
+        self.toggled.connect(self._emit_text_changed)
+
+    def _emit_text_changed(self, _checked: bool = False) -> None:
+        self.textChanged.emit(self.text())
 
     def text(self) -> str:  # Qt override
         return "1" if self.isChecked() else "0"

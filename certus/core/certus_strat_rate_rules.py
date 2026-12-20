@@ -23,6 +23,7 @@ It needs `strat_local_search`: without the stage the winner keeps its forbidden 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -31,15 +32,23 @@ import numpy as np
 
 @dataclass(frozen=True)
 class RateRules:
-    """The three rules; zero means no rule."""
+    """The operator Rate rules; zero/False means no rule."""
 
     min_layer: int = 0
     max_optical_thickness_nm: float = 0.0
     max_fraction: float = 0.0
+    require_preceding_optical: bool = False
+    max_physical_thickness_nm: float = 0.0
 
     @property
     def active(self) -> bool:
-        return self.min_layer > 0 or self.max_optical_thickness_nm > 0.0 or 0.0 < self.max_fraction < 1.0
+        return (
+            self.min_layer > 0
+            or self.max_optical_thickness_nm > 0.0
+            or self.max_physical_thickness_nm > 0.0
+            or 0.0 < self.max_fraction < 1.0
+            or self.require_preceding_optical
+        )
 
 
 def rate_rules_from_params(params: dict[str, Any]) -> RateRules:
@@ -48,13 +57,18 @@ def rate_rules_from_params(params: dict[str, Any]) -> RateRules:
         min_layer=int(params.get("rate_min_layer") or 0),
         max_optical_thickness_nm=float(params.get("rate_max_optical_thickness_nm") or 0.0),
         max_fraction=float(params.get("rate_max_fraction") or 0.0),
+        require_preceding_optical=bool(params.get("rate_require_preceding_optical") or False),
+        max_physical_thickness_nm=float(params.get("rate_max_physical_thickness_nm") or 0.0),
     )
 
 
 def rate_rules_params(config: Any) -> dict[str, Any]:
     """The settings read from a JSON configuration, for the run's params; a missing or unreadable value is 0 (no rule)."""
-    out: dict[str, Any] = {"rate_rules_final_only": bool((config or {}).get("rate_rules_final_only") or False)}
-    for key in ("rate_min_layer", "rate_max_optical_thickness_nm", "rate_max_fraction"):
+    out: dict[str, Any] = {
+        "rate_rules_final_only": bool((config or {}).get("rate_rules_final_only") or False),
+        "rate_require_preceding_optical": bool((config or {}).get("rate_require_preceding_optical") or False),
+    }
+    for key in ("rate_min_layer", "rate_max_optical_thickness_nm", "rate_max_physical_thickness_nm", "rate_max_fraction"):
         try:
             value = float((config or {}).get(key) or 0.0)
         except (TypeError, ValueError, AttributeError):
@@ -69,12 +83,32 @@ def optical_thicknesses_nm(params: dict[str, Any]) -> np.ndarray:
     return np.asarray(multipliers, dtype=np.float64) * float(params["l0"]) / 4.0
 
 
-def allowed_rate_layers(rules: RateRules, optical_thickness: np.ndarray) -> frozenset[int]:
-    """The layers the first two rules allow in Rate."""
-    return frozenset(
-        k for k, ot in enumerate(optical_thickness)
-        if k >= rules.min_layer and (rules.max_optical_thickness_nm <= 0.0 or ot <= rules.max_optical_thickness_nm)
-    )
+def _resolve_physical_thicknesses_nm(params: dict[str, Any], optical_thickness: np.ndarray) -> np.ndarray | None:
+    raw = params.get("p_thick_nominal")
+    if raw is not None:
+        arr = np.asarray(raw, dtype=np.float64)
+        if arr.shape == optical_thickness.shape:
+            return arr
+    return None
+
+
+def allowed_rate_layers(
+    rules: RateRules,
+    optical_thickness: np.ndarray,
+    physical_thickness: np.ndarray | None = None,
+) -> frozenset[int]:
+    """The layers the thickness and min-layer rules allow in Rate."""
+    allowed: set[int] = set()
+    for k, ot in enumerate(optical_thickness):
+        if k < rules.min_layer:
+            continue
+        if rules.max_optical_thickness_nm > 0.0 and ot > rules.max_optical_thickness_nm:
+            continue
+        if rules.max_physical_thickness_nm > 0.0 and physical_thickness is not None and k < len(physical_thickness):
+            if float(physical_thickness[k]) > rules.max_physical_thickness_nm:
+                continue
+        allowed.add(k)
+    return frozenset(allowed)
 
 
 def rate_cap(rules: RateRules, n_layers: int) -> int | None:
@@ -84,11 +118,27 @@ def rate_cap(rules: RateRules, n_layers: int) -> int | None:
     return math.floor(rules.max_fraction * n_layers + 1e-9)
 
 
-def sanitize_rate_layers(rate_layers: Any, rules: RateRules, optical_thickness: np.ndarray) -> tuple[list[int], list[int]]:
+def sanitize_rate_layers(
+    rate_layers: Any,
+    rules: RateRules,
+    optical_thickness: np.ndarray,
+    material_ids: Sequence[Any] | None = None,
+    physical_thickness: np.ndarray | None = None,
+) -> tuple[list[int], list[int]]:
     """(kept, converted): the Rate layers the rules keep, and those they lay optically, both sorted."""
     layers = sorted({int(k) for k in rate_layers or []})
-    allowed = allowed_rate_layers(rules, optical_thickness)
+    allowed = allowed_rate_layers(rules, optical_thickness, physical_thickness=physical_thickness)
     kept = [k for k in layers if k in allowed]
+    if rules.require_preceding_optical:
+        # TOMS forbids RATE control until at least one prior optical layer of the same material exists.
+        seen_optical: set[Any] = set()
+        kept_set = set(kept)
+        for k in range(len(optical_thickness)):
+            mat_k = material_ids[k] if (material_ids is not None and k < len(material_ids)) else (k % 2)
+            if k in kept_set and mat_k not in seen_optical:
+                kept_set.remove(k)
+            seen_optical.add(mat_k)
+        kept = sorted(kept_set)
     cap = rate_cap(rules, len(optical_thickness))
     if cap is not None and len(kept) > cap:
         by_thickness = sorted(kept, key=lambda k: (optical_thickness[k], k))
@@ -102,9 +152,17 @@ def apply_rate_rules(strategies: list[dict[str, Any]], params: dict[str, Any]) -
     if not rules.active:
         return 0
     optical_thickness = optical_thicknesses_nm(params)
+    physical_thickness = _resolve_physical_thicknesses_nm(params, optical_thickness)
+    material_ids = params.get("material_indices")
     changed = 0
     for strategy in strategies:
-        kept, converted = sanitize_rate_layers(strategy.get("rate_layers"), rules, optical_thickness)
+        kept, converted = sanitize_rate_layers(
+            strategy.get("rate_layers"),
+            rules,
+            optical_thickness,
+            material_ids=material_ids,
+            physical_thickness=physical_thickness,
+        )
         if converted:
             strategy["rate_layers"] = kept
             strategy["rate_rules_converted"] = sorted({*strategy.get("rate_rules_converted", []), *converted})

@@ -174,13 +174,11 @@ class CertusREResultsDialog(QDialog):
         self.tbl = ExcelTableWidget()
 
         self.tbl.setRowCount(n_total_rows)
-
         self.tbl.setColumnCount(self.n_cols)
-
         self.tbl.setHorizontalHeaderLabels(self.headers)
-
-        self.tbl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-
+        hdr = self.tbl.horizontalHeader()
+        if hdr is not None:
+            hdr.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.tbl.setAlternatingRowColors(True)
 
         self.tbl.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -406,7 +404,7 @@ class CertusREResultsDialog(QDialog):
 
                 self.tbl.setItem(row_idx, 2, QTableWidgetItem(""))
 
-                rv = QTableWidgetItem(_fmt_rmse_cell(rmse_v))
+                rv = QTableWidgetItem(_fmt_rmse_cell(rmse_v) if rmse_v is not None else "")
 
                 rv.setForeground(QColor("#a78bfa"))
 

@@ -6,7 +6,7 @@ it, and turns the trigger level into a thickness. This module holds the two halv
 * the signal -- the characteristic matrices of the witness, real and nominal (`_stack_matrix`, `_stack_matrix_pair`),
   the closed form of the growing layer (`layer_scan_coeffs`), the slit bias at a depth (`slit_bias_at`), the coarse
   scan of the replayed layers and of the layer being grown (`_fill_history_signal`, `_fill_current_signal`), the
-  readings the machine makes every 0.125 nm (`_machine_grid_signal`), and, when asked, POEM's anchors moved from the
+  readings the machine makes every ``0.5 / 3.0`` nm by default at 180 rpm (`_machine_grid_signal`), and, when asked, POEM's anchors moved from the
   coarse samples to the extremum of their layer (`_exact_poem_anchors`, D96);
 * the stop -- the thickness at which the read signal reaches the trigger level, on a parabola through three probes
   (`_invert_thickness_from_probes`) or on the exact signal when asked (`_invert_thickness_exact`, D97).
@@ -572,14 +572,15 @@ def _fill_current_signal(
 # ---- A8: THE MACHINE SAMPLING GRID, UNWELDED FROM THE SMOOTHING (17-2) ----
 #
 # The grid and the smoothing are two different things and they were expressible
-# only together. `SAMPLE_DD = 0.125` lived INSIDE `if smoothing_window > 1`, so
+# only together. `SAMPLE_DD` (historically `0.125` at 240 rpm, now `0.5 / 3.0`
+# at 180 rpm by default) lived INSIDE `if smoothing_window > 1`, so
 # the configuration 12.4 requires in order to be validated -- FINE GRID, WINDOW
 # AT 1 -- could not be written at all.
 #
-# 🔑 WHY THE GRID MATTERS, and it is not about being "a bit coarse". The plate
-# turns at 240 rpm, the witness passes the detector 4 times a second, the
-# deposit advances at 0.5 nm/s: the machine reads every 0.125 nm, so 800 times
-# on a 100 nm layer where the model simulates 21. A factor 38 -- and EVERY
+# 🔑 WHY THE GRID MATTERS, and it is not about being "a bit coarse". At the
+# historical 240 rpm (4 Hz, 0.5 nm/s) the machine read every 0.125 nm (800 times
+# on a 100 nm layer where the model simulates 21); at 180 rpm (3 Hz) it reads
+# every ~0.1667 nm (600 times). Still far more than 21 -- and EVERY
 # READING CARRIES ITS OWN NOISE DRAW. 12.4 measured what that governs: noise
 # alone fabricates a false turning point in 32.9 % of layers at 80 points,
 # 92.9 % at 320, and 99.9 % at the machine's own 800. The model has been
@@ -682,15 +683,15 @@ def _machine_grid_signal(
     signal_noise_seed: int,
     signal_noise_run: int,
 ) -> tuple[np.ndarray, np.ndarray, int, int, int]:
-    """The real and the nominal signal at the readings the machine makes: one every `machine_sampling_dd` nm (0.125 by
-    default) over the replayed layers `j0` .. `i_layer - 1` of the block, then over three nominal thicknesses of the
+    """The real and the nominal signal at the readings the machine makes: one every `machine_sampling_dd` nm (0.5 / 3.0 ~ 0.1667
+    at 180 rpm by default) over the replayed layers `j0` .. `i_layer - 1` of the block, then over three nominal thicknesses of the
     layer being grown -- each value exact, the real one with its slit bias and its own noise draw.
 
     Returns (Ts_r, Ts_n, n_tot, idx_nom_stop, n_hist): the two signals, their length, the index of the nominal stop, and
     that of the first reading of the layer being grown (the readings of the replayed layers come before it).
     """
     D_SCAN = D_SCAN_VAL
-    SAMPLE_DD = machine_sampling_dd if machine_sampling_dd > 0.0 else 0.125
+    SAMPLE_DD = machine_sampling_dd if machine_sampling_dd > 0.0 else (0.5 / 3.0)
     M_hist = 0
     for j in range(j0, i_layer):
         M_hist += int(np.ceil(p_thick_nominal[j] / SAMPLE_DD))

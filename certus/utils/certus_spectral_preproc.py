@@ -188,7 +188,7 @@ def _choose_params(level: str, period_k: float, noise: float, span_k: float, n_p
     elif fringe_count <= 2:
         window_pts *= 0.92
 
-    window_pts = _ensure_odd(window_pts)
+    window_pts = _ensure_odd(round(window_pts))
     max_valid = n_points - 1 if n_points % 2 == 0 else n_points
     max_valid = max(5, max_valid)
     window_pts = min(window_pts, max_valid)

@@ -138,7 +138,7 @@ class TestLesDouzePlansReels:
     """Le fichier que la mesure utilisera vraiment, charge tel quel."""
 
     def test_les_12_plans_de_la_graine_77_se_chargent(self):
-        out = R({"injected_strategies": "reports/plans/plans_s077_vers_s042.json"})
+        out = R({"injected_strategies": "tests/fixtures/plans_s077_vers_s042.json"})
         assert len(out) == 12
         import collections
         assert dict(sorted(collections.Counter(p["n_blocks"] for p in out).items())) == {
@@ -147,11 +147,11 @@ class TestLesDouzePlansReels:
 
     def test_ils_tiennent_dans_la_plage_restreinte_7_13(self):
         """🔑 Sinon la restriction de plage les rendrait inatteignables, et le test serait vide."""
-        out = R({"injected_strategies": "reports/plans/plans_s077_vers_s042.json"})
+        out = R({"injected_strategies": "tests/fixtures/plans_s077_vers_s042.json"})
         assert all(7 <= p["n_blocks"] <= 13 for p in out)
 
     def test_les_blocs_pavent_l_empilement_sans_trou(self):
-        out = R({"injected_strategies": "reports/plans/plans_s077_vers_s042.json"})
+        out = R({"injected_strategies": "tests/fixtures/plans_s077_vers_s042.json"})
         for p in out:
             couvert = set()
             for b in p["blocks"]:

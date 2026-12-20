@@ -30,11 +30,15 @@ class CertusStratEventsMixin:
 
         run_opti = QShortcut(QKeySequence("F5"), self)
 
-        run_opti.activated.connect(lambda: self.run_workflow(2) if self.run_step2_btn.isEnabled() else None)
+        def _run_step2_if_enabled(*_args: object) -> None:
+            if self.run_step2_btn.isEnabled():
+                self.run_workflow(2)
+
+        run_opti.activated.connect(_run_step2_if_enabled)
 
         run_opti_alt = QShortcut(QKeySequence("Ctrl+R"), self)
 
-        run_opti_alt.activated.connect(lambda: self.run_workflow(2) if self.run_step2_btn.isEnabled() else None)
+        run_opti_alt.activated.connect(_run_step2_if_enabled)
 
         QShortcut(QKeySequence("Ctrl+W"), self).activated.connect(self.close_all_auxiliary_windows)
 

@@ -192,8 +192,9 @@ def _select_corridor_base_result_for_profile(
                     b["n_lam_seg_spline_sigma"] = np.asarray(out["n_lam_seg_spline_sigma"], dtype=np.float64).copy()
                 if "k_lam_seg_spline_sigma" in out:
                     b["k_lam_seg_spline_sigma"] = np.asarray(out["k_lam_seg_spline_sigma"], dtype=np.float64).copy()
-                if "d_nm_seg_spline_sigma" in out and np.isfinite(float(out.get("d_nm_seg_spline_sigma"))):
-                    b["d_nm_seg_spline_sigma"] = float(out["d_nm_seg_spline_sigma"])
+                _d_seg_val = out.get("d_nm_seg_spline_sigma")
+                if _d_seg_val is not None and np.isfinite(float(_d_seg_val)):
+                    b["d_nm_seg_spline_sigma"] = float(_d_seg_val)
                 # Corridor seed: same nodes / x as sigma-mesh polish (otherwise RMSE_ref vs refit inconsistent).
                 sk_b = np.asarray(
                     out.get("sigma_knots", b.get("sigma_knots")),

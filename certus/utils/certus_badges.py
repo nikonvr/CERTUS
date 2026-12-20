@@ -112,7 +112,7 @@ def _build_badge_class():
             with_icon: bool = True,
             uppercase: bool = False,
         ):
-            super().__init__(parent)
+            super().__init__(parent)  # type: ignore[arg-type]
             self.setObjectName("CertusStatusBadge")
             self._variant = variant if variant in VARIANT_LABELS else "neutral"
             self._uppercase = bool(uppercase)

@@ -834,6 +834,23 @@ def rank_key_seel_yield_margin(
     return (float(binned), float(crash_rate), -margin)
 
 
+def strategy_pre_tp_compliant(item: dict[str, Any], min_swing_fraction: float) -> bool:
+    """Return True when all optical layers satisfy ``margin_next_pct_swing >= min_swing_fraction * 100``."""
+    if min_swing_fraction <= 0.0:
+        return True
+    strat = item.get("strategy", item)
+    rate_set = {int(idx) for idx in (strat.get("rate_layers") or ())}
+    profile = strat.get("theoretical_layer_profile") or []
+    threshold_pct = float(min_swing_fraction) * 100.0
+    for idx, row in enumerate(profile):
+        if idx in rate_set:
+            continue
+        margin_pct = row.get("margin_next_pct_swing")
+        if margin_pct is not None and float(margin_pct) < threshold_pct:
+            return False
+    return True
+
+
 def _apply_strategy_ranking(
     strategies_results: list[dict[str, Any]],
     params: dict[str, Any],
@@ -841,6 +858,7 @@ def _apply_strategy_ranking(
 ) -> list[dict[str, Any]]:
     """Rank and sort strategies based on robustness, resolution, and origin priority."""
     use_margin = bool(params.get("use_margin_ranking", False))
+    pre_tp_min_swing = float(params.get("pre_tp_min_swing_fraction", 0.0) or 0.0)
 
     def _advanced_key(item: dict[str, Any]) -> tuple:
         strategy = item.get("strategy", {})
@@ -851,6 +869,7 @@ def _apply_strategy_ranking(
         except (TypeError, ValueError):
             n_blocks_val = len(strategy.get("blocks", []))
         min_res = float(item.get("min_resolution", 999.0))
+        pre_tp_rank = 0 if strategy_pre_tp_compliant(item, pre_tp_min_swing) else 1
 
         if use_margin:
             score_val = float(item.get("robustness_score", np.inf))
@@ -862,7 +881,7 @@ def _apply_strategy_ranking(
         else:
             primary_key = (float(item.get("robustness_score", np.inf)),)
 
-        return (
+        base_tuple = (
             *primary_key,
             min_res,
             -same_wl_kept,
@@ -870,6 +889,7 @@ def _apply_strategy_ranking(
             _origin_priority_from_map(origin, origin_priority_map),
             _strategy_id_sort_token(strategy.get("strategy_id", "")),
         )
+        return (pre_tp_rank, *base_tuple) if pre_tp_min_swing > 0.0 else base_tuple
 
     strategies_results.sort(key=_advanced_key)
 
@@ -1046,7 +1066,7 @@ def _did_family_top_order_change(before_top: list[str], after_top: list[str]) ->
 
 def _log_family_diversity_reordering(
     *,
-    logger,
+    logger: Any,
     diversity_top_k: int,
     diversity_max_per_family: int,
 ) -> None:

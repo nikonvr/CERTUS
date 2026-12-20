@@ -268,7 +268,7 @@ def optim_display_wavelength_grid(
     n_points: int = 300,
     margin_fraction: float = 0.20,
     wls_display_min_floor: float = 200.0,
-    float_dtype=np.float64,
+    float_dtype: Any = np.float64,
 ) -> np.ndarray:
     """
 
@@ -343,7 +343,7 @@ def optim_bounds_thickness_local(
     var_idx: np.ndarray,
     delta_nm: float,
     *,
-    float_dtype=np.float64,
+    float_dtype: Any = np.float64,
     opaque_limits: np.ndarray | None = None,
 ) -> np.ndarray:
     """Bounds +/-Deltanm around initial thicknesses (local mode of OptimWorker); the upper one capped at
@@ -383,7 +383,7 @@ def optim_bounds_thickness_healing(
     mats: dict[str, Any],
     l0: float,
     *,
-    float_dtype=np.float64,
+    float_dtype: Any = np.float64,
     opaque_limits: np.ndarray | None = None,
 ) -> np.ndarray:
     """
@@ -431,7 +431,7 @@ def optim_bounds_thickness_global(
     mats: dict[str, Any],
     l0: float,
     *,
-    float_dtype=np.float64,
+    float_dtype: Any = np.float64,
     opaque_limits: np.ndarray | None = None,
 ) -> np.ndarray:
     """Lower bound 0, upper max(physical limit, 1.2xep₀) - global mode of OptimWorker; capped at ``opaque_limits`` when given."""
@@ -560,8 +560,8 @@ def prepare_pglobal_inputs_from_state(
     var_idx: list[int],
     mode: str,
     cfg: dict[str, Any],
-    signal_emit,
-    gradient_func,
+    signal_emit: Any,
+    gradient_func: Any,
 ) -> tuple[int, Any, PGlobalConfig, int]:
     """Build PGlobal preamble objects and emit initial progress line."""
     dim = len(var_idx)
@@ -598,11 +598,11 @@ def build_pglobal_optimizer(
 
 def prepare_pglobal_optimizer_runtime(
     *,
-    optimizer,
+    optimizer: Any,
     mode: str,
     max_iter_run: int,
     dim: int,
-    progress_emit,
+    progress_emit: Any,
     best_rmse_seen: float,
     callback_counter: int,
 ) -> tuple[Any, float]:

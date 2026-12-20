@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
@@ -15,7 +16,7 @@ class CertusStratGrowthWidget(QWidget):
     """Dynamic visual component of the optical growth and of the blocks in Phase B."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        super().__init__(parent)  # type: ignore[arg-type]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(8)
@@ -38,10 +39,10 @@ class CertusStratGrowthWidget(QWidget):
         self.plot_widget.setYRange(0, 1.0, 0)
         layout.addWidget(self.plot_widget)
 
-        self.layer_lines = []
-        self.block_items = []
-        self.curve_segments = []
-        self.text_labels = []
+        self.layer_lines: list[Any] = []
+        self.block_items: list[Any] = []
+        self.curve_segments: list[Any] = []
+        self.text_labels: list[Any] = []
 
         self.colors = [
             "#d62728",

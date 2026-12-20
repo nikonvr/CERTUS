@@ -137,7 +137,7 @@ def _build_popup_class() -> Any:
             self._spec = spec
             self._title_lbl.setText(spec.title)
             self._body_lbl.setText(spec.body)
-            if spec.has_icon():
+            if spec.has_icon() and spec.icon_name is not None:
                 try:
                     from certus.ui.certus_icons import certus_icon
                     from certus.ui.certus_ui import CertusTheme as T

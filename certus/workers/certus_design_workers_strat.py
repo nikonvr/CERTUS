@@ -418,7 +418,7 @@ class DesignOptimizationStrategy:
                 n_sub=n_sub,
                 has_back_calc=has_back_calc,
                 n_back_T=n_back_T,
-                d_back=d_back,
+                d_back=np.asarray(d_back, dtype=np.float64),
                 k_real_threshold=k_thresh,
                 substrate_thickness_nm=substrate_thickness_of(worker),
             )
@@ -432,7 +432,7 @@ class DesignOptimizationStrategy:
                     sw_cfg = config["sw_cfg"]
                     angle = float(config["angle"])
                     is_s_pol = bool(config["is_s_pol"])
-                    precomp_targets = []
+                    precomp_targets: list[dict[str, Any] | None] = []
                     for tgt_data in config["targets"]:
                         loc = tgt_data["local_positions"]
                         if loc.size == 0:
@@ -451,7 +451,7 @@ class DesignOptimizationStrategy:
                             is_s_pol=is_s_pol,
                             has_back_calc=has_back_calc,
                             n_back_T=n_back_sel,
-                            d_back=d_back if (has_back_calc and has_back_stack) else None,
+                            d_back=np.asarray(d_back, dtype=np.float64) if (has_back_calc and has_back_stack and d_back is not None) else None,
                             substrate_thickness_nm=substrate_thickness_of(worker),
                         )
                         precomp_targets.append(

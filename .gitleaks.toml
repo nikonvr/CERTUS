@@ -1,0 +1,21 @@
+# Gitleaks configuration for CERTUS.
+# Keeps all default secret-detection rules active across code, tests, configs, and workflows.
+# Allowlists only verified non-secret false positives in archived measurement JSON reports
+# (field names such as "measurement_key" and SHA-256 content hashes).
+
+title = "CERTUS gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Verified non-secret report metadata and SHA-256 hashes under reports/"
+paths = [
+    '''^reports/.*\.json$''',
+]
+regexTarget = "line"
+regexes = [
+    '''"measurement_key"\s*:\s*"[0-9a-zA-Z_\-+/=.:]+"''',
+    '''"certus/[^"]+"\s*:\s*"[0-9a-f]{64}"''',
+    '''"[0-9a-f]{64}"''',
+]

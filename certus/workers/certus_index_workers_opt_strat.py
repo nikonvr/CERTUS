@@ -282,8 +282,9 @@ class IndexOptimizationStrategy:
             )
         )
         pg_conf = PGlobalConfig.for_index(max_feval=max_evals, max_time=max_time)
-        if getattr(c, "random_seed", None) is not None:
-            pg_conf = pg_conf.with_overrides(random_seed=int(c.random_seed))
+        _rseed = getattr(c, "random_seed", None)
+        if _rseed is not None:
+            pg_conf = pg_conf.with_overrides(random_seed=int(_rseed))
         pg_conf = pg_conf.with_overrides(local_search_budget=1500)
         worker._optimizer = PGlobalOptimizerINDEX(
             obj, obj.get_bounds(), n_workers=1, config=pg_conf, log_clues=[2, 5], stop_event=worker._stop_event

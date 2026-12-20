@@ -128,23 +128,23 @@ def build_progress_callback(
 ) -> ProgressCallback:
     """Returns a ProgressCallback that builds and emits ProgressSnapshots through signal_emitter."""
 
-    def callback(pct: int | float, msg: str) -> None:
-        if pct < 0:
+    def callback(percentage: int | float, message: str) -> None:
+        if percentage < 0:
             signal_emitter(
                 build_progress_snapshot(
-                    message=msg,
+                    message=message,
                     module=module,
                     phase=phase,
                     state=StepState.ERROR,
                 )
             )
         else:
-            ratio = max(0.0, min(1.0, float(pct) / 100.0))
+            ratio = max(0.0, min(1.0, float(percentage) / 100.0))
             signal_emitter(
                 build_progress_snapshot(
                     progress_ratio=ratio,
                     display_ratio=ratio,
-                    message=msg,
+                    message=message,
                     module=module,
                     phase=phase,
                     state=StepState.RUNNING,
@@ -415,7 +415,7 @@ def _build_tracker_class():
             title: str = "Progress",
             eta_seconds: float | None = None,
         ):
-            super().__init__(parent)
+            super().__init__(parent)  # type: ignore[arg-type]
             self.setObjectName("CertusProgressTracker")
             self._steps: list[ProgressStep] = []
             self._rows: list[_StepRow] = []

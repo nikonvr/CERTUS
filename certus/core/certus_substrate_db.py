@@ -72,6 +72,7 @@ SUBSTRATES: dict[str, dict[str, Any]] = {
 SUBSTRATE_MAPPING: dict[str, str] = {
     "N-BK7": "N-BK7",
     "SiO2": "SiO2",
+    "B270i": "B270i",
     "Sapphire": "Sapphire (Al2O3)",
     "Sapphire (Al2O3)": "Sapphire (Al2O3)",
     "Si-substrate": "Si-substrate",

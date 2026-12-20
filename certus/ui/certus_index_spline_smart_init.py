@@ -7,6 +7,7 @@ Contains Payload, State, PreviewManager and Dialog Mixin for Smart Init.
 
 from __future__ import annotations
 
+import functools
 import json
 import logging
 from collections.abc import Callable
@@ -412,7 +413,7 @@ class SmartInitPreviewManager:
             # nkd local search button
             btn_nkd = create_small_button("nkd", width=30)
             btn_nkd.setToolTip("Optimize n, k at this knot & neighbors + thickness d (7 params)")
-            btn_nkd.clicked.connect(lambda _, idx=i: self.run_nkd_local_opt(idx))
+            btn_nkd.clicked.connect(functools.partial(self.run_nkd_local_opt, i))
             grid_lay.addWidget(btn_nkd, i + 1, 10)
 
             # Setup slider connections
@@ -476,17 +477,17 @@ class SmartInitPreviewManager:
         # presets
         btn_preset_nb2o5 = create_styled_button("Nb2O5 preset", CertusTheme.SECONDARY)
         btn_preset_nb2o5.setToolTip("Initializes nodes with a typical Niobium Oxide profile.")
-        btn_preset_nb2o5.clicked.connect(lambda: self.apply_preset("nb2o5"))
+        btn_preset_nb2o5.clicked.connect(functools.partial(self.apply_preset, "nb2o5"))
         grid_tools.addWidget(btn_preset_nb2o5, 0, 0)
 
         btn_preset_sio2 = create_styled_button("SiO2 preset", CertusTheme.SECONDARY)
         btn_preset_sio2.setToolTip("Initializes nodes with a typical Silica profile.")
-        btn_preset_sio2.clicked.connect(lambda: self.apply_preset("sio2"))
+        btn_preset_sio2.clicked.connect(functools.partial(self.apply_preset, "sio2"))
         grid_tools.addWidget(btn_preset_sio2, 0, 1)
 
         btn_preset_ta2o5 = create_styled_button("Ta2O5 preset", CertusTheme.SECONDARY)
         btn_preset_ta2o5.setToolTip("Initializes nodes with a typical Tantalum Oxide profile.")
-        btn_preset_ta2o5.clicked.connect(lambda: self.apply_preset("ta2o5"))
+        btn_preset_ta2o5.clicked.connect(functools.partial(self.apply_preset, "ta2o5"))
         grid_tools.addWidget(btn_preset_ta2o5, 0, 2)
 
         # Load / Save buttons
@@ -527,12 +528,12 @@ class SmartInitPreviewManager:
 
         btn_opt_n = create_styled_button("Optimize n", CertusTheme.SECONDARY)
         btn_opt_n.setToolTip("Automatically adjusts the refractive index (n) of the selected node.")
-        btn_opt_n.clicked.connect(lambda: self.run_auto_opt(is_ln_k=False))
+        btn_opt_n.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=False))
         h_opt_row.addWidget(btn_opt_n)
 
         btn_opt_k = create_styled_button("Optimize k", CertusTheme.SECONDARY)
         btn_opt_k.setToolTip("Automatically adjusts the absorption (k) of the selected node.")
-        btn_opt_k.clicked.connect(lambda: self.run_auto_opt(is_ln_k=True))
+        btn_opt_k.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=True))
         h_opt_row.addWidget(btn_opt_k)
         card_tools.body.addLayout(h_opt_row)
 
@@ -774,7 +775,7 @@ class SmartInitPreviewManager:
         self.recalculate()
 
     @safe_ui_action
-    def apply_preset(self, preset_name: str) -> None:
+    def apply_preset(self, preset_name: str, *_args: object) -> None:
         try:
             def projector(sk):
                 return project_manual_material_preset(
@@ -828,7 +829,7 @@ class SmartInitPreviewManager:
             QMessageBox.warning(self.dlg, "Save Config", f"Save failed: {describe_error(exc)}")
 
     @safe_ui_action
-    def run_auto_opt(self, is_ln_k: bool = False) -> None:
+    def run_auto_opt(self, is_ln_k: bool = False, *_args: object) -> None:
         try:
             row = int(self.sp_opt_row.value() - 1)
             err = self.parent_worker._execute_smart_init_run_auto(
@@ -849,7 +850,7 @@ class SmartInitPreviewManager:
             QMessageBox.warning(self.dlg, "Optimize knot", f"Optimization failed: {describe_error(exc)}")
 
     @safe_ui_action
-    def run_nkd_local_opt(self, idx: int) -> None:
+    def run_nkd_local_opt(self, idx: int, *_args: object) -> None:
         try:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:

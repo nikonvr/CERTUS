@@ -232,7 +232,7 @@ class ExportManager:
             },
         ]
 
-        methodology_sections = [
+        methodology_sections: list[dict[Any, Any]] = [
             {
                 "title": "Optimization Methodology",
                 "type": "kv",
@@ -257,7 +257,7 @@ class ExportManager:
             },
         ]
 
-        all_sections = methodology_sections + sections
+        all_sections: list[dict[Any, Any]] = [*methodology_sections, *sections]  # type: ignore[list-item]
 
         figures = [self.ui.spectrum_plot, self.ui.profile_plot]
 

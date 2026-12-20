@@ -1253,7 +1253,7 @@ class IndexCore:
             source: str,
             coeffs: np.ndarray | None,
             requested_model_kind: str,
-            **extra,
+            **extra: Any,
         ) -> dict:
 
             coeffs_list = None

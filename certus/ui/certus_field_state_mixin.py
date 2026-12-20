@@ -869,7 +869,7 @@ class CertusFieldStateMixin:
         self.pareto_window.raise_()
         self.pareto_window.activateWindow()
         if getattr(self, "_pareto_cleanup_pending", False):
-            self._pareto_cleanup_pending = False
+            self._pareto_cleanup_pending: bool = False
             QTimer.singleShot(250, lambda: self._cleanup_thin_layers_and_reoptimize(source="pareto"))
 
     def _clear_pareto(self) -> None:

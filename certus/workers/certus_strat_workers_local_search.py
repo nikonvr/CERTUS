@@ -61,7 +61,7 @@ def run_local_search(
     check_seeds = check_seeds_for(params, base_seed)
     confirm_seeds = tuple(base_seed + o for o in CONFIRM_SEED_OFFSETS)
     with SharedIndicesWorker(shared_clues_info) as clues:
-        free = {
+        free: dict[str, Any] = {
             "grid": tuple(_resolve_monitoring_wavelength_grid(params, clues, pre_calc_data["all_wls"])),
             "nominal_level": nominal_level_index(params),
             "allow_rate": bool(params.get("allow_rate", True)),
@@ -85,7 +85,8 @@ def run_local_search(
             start, free_report = joint_local_search(start, evaluate, len(nominal),
                                                     LocalSearchConfig(**free, rate_min_layer=RATE_MIN_LAYER), search_seed,
                                                     check_seeds, logger.info, confirm_seeds, evaluate_guard, sensitivity)
-        ruled, convert = {}, ()
+        ruled: dict[str, Any] = {}
+        convert: tuple[int, ...] = ()
         if rules.active:  # the operator's Rate rules (certus_strat_rate_rules); inactive: the fields keep their defaults
             ot = optical_thicknesses_nm(params)
             ruled = {"rate_allowed": allowed_rate_layers(rules, ot), "rate_cap": rate_cap(rules, len(nominal)),

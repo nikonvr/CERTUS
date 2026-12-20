@@ -263,7 +263,7 @@ def _resolve_color(color: str | None) -> str:
         return color
     try:
         # Late import: keeps this module importable without PyQt.
-        from certus.ui.certus_ui import CertusTheme  # type: ignore[import]
+        from certus.ui.certus_ui import CertusTheme
 
         return CertusTheme.TEXT_MAIN
     except (ImportError, AttributeError):  # pragma: no cover - defensive
@@ -405,9 +405,9 @@ def clear_icon_cache() -> None:
 
 __all__ = [
     "ICON_SVG_SOURCES",
+    "THEMED_ICON_PROPERTY",
     "available_icon_names",
     "certus_icon",
-    "THEMED_ICON_PROPERTY",
     "clear_icon_cache",
     "is_svg_icon_rendering_disabled",
     "redraw_themed_icon",

@@ -22,7 +22,8 @@ from certus.utils.certus_re_math import (
 
 
 class REMathStrategy:
-    def _compute_eval_both_p2(worker, ctx, xv: np.ndarray, emit_interval: float=5.0) -> tuple | None:
+    @staticmethod
+    def _compute_eval_both_p2(worker: Any, ctx: Any, xv: np.ndarray, emit_interval: float=5.0) -> None:
         if worker._stop:
             raise REUserStopRequested()
         _c = ctx._cb2_ref[0]
@@ -50,7 +51,9 @@ class REMathStrategy:
         th4 = np.asarray(xv[ctx.i_cu:ctx.i_cu + 3], dtype=np.float64).ravel() if ctx._use_sub_c3 else None
         b_mat_c = re_compute_spline_basis_matrix(re_knots_wavelengths(lam2), ctx.wls)
         env_c = re_envelope_max_delta_n(ctx.wls, scale=ctx.re_env_s)
+        cor_spl: tuple[Any, ...]
         if ctx._use_sub_c3:
+            assert th4 is not None
             cor_spl = ('spline_cached_sub3', dh4, dl4, lam2, b_mat_c, env_c, tk_w_c, float(th4[0]), float(th4[1]), float(th4[2]))
         else:
             cor_spl = ('spline_cached', dh4, dl4, lam2, b_mat_c, env_c, tk_w_c)
@@ -107,6 +110,7 @@ class REMathStrategy:
             J_cu = J_var[:, ctx.n_sp:ctx.n_sp + 3]
             J_top = np.hstack([j_ep, J_spl, J_cu])
             sw_b = float(worker.cfg.get('re_sub_cauchy_barrier_sqrt_w', RE_SUB_CAUCHY_BARRIER_SQRT_W))
+            assert th4 is not None
             r_b, J_b = re_substrate_cauchy_barrier_residuals_jac(th4, ctx._Phi_sub, ctx._n_tab_sub, sqrt_w=sw_b)
             J_bot = np.hstack([np.zeros((len(r_b), ctx.n_layers_count + ctx.n_sp), dtype=np.float64), J_b])
             _c['res'] = np.concatenate((r_c, r_b))
@@ -146,15 +150,18 @@ class REMathStrategy:
         
         ctx._emit_re_spectrum_live(ep_x, _c['i'], correc=cor_spl, last_mse=_c['mse'], force=False)
 
-    def _compute_fun_res_p2(worker, ctx_p2, xv: np.ndarray, emit_interval: float=5.0) -> Any:
+    @staticmethod
+    def _compute_fun_res_p2(worker: Any, ctx_p2: Any, xv: np.ndarray, emit_interval: float=5.0) -> Any:
         worker._compute_eval_both_p2(ctx_p2, xv, emit_interval=emit_interval)
         return ctx_p2._cb2_ref[0]['res']
 
-    def _compute_jac_res_p2(worker, ctx_p2, xv: np.ndarray, emit_interval: float=5.0) -> Any:
+    @staticmethod
+    def _compute_jac_res_p2(worker: Any, ctx_p2: Any, xv: np.ndarray, emit_interval: float=5.0) -> Any:
         worker._compute_eval_both_p2(ctx_p2, xv, emit_interval=emit_interval)
         return ctx_p2._cb2_ref[0]['jac']
 
-    def _compute_eval_both_p2a(worker, ctx, x_sp: np.ndarray, _cb2a, ep_p1, _ki, _t_pf) -> tuple | None:
+    @staticmethod
+    def _compute_eval_both_p2a(worker: Any, ctx: Any, x_sp: np.ndarray, _cb2a: Any, ep_p1: Any, _ki: Any, _t_pf: Any) -> None:
         if worker._stop:
             raise REUserStopRequested()
         if _cb2a['x'] is not None and np.array_equal(x_sp, _cb2a['x']):
@@ -219,11 +226,13 @@ class REMathStrategy:
         
         ctx._emit_re_spectrum_live(ep_p1, _cb2a['i'], correc=cor_c, last_mse=float(mse), force=False)
 
-    def _compute_fun_res_p2a(worker, ctx_p2, x_sp: np.ndarray, _cb2a) -> Any:
+    @staticmethod
+    def _compute_fun_res_p2a(worker: Any, ctx_p2: Any, x_sp: np.ndarray, _cb2a: Any) -> Any:
         worker._compute_eval_both_p2a(ctx_p2, x_sp, _cb2a, np.asarray(ctx_p2.ep_p1, dtype=np.float64), int(ctx_p2._p2_ki_slot[0]), float(ctx_p2._t_p2))
         return _cb2a['res']
 
-    def _compute_jac_res_p2a(worker, ctx_p2, x_sp: np.ndarray, _cb2a) -> Any:
+    @staticmethod
+    def _compute_jac_res_p2a(worker: Any, ctx_p2: Any, x_sp: np.ndarray, _cb2a: Any) -> Any:
         worker._compute_eval_both_p2a(ctx_p2, x_sp, _cb2a, np.asarray(ctx_p2.ep_p1, dtype=np.float64), int(ctx_p2._p2_ki_slot[0]), float(ctx_p2._t_p2))
         return _cb2a['jac']
 

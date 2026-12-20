@@ -78,7 +78,7 @@ def _normalize(path: str) -> str:
 def _qs_settings():
     """Return a ``QSettings`` instance, or ``None`` if Qt is unavailable."""
     try:
-        from PyQt6.QtCore import QSettings  # type: ignore
+        from PyQt6.QtCore import QSettings
 
         return certus_settings(_QS_ORG, _QS_APP)
     except ImportError:

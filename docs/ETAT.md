@@ -88,6 +88,8 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 | 2026-11-19 | C1 (paramètre inactif par défaut) | STRAT : `strat_local_search_fresh_id` allumé (l'identifiant exporté du plan affiné change, le parent dans `parent_strategy_id`) | identifiants uniques contrôlés sur toute la liste (8 bancs sur 8 portaient l'identifiant du parent, [analyse](../../CERTUS-reports/ANALYSE_claude_2026-10-22/bilan.md)) |
 | 2026-11-20 | décision | SPLINE : budgets de la passe 2 d'Auto-Best au quart (2 500 / 5 000 / 10 000) | TSIO2 garde 84 % du gain pour 25 % du temps, TOTAL inchangé ([bilan](../../CERTUS-reports/nuit_2026-11-19/bilan_4_spline_chrono.md)) |
 | 2026-11-19 | décision D98 | STRAT : arrêt tardif (`oms_arming` = 1) au lieu de l'attente sans fin | même meilleur SEEL, 101 plans optiques purs déposables contre 0 ([rapport](../../CERTUS-reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)) |
+| 2026-12-20 | C1 (bits par défaut) | STRAT : `RATE_TURN_NM` et `SAMPLE_DD` passent de 0.125 à 0.5/3 nm (changé dans `22a809f2`) | la machine tourne à 180 tr/min (👤) ; repères du §2 mesurés à 0.125 nm, à re-mesurer |
+| 2026-12-20 | interdit 7 (source unique TMM) | `certus/physics/certus_tmm_smatrix.py` (Redheffer, Parratt), appelé seulement par `certus/api.py` avec `method="smatrix"` ; aucun optimiseur ni gradient ne l'utilise | contrôle croisé optionnel d'Abelès (métaux épais, ondes évanescentes) ; Abelès reste le moteur des résultats |
 
 ### STRAT
 

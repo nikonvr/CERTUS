@@ -112,12 +112,12 @@ def test_excel_layer_extrema_includes_toms_columns(tmp_path: Path) -> None:
     assert "SwingOutMax_OneTP" in str(df.loc[1, "TOMS Reasons"])
 
 
-def test_table_popup_displays_toms_diagnostics(monkeypatch: pytest.MonkeyPatch) -> None:
-    from PyQt6.QtWidgets import QApplication, QDialog, QTextEdit
+def test_table_popup_displays_toms_diagnostics(qapp, monkeypatch: pytest.MonkeyPatch) -> None:
+    from PyQt6.QtWidgets import QDialog, QTextEdit
 
     from certus.ui.certus_strat_table_ui import StrategiesTableWindow
 
-    app = QApplication.instance() or QApplication([])
+    app = qapp
     assert app is not None
 
     captured: list[str] = []

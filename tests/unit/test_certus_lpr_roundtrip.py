@@ -153,12 +153,12 @@ def test_export_roundtrip_lpr_validates_against_vendored_xsd(tmp_path: Path) -> 
     assert reimported.wavelengths_nm == [550.0, 550.0, 550.0, 550.0]
 
 
-def test_table_ui_import_lpr_button(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from PyQt6.QtWidgets import QApplication, QFileDialog, QPushButton
+def test_table_ui_import_lpr_button(qapp, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from PyQt6.QtWidgets import QFileDialog, QPushButton
 
     from certus.ui.certus_strat_table_ui import StrategiesTableWindow
 
-    app = QApplication.instance() or QApplication([])
+    app = qapp
     assert app is not None
     lpr_in = _write_sample_lpr(tmp_path / "ui_in.lpr")
 

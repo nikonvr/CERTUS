@@ -243,12 +243,12 @@ def test_expand_strategy_wavelengths_errors_and_flat_fallback():
         )
 
 
-def test_export_strategy_to_lpr_writes_file_and_ui_button(tmp_path, monkeypatch):
-    from PyQt6.QtWidgets import QApplication, QFileDialog, QPushButton
+def test_export_strategy_to_lpr_writes_file_and_ui_button(qapp, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QFileDialog, QPushButton
 
     from certus.ui.certus_strat_table_ui import StrategiesTableWindow
 
-    app = QApplication.instance() or QApplication([])
+    app = qapp
     assert app is not None
 
     out_path = tmp_path / "ui_exported.lpr"

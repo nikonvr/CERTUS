@@ -118,7 +118,8 @@ def test_the_pipeline_runs_the_stage_by_default_and_a_configuration_can_turn_it_
     assert not is_armed({"strat_local_search": False})
     root = Path(__file__).resolve().parents[2]
     pipeline = (root / "certus" / "workers" / "certus_strat_workers_pipeline.py").read_text(encoding="utf-8")
-    assert "if is_armed(worker.params):" in pipeline
+    assert "params: Any = worker.params" in pipeline
+    assert "if is_armed(params):" in pipeline
     # the report goes into `final_results`, the dict the probe and the exports read, not onto the result object
     ui = (root / "certus" / "ui" / "certus_strat_ui_state.py").read_text(encoding="utf-8")
     assert '"strat_local_search": _config_flag_default(getattr(self, "_loaded_config", {}), "strat_local_search", True)' in ui

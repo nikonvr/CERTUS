@@ -108,7 +108,8 @@ FAITS: list[tuple[str, str, str, str]] = [
     ("SEEL du 75c",            r"random75`|75\s*couches",                   r"0,(\d{3})\s*nm", r"cible"),
     ("SEEL du 99c multi-temoins", r"99c|99\s*couches|5cav-99c",             r"0,(\d{2,3})\s*nm", r"cible|repli"),
     ("cible posee par le physicien", r"cible.{0,30}👤|👤.{0,30}cible",      r"0,(\d{3})\s*nm", r""),
-    ("cadence machine",        r"cadence|4\s*Hz",                           r"(\d)\s*Hz", r""),
+    # Exclusion : une citation de 👤 est reproduite telle quelle, meme si la cadence a change depuis.
+    ("cadence machine",        r"cadence|\b\d\s*Hz",                        r"(\d)\s*Hz", r"👤\s*(?:<i>)?\s*\""),
     ("pas d'echantillonnage machine", r"0,125\s*nm|un point tous les",      r"0,(\d{3})\s*nm", r""),
     ("amplitude du bruit de lecture", r"bruit de lecture|±0,05|A = 5e-4",   r"5e-(\d)", r""),
     ("fente nominale",         r"fente nominale|résolution du monochromateur", r"(\d)\s*nm", r""),

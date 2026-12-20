@@ -32,6 +32,17 @@ WERE_IN_A_CYCLE = [
     "certus.ui.certus_index_spline_common",
     "certus.ui.certus_index_spline_managers_ui",
     "certus.ui.certus_index_spline_mixins_ui",
+    # Broken in 22a809f2 (the STRAT cycle of tests/architecture_debt.json).
+    "certus.core.certus_strat_config",
+    "certus.core.certus_strat_consensus",
+    "certus.core.certus_strat_core",
+    "certus.core.certus_strat_objectives",
+    "certus.core.certus_strat_pipeline",
+    "certus.core.certus_strat_ranking",
+    "certus.core.certus_strat_robustness",
+    "certus.core.certus_strat_solvers",
+    "certus.core.certus_strat_utils",
+    "certus.utils.certus_strat_service",
 ]
 
 STILL_IN_ONE = sorted(

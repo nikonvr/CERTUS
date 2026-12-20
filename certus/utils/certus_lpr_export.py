@@ -604,7 +604,7 @@ def build_lpr_xml(
                 "NoSmoothFKT": "True" if prof.no_smooth_fkt else "False",
                 "TriggerPointFkt": layer_fkt,
                 "ThicknessControl": thickness_ctrl,
-                # Orthographe exacte du XSD Leybold (sans le 2e 'r') : ne pas corriger.
+                # Exact spelling of the Leybold XSD (no second 'r'): do not correct.
                 "RateContol": str(int(prof.rate_control_index)),
                 "RateControlEnable": "Yes" if prof.rate_control_enable else "No",
                 "SettlingTime": _fmt_num(prof.settling_time_s),
@@ -644,7 +644,7 @@ def build_lpr_xml(
         gme_el,
         "OMSNoise",
         {
-            # Orthographe exacte du XSD Leybold ('Multply', 'ToBeDefine') : ne pas corriger.
+            # Exact spelling of the Leybold XSD ('Multply', 'ToBeDefine'): do not correct.
             "Multply": _fmt_num(prof.oms_noise_multiply),
             "Additive": _fmt_num(prof.oms_noise_additive),
             "Function1": "ToBeDefine",

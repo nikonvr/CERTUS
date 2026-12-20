@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -114,10 +115,19 @@ def test_an_archive_that_is_nowhere_is_reported_as_missing(tmp_path):
 
 
 def test_a_missing_archive_root_stops_with_a_message_not_a_traceback(tmp_path):
+    # reports/ is no longer tracked: the script runs from a temporary clone whose manifest lists LISTED.
+    clone = tmp_path / "clone"
+    (clone / "scripts").mkdir(parents=True)
+    script = clone / "scripts" / SCRIPT.name
+    script.write_bytes(SCRIPT.read_bytes())
+    publication = clone / "reports" / "STRAT_Rate_publication_2026-10-16"
+    publication.mkdir(parents=True)
+    entry = {"raw_path": LISTED, "gzip_path": LISTED + ".gz", "raw_sha256": "0" * 64, "gzip_sha256": "0" * 64}
+    (publication / "manifest.json").write_text(json.dumps({"archives": [entry]}), encoding="utf-8")
     run = subprocess.run(
-        [sys.executable, str(SCRIPT), "--verify-only", "--path", LISTED,
+        [sys.executable, str(script), "--verify-only", "--path", LISTED,
          "--archive-root", str(tmp_path / "nowhere" / "Archive_that_exists_nowhere")],
-        cwd=ROOT, capture_output=True, text=True, timeout=120,
+        cwd=clone, capture_output=True, text=True, timeout=120,
     )
     assert run.returncode == 2, run.stderr[-1500:]
     assert "archive root not found" in run.stderr

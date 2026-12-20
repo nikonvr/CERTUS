@@ -16,8 +16,8 @@ from certus.core.certus_design_landscape import (
     optical_layers,
 )
 
-STUDY = (Path(__file__).resolve().parents[2] / "reports" / "DESIGN_bs5050_2026-10-22" / "tikhonravov" / "envelope_v2"
-         / "design_distance.py")
+# Copy of reports/DESIGN_bs5050_2026-10-22/tikhonravov/envelope_v2/design_distance.py (reports/ is no longer tracked).
+STUDY = Path(__file__).resolve().parents[1] / "fixtures" / "design_distance.py"
 N_IDX = {"H": 2.35, "L": 1.45}
 
 

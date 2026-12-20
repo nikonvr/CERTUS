@@ -46,6 +46,11 @@ def test_what_an_interpreter_reads_keeps_its_line_feeds(path) -> None:
     assert _attribute("eol", path) == "lf"
 
 
-@pytest.mark.parametrize("pattern", ["*.xlsx", "*.npy"])
-def test_binary_data_is_never_converted(pattern) -> None:
-    assert _attribute("text", _first_tracked(pattern)) == "unset"
+def test_binary_data_is_never_converted() -> None:
+    assert _attribute("text", _first_tracked("*.xlsx")) == "unset"
+
+
+@pytest.mark.parametrize("path", ["anything/new_array.npy", "anything/new_arrays.npz"])
+def test_numpy_arrays_would_never_be_converted(path) -> None:
+    # No array is tracked since reports/ left the repository; the rule must still hold for the next one.
+    assert _attribute("text", path) == "unset"

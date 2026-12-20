@@ -14,7 +14,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-PROBE = Path(__file__).resolve().parents[2] / "reports" / "alg03_grille_oblique_2026-11-14" / "probe_alg03.py"
+# Copy of reports/alg03_grille_oblique_2026-11-14/probe_alg03.py (reports/ is no longer tracked); two levels
+# below the root, as the probe expects.
+PROBE = Path(__file__).resolve().parents[1] / "fixtures" / "probe_alg03.py"
 
 
 @pytest.fixture(scope="module")

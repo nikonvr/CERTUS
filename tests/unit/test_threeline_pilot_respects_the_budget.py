@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-SOURCE = (Path(__file__).resolve().parents[2] / "reports" / "A2_preparation_calculs_2026-11-05"
-          / "pilote_threeline.py")
+# Copy of reports/A2_preparation_calculs_2026-11-05/pilote_threeline.py (reports/ is no longer tracked).
+SOURCE = Path(__file__).resolve().parents[1] / "fixtures" / "pilote_threeline.py"
 
 
 def _select(rows, cap):

@@ -12,8 +12,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-SOURCE = (Path(__file__).resolve().parents[2] / "reports" / "DESIGN_bs5050_2026-10-22"
-          / "tikhonravov" / "envelope_v2" / "threeline_track.py")
+# Copy of reports/DESIGN_bs5050_2026-10-22/tikhonravov/envelope_v2/threeline_track.py (reports/ is no longer tracked).
+SOURCE = Path(__file__).resolve().parents[1] / "fixtures" / "threeline_track.py"
 
 
 def _campaign(peak_mode):

@@ -53,7 +53,7 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 
 | réglage | valeur |
 |---|---|
-| cadence machine | 4 Hz, 1 lecture témoin/tour, 1 pt / 0,125 nm à 0,5 nm/s |
+| cadence machine | 180 tr/min (3 Hz), 1 lecture témoin/tour, 1 pt / 0.1667 nm (`RATE_TURN_NM` = 0.5/3) à 0.5 nm/s (👤 2026-12-20) |
 | bruit de lecture | ±0,05 point (`A = 5e-4` en T) |
 | `reading_smoothing_window` | 1 (inactif) en exploitation ; 8 lectures dans le modèle figé |
 | `tp_hysteresis_factor` | 1,66 dans `JSON-strat-example` (0,0 hors JSON) ; `tp_hysteresis_floor` 0,000415 (maintenu 2026-10-23, [analyse](../reports/ANALYSE_claude_2026-10-22/bilan.md)) |

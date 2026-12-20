@@ -726,7 +726,7 @@
                     <td style="border:1px solid #c4b5fd;padding:5px 10px;"><b>OFF</b> ($k=1$)</td>
                     <td style="border:1px solid #c4b5fd;padding:5px 10px;">👤 <i>"we do not really know what smoothing Bühler applies"</i> — adding unmeasured structure is forbidden</td></tr>
                 <tr style="background:#fee2e2;">
-                    <td style="border:1px solid #c4b5fd;padding:5px 10px;">machine-cadence sweep (0.125 nm)</td>
+                    <td style="border:1px solid #c4b5fd;padding:5px 10px;">machine-cadence sweep (0.1667 nm)</td>
                     <td style="border:1px solid #c4b5fd;padding:5px 10px;"><b>OFF</b></td>
                     <td style="border:1px solid #c4b5fd;padding:5px 10px;">👤 speed — and it makes the model <b>optimistic</b>, see §2.2</td></tr>
                 <tr><td style="border:1px solid #c4b5fd;padding:5px 10px;">control-&lambda; grid</td>
@@ -761,7 +761,7 @@
                     <th style="border:1px solid #67e8f9;padding:4px 10px;text-align:left;">Quantity</th>
                     <th style="border:1px solid #67e8f9;padding:4px 10px;text-align:left;">Value</th></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">Platter rotation</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>240 rpm</b> — 250 ms period</td></tr>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>180 rpm</b> — 333 ms period</td></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">Geometry</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;">platter &asymp; 1 m diameter, 20 mm witness <b>at the edge</b></td></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">Positions seen per turn</td>
@@ -774,27 +774,27 @@
 
             <h4 style="margin:14px 0 6px;">What is deduced from it</h4>
             <p style="margin:0 0 10px;">
-                The witness is at the edge of a one-meter platter rotating at 4 revolutions per second:
+                The witness is at the edge of a one-meter platter rotating at 3 revolutions per second:
             </p>
             <div class="eq-box">
-                $$ v_{\text{tangential}} = 2\pi R f = 2\pi \cdot 0{,}5 \cdot 4 = 12{,}6\ \text{m/s}
-                \qquad t_{\text{transit}} = \frac{20\ \text{mm}}{12{,}6\ \text{m/s}} = 1{,}6\ \text{ms} $$
-                $$ \gamma = \frac{v^2}{R} = 316\ \text{m/s}^2 \approx \mathbf{32\,g}
-                \qquad \text{duty cycle} = \frac{1{,}6\ \text{ms}}{250\ \text{ms}} = 0{,}64\ \% $$
+                $$ v_{\text{tangential}} = 2\pi R f = 2\pi \cdot 0.5 \cdot 3 = 9.4\ \text{m/s}
+                \qquad t_{\text{transit}} = \frac{20\ \text{mm}}{9.4\ \text{m/s}} = 2.1\ \text{ms} $$
+                $$ \gamma = \frac{v^2}{R} = 178\ \text{m/s}^2 \approx \mathbf{18\,g}
+                \qquad \text{duty cycle} = \frac{2.1\ \text{ms}}{333\ \text{ms}} = 0.64\ \% $$
             </div>
             <p style="margin:0 0 10px;">
-                One witness reading per turn, so <b>4 Hz</b>. At 0.5 nm/s this gives the quantity that governs
+                One witness reading per turn, so <b>3 Hz</b>. At 0.5 nm/s this gives the quantity that governs
                 everything else:
             </p>
             <div class="eq-box">
                 $$ \Delta d_{\text{sample}} \;=\; \frac{v_{\text{deposition}}}{f_{\text{sampling}}}
-                \;=\; \frac{0{,}5\ \text{nm/s}}{4\ \text{Hz}} \;=\; \mathbf{0{,}125\ nm} $$
+                \;=\; \frac{0.5\ \text{nm/s}}{3\ \text{Hz}} \;=\; \mathbf{0.1667\ nm} $$
             </div>
 
             <p style="margin:0 0 10px;background:#fff;border:2px solid #0e7490;border-radius:6px;padding:10px 14px;">
                 🔴 <b>THE ROTATION AVERAGES THE DEPOSITION BUT SAMPLES THE MEASUREMENT.</b> It is the same mechanics and
                 the statistical effect is opposite. The substrate passes dozens of times over the source during a
-                layer — that is the purpose of rotation, uniformity. But the beam only sees the witness for 1.6 ms
+                layer — that is the purpose of rotation, uniformity. But the beam only sees the witness for 2.1 ms
                 per turn: <b>each reported point IS a pass</b>, and nothing is averaged. The instrument discards 99.4%
                 of the available light.
             </p>
@@ -802,7 +802,7 @@
             <p style="margin:0 0 10px;">
                 <b>Difference from the previous model, and it is massive.</b> The numerical sweep took 64 points over
                 $3\times$ the nominal thickness, i.e. 4.76 nm between two points for a 100 nm layer, and 16
-                points per history layer. The machine takes one every 0.125 nm:
+                points per history layer. The machine takes one every 0.1667 nm:
             </p>
             <table style="border-collapse:collapse;margin:0 0 12px;font-size:0.95em;">
                 <tr style="background:#cffafe;">
@@ -811,17 +811,17 @@
                     <th style="border:1px solid #67e8f9;padding:4px 10px;">Previous model</th>
                     <th style="border:1px solid #67e8f9;padding:4px 10px;">Factor</th></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">Spatial step</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;">0.125 nm</td>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;">0.1667 nm</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;">4.76 nm</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>38&times;</b></td></tr>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>29&times;</b></td></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">Points / 100 nm layer</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;">800</td>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;">600</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;">21</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;"></td></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">History, per reread layer</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;">800</td>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;">600</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;">16</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>50&times;</b></td></tr>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>38&times;</b></td></tr>
             </table>
 
             <h4 style="margin:14px 0 6px;">🔒 The fixed model of the readout chain</h4>
@@ -837,7 +837,7 @@
                     <th style="border:1px solid #67e8f9;padding:4px 10px;text-align:left;">Postulate</th>
                     <th style="border:1px solid #67e8f9;padding:4px 10px;">Status</th></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">1</td>
-                    <td style="border:1px solid #67e8f9;padding:4px 10px;">One witness reading per turn, 4 Hz &rArr; one sample every 0.125 nm</td>
+                    <td style="border:1px solid #67e8f9;padding:4px 10px;">One witness reading per turn, 3 Hz (180 rpm) &rArr; one sample every 0.1667 nm</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;">👤 deduced</td></tr>
                 <tr><td style="border:1px solid #67e8f9;padding:4px 10px;">2</td>
                     <td style="border:1px solid #67e8f9;padding:4px 10px;"><b>Additive</b> noise, bounded at &plusmn;0.05 points ($A = 5\cdot10^{-4}$), $\sigma = A/3$, independent draws between readings</td>
@@ -861,7 +861,7 @@
             <p style="margin:0 0 10px;">
                 <b>Outside the model, and remaining so</b>: &sigma; dependent on $T$ or &lambda;, shot noise,
                 multiplicative noise; noise <i>correlated</i> from one turn to the next (wobble, runout, trigger
-                jitter — yet plausible at 32 g and 12.6 m/s); any filter other than the sliding average.
+                jitter — yet plausible at 18 g and 9.4 m/s); any filter other than the sliding average.
             </p>
             <p style="margin:0;background:#fff;border:2px solid #0e7490;border-radius:6px;padding:10px 14px;">
                 <b>What would legitimately reopen the postulate</b>: an actual deposition of the dichroic whose
@@ -1009,7 +1009,7 @@
             </p>
             <p style="margin:0 0 10px;background:#fff;border:2px solid #0e7490;border-radius:6px;padding:10px 14px;">
                 🔴 <b>THE GRID AND THE SMOOTHING ARE INSEPARABLE.</b> The window is counted in machine readings:
-                it makes no sense as long as the sweep is not at 0.125 nm. But refining the grid
+                it makes no sense as long as the sweep is not at the machine step (0.1667 nm). But refining the grid
                 <i>alone</i> increases the fabrication rate from 33% to 99.9%. The two compensate each other exactly
                 like in reality. <b>Measuring a crash rate between the two steps would only produce a wrong
                 figure</b>, and we would look for a physics bug that does not exist.
@@ -1498,9 +1498,9 @@
                 1 or 0."</b> Both remarks land, and together they replace the model.
             </p>
             <p style="margin:0 0 10px;">
-                The machine reads $T = (S-D)/(V-D)$, <b>re-referenced every rotation at 4 Hz</b>. A gain
+                The machine reads $T = (S-D)/(V-D)$, <b>re-referenced every rotation at 3 Hz</b>. A gain
                 common to the three positions cancels exactly, $(gS-gD)/(gV-gD) = (S-D)/(V-D)$; a dark
-                offset cancels by subtraction. A deposition lasts hours and the reference is remade four
+                offset cancels by subtraction. A deposition lasts hours and the reference is remade three
                 times a second, so <b>a gain and an offset drawn once per run are largely removed by the
                 instrument itself</b>.
             </p>
@@ -1705,8 +1705,8 @@
                 layer at very low index contrast can be just as poor as an ultra-thin one.
             </p>
             <p style="margin:10px 0 0;">
-                🔑 <b>The control unit is the TURN, not the second.</b> At 240 rpm one turn lasts 250 ms,
-                i.e. <b>0.125 nm at 0.5 nm/s</b> — <i>exactly</i> the sampling step of the frozen reading
+                🔑 <b>The control unit is the TURN, not the second.</b> At 180 rpm one turn lasts 333 ms,
+                i.e. <b>0.1667 nm at 0.5 nm/s</b> — <i>exactly</i> the sampling step of the frozen reading
                 model in §2.1. That is not a coincidence: both come from the same rotation. A rate-mode
                 thickness is therefore <b>quantised in whole turns</b>, and that quantisation costs no
                 parameter — it falls out on its own.

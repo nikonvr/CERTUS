@@ -127,6 +127,25 @@ class Balises(HTMLParser):
             self.orphelines.append(tag)
 
 
+ARCHIVE = "CERTUS-reports"
+
+
+def _archive() -> Path | None:
+    """Le dossier CERTUS-reports le plus proche au-dessus du depot, ou None (clone sans archive)."""
+    for dossier in (ROOT, *ROOT.parents):
+        if (dossier / ARCHIVE).is_dir():
+            return dossier / ARCHIVE
+    return None
+
+
+def _dans_l_archive(chemin: Path) -> Path | None:
+    """Le chemin relatif dans CERTUS-reports si `chemin` y mene, sinon None."""
+    parties = chemin.parts
+    if ARCHIVE not in parties:
+        return None
+    return Path(*parties[parties.index(ARCHIVE) + 1:])
+
+
 def check_liens(p: Path, s: str) -> list[str]:
     """A -- `[texte](chemin)` vers un fichier du depot."""
     out = []
@@ -136,15 +155,14 @@ def check_liens(p: Path, s: str) -> list[str]:
             continue
         chemin = (p.parent / cible).resolve()
         if not chemin.exists() and not (ROOT / cible).exists():
-            # Externalized reports/ archive (sibling CERTUS-reports repo): check sibling when present,
-            # and skip only if neither local reports/ nor CERTUS-reports exists (e.g. clean CI clone).
-            reports_root = (ROOT / "reports").resolve()
-            if chemin.is_relative_to(reports_root):
-                rel_rep = chemin.relative_to(reports_root)
-                sibling = ROOT.parent / "CERTUS-reports"
-                if (sibling / rel_rep).exists():
-                    continue
-                if not reports_root.is_dir() and not sibling.is_dir():
+            # reports/ a quitte le depot (22a809f2) : ses campagnes vivent dans l'archive soeur CERTUS-reports.
+            # Un lien vers elle est verifie quand l'archive se trouve au-dessus du depot (copie de travail du
+            # Drive, worktree compris), et saute dans un clone qui n'en a pas (CI). Un lien vers le reports/
+            # du depot lui-meme est mort : plus rien n'y est suivi.
+            dans_archive = _dans_l_archive(chemin)
+            if dans_archive is not None:
+                archive = _archive()
+                if archive is None or (archive / dans_archive).exists():
                     continue
             ligne = s[:m.start()].count("\n") + 1
             out.append(f"{p.relative_to(ROOT)}:{ligne}  LIEN MORT  {cible}")

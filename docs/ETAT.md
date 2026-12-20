@@ -11,25 +11,25 @@
 
 **Répertoire unique (consigne absolue 👤 2026-11-19)** : travailler **exclusivement** dans le dépôt Drive `certus1111` (`D:\drivfl\...\CERTUS\certus1111`) — jamais de clone ni de déplacement ailleurs (ex. `C:\dev`).
 
-**Dernière validation complète** : le 2026-11-21 sous Windows sur l'arbre des commits de la grille auto par TOT max ou N max (base `e7ae3217`), `validate_parallel.py` : oracle 1 253, unit 6 516 (un artefact de charge, vert seul en série), ui 1 707, reste 322, performance 41, contrôles documentaires (`coherence_md`, `check_claude_md`, `check_docs`) verts, ruff vert hors du dossier non suivi `reports/RICL_campagne24h_2026-11-20/` (accord de 👤), `c1_diff.py HEAD` : 9 172 tableaux identiques au bit, `VALIDATION=GO` ([journal](../reports/design_auto_grid_limits_2026-11-21/validation.txt)).
+**Dernière validation complète** : le 2026-11-21 sous Windows sur l'arbre des commits de la grille auto par TOT max ou N max (base `e7ae3217`), `validate_parallel.py` : oracle 1 253, unit 6 516 (un artefact de charge, vert seul en série), ui 1 707, reste 322, performance 41, contrôles documentaires (`coherence_md`, `check_claude_md`, `check_docs`) verts, ruff vert hors du dossier non suivi `reports/RICL_campagne24h_2026-11-20/` (accord de 👤), `c1_diff.py HEAD` : 9 172 tableaux identiques au bit, `VALIDATION=GO` ([journal](../../CERTUS-reports/design_auto_grid_limits_2026-11-21/validation.txt)).
 
-En cas d'écart au bit : rejouer sur [cache Numba vierge](../reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md). **Décisions réservées à 👤** : §5.
+En cas d'écart au bit : rejouer sur [cache Numba vierge](../../CERTUS-reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md). **Décisions réservées à 👤** : §5.
 
 ## 1. Où en sont les programmes
 
 | programme | état | suite |
 |---|---|---|
 | **Calcul (STRAT)** | étalon `r75x2`, fente 2 nm. Recherche locale finale avec garde au corridor. Sans rampes : aucun plan optique pur déposable ; avec secours Rate : tous déposables au modèle Rate (§7) | [chantiers](CHANTIERS_RESTANTS.md) |
-| **Conception (DESIGN)** | mémétique, champion sans couche < 5 nm + relances par défaut ; séparatrice 400–1200 nm à 0,000135 ([bilan](../reports/DESIGN_bs5050_2026-10-22/bilan.md)) | [chantiers](CHANTIERS_RESTANTS.md) |
+| **Conception (DESIGN)** | mémétique, champion sans couche < 5 nm + relances par défaut ; séparatrice 400–1200 nm à 0,000135 ([bilan](../../CERTUS-reports/DESIGN_bs5050_2026-10-22/bilan.md)) | [chantiers](CHANTIERS_RESTANTS.md) |
 | **RE** | indices tabulés en `n − ik` ; hors table, prolongement constant + avertissement | — |
 | **Base de dépôts** | 140 monocouches Photon RT (`example/database_depots/`) chargées par INDEX (`references_index.json`, `scripts\bench_base_depots.py`) : 9/11 références à < 2 % d'épaisseur, 2 écarts documentés. T et R appariés à la lecture (13 paires) ; option `tlu_full_range` (inactive) ; RE : `scripts\re_depuis_depot.py` pour les références absolues (1/11), normalisées refusées | [chantiers](CHANTIERS_RESTANTS.md) |
-| **Exécutable gelé** | OpenMP, 422 Mo, construit à `183ebcd9` (2026-11-20) hors Drive dans `%TEMP%\certus_gel_1120`, `release_checks` vert ([bilan](../reports/nuit_2026-11-19/gel/bilan.md) ; `BUILD_COMMIT.json`, `licenses/`). OpenMP gardé (TBB PyPI sous licence Intel hors GPL ; oneTBB Apache-2.0 optionnel) | [chantiers](CHANTIERS_RESTANTS.md) |
+| **Exécutable gelé** | OpenMP, 422 Mo, construit à `183ebcd9` (2026-11-20) hors Drive dans `%TEMP%\certus_gel_1120`, `release_checks` vert ([bilan](../../CERTUS-reports/nuit_2026-11-19/gel/bilan.md) ; `BUILD_COMMIT.json`, `licenses/`). OpenMP gardé (TBB PyPI sous licence Intel hors GPL ; oneTBB Apache-2.0 optionnel) | [chantiers](CHANTIERS_RESTANTS.md) |
 | **Qualité** | CI Linux (calcul) + Windows (UI/gel), `mypy` bloquant, contrôles doc dans `lint.yml`, `pip-audit`, `gitleaks`, tests isolés, 0 arête montante | [chantiers](CHANTIERS_RESTANTS.md) |
 | **Validation externe** | 🔴 **aucune** : STRAT n'est validé que contre lui-même (dépôts réels du dichroïque annulés, 👤 2026-10-06) | — |
 
 ## 2. Repères mesurés — conditions précisées par ligne
 
-Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](../reports/nuit_2026-11-19/lot3/bilan.md)) — SEEL du `RESULT`, plantage de `RANK00` :
+Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](../../CERTUS-reports/nuit_2026-11-19/lot3/bilan.md)) — SEEL du `RESULT`, plantage de `RANK00` :
 
 | composant | SEEL (nm) | plantage RANK00 | condition |
 |---|---:|---:|---|
@@ -39,10 +39,10 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 | aléatoire `JSON-strat-random75`, 75 c. | **0,2142** | 0 % | fast livré ; fente fixe 2 nm ; 2 072 strat., 39 blocs |
 | aléatoire ×2 `r75x2`, fente native 1 nm | **0,4878** | 0 % | deep livré ; fente fixe 1 nm ; 4 020 strat., 43 blocs |
 | `r75x2` rampes livrées, fente 2 nm | **0,5157** | 0 % | deep livré ; fente fixe 2 nm ; 3 998 strat., 52 blocs |
-| passe-bande 5 cav., 99 c., 4 témoins | **0,544** (graine 42) | 0 % | fast ; fente 2 nm ; partition 0-22-42-76-99 ; `index_corridor_fixed_domain` armé ([rapport](../reports/STRAT_A3_99c_grille_2026-10-24/bilan.md)) |
+| passe-bande 5 cav., 99 c., 4 témoins | **0,544** (graine 42) | 0 % | fast ; fente 2 nm ; partition 0-22-42-76-99 ; `index_corridor_fixed_domain` armé ([rapport](../../CERTUS-reports/STRAT_A3_99c_grille_2026-10-24/bilan.md)) |
 
 **Lire ces chiffres :**
-- 🔴 Le `RESULT` porte le verdict du contrôle d'acceptation de la recherche locale : comparer aussi `STRAT_BEST_ELITE`, qui n'en dépend pas ([bilan](../reports/nuit_2026-11-19/bilan_6_ecarts_35c_36c.md)).
+- 🔴 Le `RESULT` porte le verdict du contrôle d'acceptation de la recherche locale : comparer aussi `STRAT_BEST_ELITE`, qui n'en dépend pas ([bilan](../../CERTUS-reports/nuit_2026-11-19/bilan_6_ecarts_35c_36c.md)).
 - 🔴 SEEL non comparables d'un composant à l'autre (§7) ; à 150 tirages σ ≈ 6 % (consensus `r75x2` σ ≈ 1,8 %) : < ~8 % indiscernables.
 - Comprennent le **biais de fente** ; garder `RESULT` et `RANK00` séparés (R130) ; structure > longueur pour la difficulté ; `100 %` en `fast` ne conclut rien.
 - Banc : `CERTUS_BENCH_TIMEOUT_S = max(5400, 4 × durée)` (`WAIT_TIMEOUT=` -> `RESULT=None`).
@@ -56,12 +56,12 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 | cadence machine | 180 tr/min (3 Hz), 1 lecture témoin/tour, 1 pt / 0.1667 nm (`RATE_TURN_NM` = 0.5/3) à 0.5 nm/s (👤 2026-12-20) |
 | bruit de lecture | ±0,05 point (`A = 5e-4` en T) |
 | `reading_smoothing_window` | 1 (inactif) en exploitation ; 8 lectures dans le modèle figé |
-| `tp_hysteresis_factor` | 1,66 dans `JSON-strat-example` (0,0 hors JSON) ; `tp_hysteresis_floor` 0,000415 (maintenu 2026-10-23, [analyse](../reports/ANALYSE_claude_2026-10-22/bilan.md)) |
+| `tp_hysteresis_factor` | 1,66 dans `JSON-strat-example` (0,0 hors JSON) ; `tp_hysteresis_floor` 0,000415 (maintenu 2026-10-23, [analyse](../../CERTUS-reports/ANALYSE_claude_2026-10-22/bilan.md)) |
 | `phase_a_level_margin_factor` | 1,66 dans `JSON-strat-example` (0,0 hors JSON) |
 | `index_corridor` | 0,005 en indice absolu, actif |
-| DESIGN global (2026-10-23) | mémétique, 1000 enfants, pop. 30 (`_memetic_children = 0` : PGLOBAL) ; champion sans couche < 5 nm ([bilan](../reports/DESIGN_bs5050_2026-10-22/bilan.md)) |
+| DESIGN global (2026-10-23) | mémétique, 1000 enfants, pop. 30 (`_memetic_children = 0` : PGLOBAL) ; champion sans couche < 5 nm ([bilan](../../CERTUS-reports/DESIGN_bs5050_2026-10-22/bilan.md)) |
 | `photometric_curvature_amp` ; `affine_scale_amp`, `affine_offset_amp` | 0,00375 ; 0,0 par défaut (sondes : 0,05 et 0,02) |
-| arrêt et étalonnage STRAT | arrêt tardif (`oms_arming` = 1, 👤 2026-11-19), étalonnage parfait (2026-11-17) ([bilan](../reports/chantier44_etape3_2026-11-17/bilan.md)) |
+| arrêt et étalonnage STRAT | arrêt tardif (`oms_arming` = 1, 👤 2026-11-19), étalonnage parfait (2026-11-17) ([bilan](../../CERTUS-reports/chantier44_etape3_2026-11-17/bilan.md)) |
 | `allow_rate`, `rate_by_swing`, `rate_rescue` (`rate_rescue_few` 10) | vrais (2026-10-12) |
 | `elite_rate_moves`, `elite_rate_max_candidates` | vrai, 120 (2026-10-13) |
 | `strat_local_search` | actif : recherche/contrôle ±0,010, garde au corridor configuré (`strat_local_search_guard`, 2026-10-23) |
@@ -83,19 +83,19 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 
 | date | règle | portée | raison |
 |---|---|---|---|
-| 2026-11-19 | C1 (paramètre inactif par défaut) | SPLINE : `spline_mono_analytic_gradient` et `spline_polish_fd_prefix_maxfun` = 3000 allumés | RMSE meilleur sur les deux exemples ([bilan](../reports/chantier21_2026-11-19/bilan.md)) |
-| 2026-11-19 | C1 (paramètre inactif par défaut) | SUBSTRATE : `sellmeier_ir_pole` allumé | écart au niveau du bruit sur substrats du catalogue ([bilan](../reports/chantier05_2026-11-18/bilan.md)) |
-| 2026-11-19 | C1 (paramètre inactif par défaut) | STRAT : `strat_local_search_fresh_id` allumé (l'identifiant exporté du plan affiné change, le parent dans `parent_strategy_id`) | identifiants uniques contrôlés sur toute la liste (8 bancs sur 8 portaient l'identifiant du parent, [analyse](../reports/ANALYSE_claude_2026-10-22/bilan.md)) |
-| 2026-11-20 | décision | SPLINE : budgets de la passe 2 d'Auto-Best au quart (2 500 / 5 000 / 10 000) | TSIO2 garde 84 % du gain pour 25 % du temps, TOTAL inchangé ([bilan](../reports/nuit_2026-11-19/bilan_4_spline_chrono.md)) |
-| 2026-11-19 | décision D98 | STRAT : arrêt tardif (`oms_arming` = 1) au lieu de l'attente sans fin | même meilleur SEEL, 101 plans optiques purs déposables contre 0 ([rapport](../reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)) |
+| 2026-11-19 | C1 (paramètre inactif par défaut) | SPLINE : `spline_mono_analytic_gradient` et `spline_polish_fd_prefix_maxfun` = 3000 allumés | RMSE meilleur sur les deux exemples ([bilan](../../CERTUS-reports/chantier21_2026-11-19/bilan.md)) |
+| 2026-11-19 | C1 (paramètre inactif par défaut) | SUBSTRATE : `sellmeier_ir_pole` allumé | écart au niveau du bruit sur substrats du catalogue ([bilan](../../CERTUS-reports/chantier05_2026-11-18/bilan.md)) |
+| 2026-11-19 | C1 (paramètre inactif par défaut) | STRAT : `strat_local_search_fresh_id` allumé (l'identifiant exporté du plan affiné change, le parent dans `parent_strategy_id`) | identifiants uniques contrôlés sur toute la liste (8 bancs sur 8 portaient l'identifiant du parent, [analyse](../../CERTUS-reports/ANALYSE_claude_2026-10-22/bilan.md)) |
+| 2026-11-20 | décision | SPLINE : budgets de la passe 2 d'Auto-Best au quart (2 500 / 5 000 / 10 000) | TSIO2 garde 84 % du gain pour 25 % du temps, TOTAL inchangé ([bilan](../../CERTUS-reports/nuit_2026-11-19/bilan_4_spline_chrono.md)) |
+| 2026-11-19 | décision D98 | STRAT : arrêt tardif (`oms_arming` = 1) au lieu de l'attente sans fin | même meilleur SEEL, 101 plans optiques purs déposables contre 0 ([rapport](../../CERTUS-reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)) |
 
 ### STRAT
 
-- [LAM / INT, MD498 sur silice, 17 décembre 2026](../reports/LAM_MD498_H800_2026-12-17/README.md) — indices HELIOS H800 vérifiés, transfert en QWOT à 0°, choix de R3, simulations de tolérance et étude à un témoin avec Rate.
+- [LAM / INT, MD498 sur silice, 17 décembre 2026](../../CERTUS-reports/LAM_MD498_H800_2026-12-17/README.md) — indices HELIOS H800 vérifiés, transfert en QWOT à 0°, choix de R3, simulations de tolérance et étude à un témoin avec Rate.
 
 - `RESULT` = score du 1er : P95 RMSE pire des 3 bruits (tirages plantés compris) ; consensus = moyenne + `consensus_std_weight × σ` (1 graine ∞ rejette la stratégie, 👤 2026-11-15). Historique POEM : 4 couches, 16 points.
-- **Arrêt** : ancre + inversion exactes POEM ; **OMS s'arrête tard** au dernier extremum (`oms_arming` = 1, 👤 2026-11-19, lecture brute ; [rapport](../reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)).
-- **Rate** : posé au temps (`_rate_layer_thickness`), secours Rate, ELITE conserve/déplace Rate, optique possible après Rate ; `rate_rescue_hard` inactif. `rank_refined_first` gardé (2026-11-17, [mesure](../reports/suite_2026-11-17/classement_recherche_locale.md)).
+- **Arrêt** : ancre + inversion exactes POEM ; **OMS s'arrête tard** au dernier extremum (`oms_arming` = 1, 👤 2026-11-19, lecture brute ; [rapport](../../CERTUS-reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)).
+- **Rate** : posé au temps (`_rate_layer_thickness`), secours Rate, ELITE conserve/déplace Rate, optique possible après Rate ; `rate_rescue_hard` inactif. `rank_refined_first` gardé (2026-11-17, [mesure](../../CERTUS-reports/suite_2026-11-17/classement_recherche_locale.md)).
 - Threads Numba robustesse : 4 si ≥ 16 cœurs logiques, sinon 2 (`task_numba_threads`), bit-identique.
 
 ### DESIGN, INDEX, RE et logiciel
@@ -105,7 +105,7 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 - RE : 2 rayons divergence ; pénalité QWOT gardée ; avertir sans refuser extrapolation. Matériau absent refuse calcul ; Nb2O5 « Syrus » brut > 4 µm.
 - `uv sync --upgrade` ; **fastmath gardé** ; tolérance C1 `10⁻¹⁰` pour code mort ; hub sans warmup JIT.
 - GPL-3.0 ; gel via environnement jetable `requirements.lock` + licences. `certus_re` sous CC BY 4.0.
-- Threads Numba : OpenMP, sauf STRAT et RE sous TBB optionnel (`certus_core.TBB_THREADING_LAYER`, 👤 2026-11-15 : juge de paix 1 074 s vs 1 339 s mêmes bits ; RE 17,5 s vs 28,2 s ; [STRAT](../reports/audit_oms5100_2026-11-15/profil_strat_complet/bilan.md), [INDEX/RE](../reports/audit_oms5100_2026-11-15/tbb_index_re/bilan.md)).
+- Threads Numba : OpenMP, sauf STRAT et RE sous TBB optionnel (`certus_core.TBB_THREADING_LAYER`, 👤 2026-11-15 : juge de paix 1 074 s vs 1 339 s mêmes bits ; RE 17,5 s vs 28,2 s ; [STRAT](../../CERTUS-reports/audit_oms5100_2026-11-15/profil_strat_complet/bilan.md), [INDEX/RE](../../CERTUS-reports/audit_oms5100_2026-11-15/tbb_index_re/bilan.md)).
 - Fusion `master` soumise à 👤. Caps entrypoints dans `tests/unit/test_the_ai_entry_points_stay_small.py` (à abaisser librement).
 - Benchmarks litt. (2026-10-30) : Trubetskov 2020 (octave) / miroir chaud / antireflets hors champ ; OIC 2016 doit battre `0,0139`.
 - Décisions 2026-11-20 (👤) : RE garde le refus des références normalisées (T/T_sub) ; budgets de la passe 2 SPLINE au quart.
@@ -113,7 +113,7 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 
 ## 4. Limites et travaux ouverts
 
-Chantiers ouverts : [`CHANTIERS_RESTANTS.md`](CHANTIERS_RESTANTS.md). Limites : guides [DESIGN](../pages/CERTUS_DESIGN.html#design-limits) et [STRAT](../pages/CERTUS_STRAT.html). Cache Numba : [mode opératoire](../reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md).
+Chantiers ouverts : [`CHANTIERS_RESTANTS.md`](CHANTIERS_RESTANTS.md). Limites : guides [DESIGN](../pages/CERTUS_DESIGN.html#design-limits) et [STRAT](../pages/CERTUS_STRAT.html). Cache Numba : [mode opératoire](../../CERTUS-reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md).
 
 ## 5. Ce qui attend une décision ou action de 👤
 
@@ -123,8 +123,8 @@ Chantiers ouverts : [`CHANTIERS_RESTANTS.md`](CHANTIERS_RESTANTS.md). Limites : 
 | **paquet `certus_re`** | mise à jour Zenodo avec citation saphir (Malitson & Dodge 1972) |
 | **publication** | vitrine, autorisation écrite Tikhonravov 1996 (`example/example_design/JSON-design-reference-tikhonravov-1996-published-design.json`) |
 | **hors-IA** | 5 PR Dependabot CI #10–#14 (41) sur GitHub ; essais humains U13 (33) bloqués sur date/testeurs |
-| **bancs et cache Numba** | repères STRAT reproductibles au bit seulement à état de cache égal : bancs sur cache vierge, ou cache propre à la validation ([chantier 8](../reports/chantier08_2026-11-20/bilan.md)) |
-| **contrôle de la recherche locale** | défaut de `strat_local_search_check_seeds` : garder 2 (proposé) ou passer à 6, qui coûte la recherche locale au 36c ([bilan](../reports/chantier07_2026-11-20/bilan.md)) |
+| **bancs et cache Numba** | repères STRAT reproductibles au bit seulement à état de cache égal : bancs sur cache vierge, ou cache propre à la validation ([chantier 8](../../CERTUS-reports/chantier08_2026-11-20/bilan.md)) |
+| **contrôle de la recherche locale** | défaut de `strat_local_search_check_seeds` : garder 2 (proposé) ou passer à 6, qui coûte la recherche locale au 36c ([bilan](../../CERTUS-reports/chantier07_2026-11-20/bilan.md)) |
 
 ## 6. Ordre de travail
 

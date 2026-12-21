@@ -352,106 +352,7 @@ class SmartInitPreviewManager:
         self.sl_d.valueChanged.connect(_d_changed)
         card_d.body.addLayout(h_d)
 
-        # Advanced tools card
-        card_tools = CertusCard("Advanced Initialization Tools")
-        card_tools.body.setContentsMargins(6, 4, 6, 6)
-        right_lay.addWidget(card_tools)
-
-        grid_tools = QGridLayout()
-        grid_tools.setSpacing(4)
-        card_tools.body.addLayout(grid_tools)
-
-        # presets
-        btn_preset_nb2o5 = create_styled_button("Nb2O5 preset", CertusTheme.SECONDARY)
-        btn_preset_nb2o5.setToolTip("Initializes nodes with a typical Niobium Oxide profile.")
-        btn_preset_nb2o5.clicked.connect(functools.partial(self.apply_preset, "nb2o5"))
-        grid_tools.addWidget(btn_preset_nb2o5, 0, 0)
-
-        btn_preset_sio2 = create_styled_button("SiO2 preset", CertusTheme.SECONDARY)
-        btn_preset_sio2.setToolTip("Initializes nodes with a typical Silica profile.")
-        btn_preset_sio2.clicked.connect(functools.partial(self.apply_preset, "sio2"))
-        grid_tools.addWidget(btn_preset_sio2, 0, 1)
-
-        btn_preset_ta2o5 = create_styled_button("Ta2O5 preset", CertusTheme.SECONDARY)
-        btn_preset_ta2o5.setToolTip("Initializes nodes with a typical Tantalum Oxide profile.")
-        btn_preset_ta2o5.clicked.connect(functools.partial(self.apply_preset, "ta2o5"))
-        grid_tools.addWidget(btn_preset_ta2o5, 0, 2)
-
-        # Load / Save buttons
-        self.btn_load_cfg = create_styled_button("Load config", CertusTheme.SECONDARY)
-        self.btn_load_cfg.setToolTip("Loads a previously saved dispersion configuration.")
-        self.btn_load_cfg.clicked.connect(
-            lambda: self.parent_worker._load_smart_init_index_config(
-                self.state,
-                self.dlg,
-                self.L_lo_g,
-                self.L_hi_g,
-                float(self.cfg.d_lo),
-                float(self.cfg.d_hi),
-                self.refresh_knot_lines_and_ui,
-                self.btn_load_cfg,
-            )
-        )
-        grid_tools.addWidget(self.btn_load_cfg, 1, 0)
-
-        btn_save_cfg = create_styled_button("Save config", CertusTheme.SECONDARY)
-        btn_save_cfg.setToolTip("Saves the current node configuration to a JSON file.")
-        btn_save_cfg.clicked.connect(self.save_config)
-        grid_tools.addWidget(btn_save_cfg, 1, 1)
-
-        # Curve editor integration
-        btn_open_curve_editor = create_styled_button("NK Editor...", CertusTheme.SECONDARY)
-        btn_open_curve_editor.setToolTip("Opens a graphical editor to fine-tune n and k curves.")
-        btn_open_curve_editor.clicked.connect(self.open_curve_editor)
-        grid_tools.addWidget(btn_open_curve_editor, 1, 2)
-
-        # Row optimization (local sweep)
-        h_opt_row = QHBoxLayout()
-        h_opt_row.setSpacing(4)
-        h_opt_row.addWidget(QLabel("Optimize knot:"))
-        self.sp_opt_row = QSpinBox()
-        self.sp_opt_row.setRange(1, self.k_n)
-        h_opt_row.addWidget(self.sp_opt_row)
-
-        btn_opt_n = create_styled_button("Optimize n", CertusTheme.SECONDARY)
-        btn_opt_n.setToolTip("Automatically adjusts the refractive index (n) of the selected node.")
-        btn_opt_n.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=False))
-        h_opt_row.addWidget(btn_opt_n)
-
-        btn_opt_k = create_styled_button("Optimize k", CertusTheme.SECONDARY)
-        btn_opt_k.setToolTip("Automatically adjusts the absorption (k) of the selected node.")
-        btn_opt_k.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=True))
-        h_opt_row.addWidget(btn_opt_k)
-        card_tools.body.addLayout(h_opt_row)
-
-        # Autofind best presets
-        h_af = QHBoxLayout()
-        h_af.setSpacing(4)
-        btn_auto_preset = create_styled_button("Auto preset && d", CertusTheme.SECONDARY)
-        btn_auto_preset.setToolTip("Tests typical profiles and automatically selects the one with the best initial response.")
-        btn_auto_preset.clicked.connect(self.auto_find_best_preset)
-        h_af.addWidget(btn_auto_preset)
-        
-        btn_auto_nkd_sweep = create_styled_button("NKD Sweep (3-node packets)", CertusTheme.SECONDARY)
-        btn_auto_nkd_sweep.setToolTip("Sweeps across all consecutive 3-node packets, locally optimizing n, k, and thickness d.")
-        btn_auto_nkd_sweep.clicked.connect(self.run_nkd_sweep_all)
-        h_af.addWidget(btn_auto_nkd_sweep)
-
-        btn_auto_local = create_styled_button("Polish d && indices", CertusTheme.SECONDARY)
-        btn_auto_local.setToolTip("Launches Autofind: jointly optimizes thickness and indices for a fast local fit.")
-        btn_auto_local.clicked.connect(self.run_fast_local_search)
-        h_af.addWidget(btn_auto_local)
-        card_tools.body.addLayout(h_af)
-
-        # Recall best
-        h_recall = QHBoxLayout()
-        h_recall.setSpacing(4)
-        self.btn_recall = create_styled_button("Recall best (RMSE=n/a)", CertusTheme.SECONDARY)
-        self.btn_recall.setToolTip("Restores the best configuration (lowest RMSE) found during this session.")
-        self.btn_recall.setEnabled(False)
-        self.btn_recall.clicked.connect(self.recall_best)
-        h_recall.addWidget(self.btn_recall)
-        card_tools.body.addLayout(h_recall)
+        self._build_advanced_tools_card(right_lay)
 
         splitter.addWidget(right_widget)
         splitter.setSizes([600, 350])
@@ -650,6 +551,108 @@ class SmartInitPreviewManager:
 
             sl_n.valueChanged.connect(_make_n_changed())
             sl_L.valueChanged.connect(_make_L_changed())
+
+    def _build_advanced_tools_card(self, right_lay: QVBoxLayout) -> None:
+        # Advanced tools card
+        card_tools = CertusCard("Advanced Initialization Tools")
+        card_tools.body.setContentsMargins(6, 4, 6, 6)
+        right_lay.addWidget(card_tools)
+
+        grid_tools = QGridLayout()
+        grid_tools.setSpacing(4)
+        card_tools.body.addLayout(grid_tools)
+
+        # presets
+        btn_preset_nb2o5 = create_styled_button("Nb2O5 preset", CertusTheme.SECONDARY)
+        btn_preset_nb2o5.setToolTip("Initializes nodes with a typical Niobium Oxide profile.")
+        btn_preset_nb2o5.clicked.connect(functools.partial(self.apply_preset, "nb2o5"))
+        grid_tools.addWidget(btn_preset_nb2o5, 0, 0)
+
+        btn_preset_sio2 = create_styled_button("SiO2 preset", CertusTheme.SECONDARY)
+        btn_preset_sio2.setToolTip("Initializes nodes with a typical Silica profile.")
+        btn_preset_sio2.clicked.connect(functools.partial(self.apply_preset, "sio2"))
+        grid_tools.addWidget(btn_preset_sio2, 0, 1)
+
+        btn_preset_ta2o5 = create_styled_button("Ta2O5 preset", CertusTheme.SECONDARY)
+        btn_preset_ta2o5.setToolTip("Initializes nodes with a typical Tantalum Oxide profile.")
+        btn_preset_ta2o5.clicked.connect(functools.partial(self.apply_preset, "ta2o5"))
+        grid_tools.addWidget(btn_preset_ta2o5, 0, 2)
+
+        # Load / Save buttons
+        self.btn_load_cfg = create_styled_button("Load config", CertusTheme.SECONDARY)
+        self.btn_load_cfg.setToolTip("Loads a previously saved dispersion configuration.")
+        self.btn_load_cfg.clicked.connect(
+            lambda: self.parent_worker._load_smart_init_index_config(
+                self.state,
+                self.dlg,
+                self.L_lo_g,
+                self.L_hi_g,
+                float(self.cfg.d_lo),
+                float(self.cfg.d_hi),
+                self.refresh_knot_lines_and_ui,
+                self.btn_load_cfg,
+            )
+        )
+        grid_tools.addWidget(self.btn_load_cfg, 1, 0)
+
+        btn_save_cfg = create_styled_button("Save config", CertusTheme.SECONDARY)
+        btn_save_cfg.setToolTip("Saves the current node configuration to a JSON file.")
+        btn_save_cfg.clicked.connect(self.save_config)
+        grid_tools.addWidget(btn_save_cfg, 1, 1)
+
+        # Curve editor integration
+        btn_open_curve_editor = create_styled_button("NK Editor...", CertusTheme.SECONDARY)
+        btn_open_curve_editor.setToolTip("Opens a graphical editor to fine-tune n and k curves.")
+        btn_open_curve_editor.clicked.connect(self.open_curve_editor)
+        grid_tools.addWidget(btn_open_curve_editor, 1, 2)
+
+        # Row optimization (local sweep)
+        h_opt_row = QHBoxLayout()
+        h_opt_row.setSpacing(4)
+        h_opt_row.addWidget(QLabel("Optimize knot:"))
+        self.sp_opt_row = QSpinBox()
+        self.sp_opt_row.setRange(1, self.k_n)
+        h_opt_row.addWidget(self.sp_opt_row)
+
+        btn_opt_n = create_styled_button("Optimize n", CertusTheme.SECONDARY)
+        btn_opt_n.setToolTip("Automatically adjusts the refractive index (n) of the selected node.")
+        btn_opt_n.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=False))
+        h_opt_row.addWidget(btn_opt_n)
+
+        btn_opt_k = create_styled_button("Optimize k", CertusTheme.SECONDARY)
+        btn_opt_k.setToolTip("Automatically adjusts the absorption (k) of the selected node.")
+        btn_opt_k.clicked.connect(functools.partial(self.run_auto_opt, is_ln_k=True))
+        h_opt_row.addWidget(btn_opt_k)
+        card_tools.body.addLayout(h_opt_row)
+
+        # Autofind best presets
+        h_af = QHBoxLayout()
+        h_af.setSpacing(4)
+        btn_auto_preset = create_styled_button("Auto preset && d", CertusTheme.SECONDARY)
+        btn_auto_preset.setToolTip("Tests typical profiles and automatically selects the one with the best initial response.")
+        btn_auto_preset.clicked.connect(self.auto_find_best_preset)
+        h_af.addWidget(btn_auto_preset)
+        
+        btn_auto_nkd_sweep = create_styled_button("NKD Sweep (3-node packets)", CertusTheme.SECONDARY)
+        btn_auto_nkd_sweep.setToolTip("Sweeps across all consecutive 3-node packets, locally optimizing n, k, and thickness d.")
+        btn_auto_nkd_sweep.clicked.connect(self.run_nkd_sweep_all)
+        h_af.addWidget(btn_auto_nkd_sweep)
+
+        btn_auto_local = create_styled_button("Polish d && indices", CertusTheme.SECONDARY)
+        btn_auto_local.setToolTip("Launches Autofind: jointly optimizes thickness and indices for a fast local fit.")
+        btn_auto_local.clicked.connect(self.run_fast_local_search)
+        h_af.addWidget(btn_auto_local)
+        card_tools.body.addLayout(h_af)
+
+        # Recall best
+        h_recall = QHBoxLayout()
+        h_recall.setSpacing(4)
+        self.btn_recall = create_styled_button("Recall best (RMSE=n/a)", CertusTheme.SECONDARY)
+        self.btn_recall.setToolTip("Restores the best configuration (lowest RMSE) found during this session.")
+        self.btn_recall.setEnabled(False)
+        self.btn_recall.clicked.connect(self.recall_best)
+        h_recall.addWidget(self.btn_recall)
+        card_tools.body.addLayout(h_recall)
 
     def plot_exp_data(self) -> None:
         try:

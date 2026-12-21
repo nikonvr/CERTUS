@@ -131,6 +131,14 @@ def test_a_file_the_lot_denies_is_refused_even_inside_its_allow_list(repo: Path)
     assert {v.code for v in gate.run_gate(repo, "base", "HEAD", "L1", lots, tools=False)} == {"perimetre"}
 
 
+def test_a_frozen_test_reference_changes_only_when_the_lot_names_it(repo: Path) -> None:
+    lots = {"L1": dict(LOTS["L1"], allow=[*LOTS["L1"]["allow"], "tests/ui/*_reference.json"])}
+    _commit(repo, "L1: freeze a reference", {"tests/ui/w_reference.json": "[1]\n"})
+    _git(repo, "tag", "-f", "base")
+    _commit(repo, "L1: move the reference", {"tests/ui/w_reference.json": "[2]\n"})
+    assert {v.code for v in gate.run_gate(repo, "base", "HEAD", "L1", lots, tools=False)} == {"test-modifie"}
+
+
 def test_pyproject_may_only_lose_ui_exclude_lines(repo: Path) -> None:
     shorter = PYPROJECT.replace('  "certus[/\\\\\\\\]ui[/\\\\\\\\]b\\\\.py$",\n', "")
     _commit(repo, "L1: type b", {"pyproject.toml": shorter})

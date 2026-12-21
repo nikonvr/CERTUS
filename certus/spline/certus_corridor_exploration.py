@@ -46,6 +46,7 @@ from certus.spline.certus_corridor_utils import (
 )
 from certus.spline.certus_corridor_walk_steps import (
     _walk_adapt_step,
+    _walk_admissible,
     _walk_log_point,
     _walk_spike_check,
     _walk_stop,
@@ -250,17 +251,14 @@ def _corridor_profile_walk_side(
                     maxfun_prof,
                 )
 
-        ok = False
-        chi_v = float("nan")
-        y_v = float("nan")
-
-        if use_lr:
-            chi_v = float(metricv)
-            y_v = chi_v - (chi2_min + delta_chi2)
-            ok = np.isfinite(chi_v) and np.isfinite(chi2_min) and (y_v <= 0)
-        else:
-            y_v = rm - rmse_thresh_active
-            ok = rm <= rmse_thresh_active
+        ok, y_v, chi_v = _walk_admissible(
+            use_lr=use_lr,
+            rm=rm,
+            metricv=metricv,
+            chi2_min=chi2_min,
+            delta_chi2=delta_chi2,
+            rmse_thresh_active=rmse_thresh_active,
+        )
 
         _walk_log_point(
             dir_lbl=dir_lbl,
@@ -276,8 +274,10 @@ def _corridor_profile_walk_side(
             rmse_refit_fit=rmse_refit_fit,
         )
 
-        fit, rm, is_spike, maxfun_prof, pconf = _walk_spike_check(
+        fit_first = fit
+        fit, rm, is_spike, maxfun_prof, pconf, metricv = _walk_spike_check(
             fit_at_d=_best_fit_at_d,
+            metricv=metricv,
             cfg=cfg,
             sk=sk,
             pconf=pconf,
@@ -310,6 +310,17 @@ def _corridor_profile_walk_side(
             nsteps += 1
             # x_prev remains the last stable point, favouring a good seed at the next step.
             continue
+
+        if fit is not fit_first:
+            # The retry replaced the fit: judge the point on the fit that is kept.
+            ok, y_v, chi_v = _walk_admissible(
+                use_lr=use_lr,
+                rm=rm,
+                metricv=metricv,
+                chi2_min=chi2_min,
+                delta_chi2=delta_chi2,
+                rmse_thresh_active=rmse_thresh_active,
+            )
 
         force_points = (
             nsteps < max(3, int(getattr(pconf, "min_valid_each_side", 0)))

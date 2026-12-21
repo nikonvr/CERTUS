@@ -17,6 +17,30 @@ log = logging.getLogger("CERTUS")
 _LOG_PREFIX = "INDEX_SPLINE [CORRIDOR EXPLORE]"
 
 
+def _walk_admissible(
+    *,
+    use_lr: bool,
+    rm: float,
+    metricv: float,
+    chi2_min: float,
+    delta_chi2: float,
+    rmse_thresh_active: float,
+) -> tuple[Any, float, float]:
+    """Admissibility of a walk point: (ok, signed distance to the threshold, chi2 or NaN)."""
+    ok = False
+    chi_v = float("nan")
+    y_v = float("nan")
+
+    if use_lr:
+        chi_v = float(metricv)
+        y_v = chi_v - (chi2_min + delta_chi2)
+        ok = np.isfinite(chi_v) and np.isfinite(chi2_min) and (y_v <= 0)
+    else:
+        y_v = rm - rmse_thresh_active
+        ok = rm <= rmse_thresh_active
+    return ok, y_v, chi_v
+
+
 def _walk_log_point(
     *,
     dir_lbl: str,
@@ -62,6 +86,7 @@ def _walk_log_point(
 def _walk_spike_check(
     *,
     fit_at_d: Callable[..., tuple[dict[str, Any] | None, bool, float]],
+    metricv: float,
     cfg: Any,
     sk: np.ndarray,
     pconf: Any,
@@ -84,8 +109,8 @@ def _walk_spike_check(
     delta_chi2: float,
     sigma_t_f_hetero: np.ndarray | None,
     sigma_r_f_hetero: np.ndarray | None,
-) -> tuple[dict[str, Any], float, bool, int, Any]:
-    """Spike check of the new point; returns (fit, rmse, rejected, maxfun_prof, pconf)."""
+) -> tuple[dict[str, Any], float, bool, int, Any, float]:
+    """Spike check of the new point; returns (fit, rmse, rejected, maxfun_prof, pconf, metric of the fit kept)."""
     # --- Spike detection vs local parabola ---
     # B4 FIX: use all_d_vals/all_rmse_vals (every evaluated point) instead of
     # d_vals/rmse_vals (accepted-only). This prevents the parabola from being
@@ -133,7 +158,7 @@ def _walk_spike_check(
         )
         pconf_retry = pconf.replace(n_starts=max(4, int(pconf.n_starts) + 2))
 
-        fit_retry, _, _ = fit_at_d(
+        fit_retry, _, metric_retry = fit_at_d(
             cfg,
             sk=sk,
             d_nm=float(d_try),
@@ -159,6 +184,7 @@ def _walk_spike_check(
                 log.info("%s Walk %s: retry improved RMSE %.8f -> %.8f", _LOG_PREFIX, dir_lbl, rm, rm_retry)
                 fit = fit_retry
                 rm = rm_retry
+                metricv = float(metric_retry)
                 all_rmse_vals[-1] = rm  # P0.3 FIX: Update the tracked history with the improved value
                 # Re-check after retry
                 if rm <= rm_pred + _tol_eff:
@@ -178,7 +204,7 @@ def _walk_spike_check(
         all_d_vals.pop()
         all_rmse_vals.pop()
 
-    return fit, rm, bool(is_spike), maxfun_prof, pconf
+    return fit, rm, bool(is_spike), maxfun_prof, pconf, metricv
 
 
 def _walk_adapt_step(

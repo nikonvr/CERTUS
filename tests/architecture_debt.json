@@ -17,7 +17,6 @@
     "certus/physics/gradient_oblique.py::_make_oblique_rt_and_grads_kernel": 417,
     "certus/physics/gradient_oblique.py::_make_oblique_rt_and_grads_kernel.<locals>.kernel": 406,
     "certus/spline/certus_corridor_exploration.py::_corridor_profile_walk_side": 374,
-    "certus/spline/certus_corridor_exploration.py::compute_bootstrap_corridors_by_d": 444,
     "certus/spline/certus_corridor_exploration.py::compute_regular_grid_rmse_profile": 419,
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 445,
     "certus/spline/spline_pipeline_mesh_insert.py::insert_manual_sigma_nodes": 480,
@@ -33,7 +32,6 @@
     "certus/utils/certus_ux.py::build_premium_overrides": 574
   },
   "fonctions_complexes": {
-    "certus/spline/certus_corridor_exploration.py::compute_bootstrap_corridors_by_d": 74,
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
     "certus/spline/spline_workers.py::_run_free_knot_stage": 66,
     "certus/ui/certus_index_spline_corridor_worker.py::_CorridorWorkerMixin._finish_corridor_rmse_d_grid_worker_done": 72,

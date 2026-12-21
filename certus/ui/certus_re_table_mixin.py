@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import traceback
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -40,7 +40,13 @@ calc_spectrum_front = calc_spectrum_front_wrapper
 calc_spectrum_full_exact = calc_spectrum_full_exact_wrapper
 
 
-class CertusRETableMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_re_state_mixin import _REHost
+else:
+    _REHost = object
+
+
+class CertusRETableMixin(_REHost):
     """CertusRETableMixin for CERTUS_RE."""
 
     def _stack_info_front_table_cols(self) -> tuple[int, int]:

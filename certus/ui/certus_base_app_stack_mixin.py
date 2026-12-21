@@ -1,7 +1,7 @@
 """The front stack of a CERTUS window: its layer rows, the add / delete / merge / clean-up actions and the QWOT <-> thickness conversions (moved out of certus_base_app.py, S5.3)."""
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 from PyQt6.QtCore import Qt
@@ -11,8 +11,24 @@ from certus.core.certus_core import CFG, NUMERICAL_FAULT_EXCEPTIONS
 from certus_physics import init_thickness
 from certus_physics.structures import Layer
 
+if TYPE_CHECKING:
+    class _FrontStackHost(Protocol):
+        front_table: Any
+        back_table: Any
+        layer_count_label: Any
+        ep_current: Any
+        ep_back_current: Any
 
-class CertusAppFrontStackMixin:
+        def _schedule_eval(self, instant: bool = ...) -> None: ...
+        def _save_undo_state(self, force: bool = ...) -> None: ...
+        def log(self, msg: str, lvl: str = ...) -> None: ...
+        def _get_materials(self) -> Any: ...
+        def _stack_info_front_table_cols(self) -> tuple[int, int]: ...
+else:
+    _FrontStackHost = object
+
+
+class CertusAppFrontStackMixin(_FrontStackHost):
     """The front stack of a CERTUS window: its layer rows, the add / delete / merge / clean-up actions and the QWOT <-> thickness conversions (moved out of certus_base_app.py, S5.3)."""
 
     def _create_spin(
@@ -36,7 +52,15 @@ class CertusAppFrontStackMixin:
         sb.setValue(val)
 
         _orig_st = sb.setToolTip
-        sb.setToolTip = lambda t: (_orig_st(t), sb.lineEdit().setToolTip(t) if sb.lineEdit() else None)  # type: ignore[assignment]
+
+        def _set_tip(t: str) -> None:
+            _orig_st(t)
+            le = sb.lineEdit()
+            if le is not None:
+                le.setToolTip(t)
+
+        sb_any: Any = sb
+        sb_any.setToolTip = _set_tip
 
         return sb
 
@@ -217,7 +241,7 @@ class CertusAppFrontStackMixin:
 
         return []
 
-    def _merge_adjacent_layers(self, table: QTableWidget = None) -> None:
+    def _merge_adjacent_layers(self, table: QTableWidget | None = None) -> None:
         """Merges adjacent layers of same material"""
 
         if table is None:
@@ -288,7 +312,7 @@ class CertusAppFrontStackMixin:
         elif hasattr(self, "stack_panel") and hasattr(self.stack_panel, "structure_changed"):
             self.stack_panel.structure_changed.emit()
 
-    def smart_cleanup(self, table: QTableWidget = None, update_target: bool = True) -> int:
+    def smart_cleanup(self, table: QTableWidget | None = None, update_target: bool = True) -> int:
         """
         Smart cleanup: merges identical adjacent materials and removes
         very thin layers (< 1.0 nm) which are likely artifacts.
@@ -371,7 +395,8 @@ class CertusAppFrontStackMixin:
             ep = init_thickness(stack, l0, mats)
 
             if ep is not None:
-                for r, d in enumerate(ep):
+                ep_vals: Any = ep
+                for r, d in enumerate(ep_vals):
                     it = self.front_table.item(r, 2)
 
                     if it:
@@ -387,7 +412,8 @@ class CertusAppFrontStackMixin:
             ep_b = init_thickness(stack_b, l0, mats)
 
             if ep_b is not None:
-                for r, d in enumerate(ep_b):
+                ep_b_vals: Any = ep_b
+                for r, d in enumerate(ep_b_vals):
                     it = self.back_table.item(r, 2)
 
                     if it:
@@ -416,7 +442,7 @@ class CertusAppFrontStackMixin:
         finally:
             self.front_table.blockSignals(was_blocked)
 
-    def _ep_nm_to_qwot(self, thickness_nm: float, mat_name: str) -> float:
+    def _ep_nm_to_qwot(self, thickness_nm: float, mat_name: str | None) -> float:
         """Physical thickness (nm) -> QWOT at current lambda₀ (l0_spin or RE lambda_ref)."""
 
         mats = self._get_materials()
@@ -477,7 +503,7 @@ class CertusAppFrontStackMixin:
 
         return cb
 
-    def _safe_get_combo_text(self, row: int, col: int, table: QTableWidget = None) -> str | None:
+    def _safe_get_combo_text(self, row: int, col: int, table: QTableWidget | None = None) -> str | None:
         """Safely gets combo text"""
 
         if table is None:

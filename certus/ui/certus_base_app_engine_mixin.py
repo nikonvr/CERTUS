@@ -2,7 +2,7 @@
 
 import logging
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from PyQt6.QtCore import pyqtSlot
 
@@ -12,8 +12,21 @@ from certus.ui.certus_theme import CertusTheme
 from certus.ui.certus_ui_utils import process_log_queue_standard, show_toast
 from certus.ui.certus_ui_widgets_utils import CertusLogPanel
 
+if TYPE_CHECKING:
+    from PyQt6.QtWidgets import QWidget
 
-class CertusAppEngineMixin:
+    class _EngineHost(Protocol):
+        log_queue: Any
+        logger: Any
+        numba_manager: Any
+        sig_numba_ready: Any
+        sig_numba_error: Any
+        log_container: Any
+else:
+    _EngineHost = object
+
+
+class CertusAppEngineMixin(_EngineHost):
     """The compute engine of a CERTUS window: Numba warm-up, its signals, the logger and the log queue (moved out of certus_base_app.py, S5.3)."""
 
     def _setup_logger(self, name: str) -> Any:
@@ -107,7 +120,7 @@ class CertusAppEngineMixin:
             label.setText(ENGINE_READY)
         self._on_numba_ready()  # Mark as ready
         try:
-            show_toast(self, ENGINE_READY_TOAST, "success")
+            show_toast(cast("QWidget", self), ENGINE_READY_TOAST, "success")
         except Exception:
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
 
@@ -136,7 +149,7 @@ class CertusAppEngineMixin:
             sl.setText(ENGINE_READY)
         logging.info("[WARMUP] JIT warmup finished; spectrum eval may proceed.")
         try:
-            show_toast(self, ENGINE_READY_TOAST, "success")
+            show_toast(cast("QWidget", self), ENGINE_READY_TOAST, "success")
         except Exception:
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
         self._on_numba_ready()

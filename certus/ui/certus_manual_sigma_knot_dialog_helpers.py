@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QGroupBox,
@@ -9,7 +10,11 @@ from PyQt6.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
+    QScrollArea,
+    QSplitter,
     QToolButton,
+    QVBoxLayout,
+    QWidget,
 )
 
 from certus.ui.certus_ui import CertusTheme
@@ -123,3 +128,93 @@ def build_action_panels(dlg: Any, initial_delta_ns: float) -> QHBoxLayout:
     actions_layout.addWidget(group_hist)
     actions_layout.addStretch(1)
     return actions_layout
+
+
+def build_rows_splitter(dlg: Any, runtime_log_panel: QWidget, accent: Any) -> QSplitter:
+    row_controls = QHBoxLayout()
+    dlg.btn_add = QPushButton("Add a knot")
+    dlg.btn_add.clicked.connect(dlg._add_default_row)
+    dlg.btn_add.setToolTip("Adds a knot at the default position.")
+    row_controls.addWidget(dlg.btn_add)
+    dlg.btn_remove_selected = QPushButton("Remove selected knot")
+    dlg.btn_remove_selected.setEnabled(False)
+    dlg.btn_remove_selected.clicked.connect(dlg._remove_selected_row)
+    dlg.btn_remove_selected.setToolTip("Removes the currently selected knot (shortcut: Delete).")
+    row_controls.addWidget(dlg.btn_remove_selected)
+    dlg.btn_remove_last = QPushButton("Remove last")
+    dlg.btn_remove_last.clicked.connect(dlg._remove_last_row)
+    dlg.btn_remove_last.setToolTip("Removes the last row of the list.")
+    row_controls.addWidget(dlg.btn_remove_last)
+    row_controls.addStretch(1)
+    dlg.lbl_selection_hint = QLabel(
+        "Tip: left-click to select, right-click to remove, Delete to remove selection."
+    )
+    dlg.lbl_selection_hint.setStyleSheet(f"color: {CertusTheme.TEXT_SUB};")
+
+    rows_toolbar = QWidget(dlg)
+    rows_toolbar_layout = QVBoxLayout(rows_toolbar)
+    rows_toolbar_layout.setContentsMargins(0, 0, 0, 0)
+    rows_toolbar_layout.setSpacing(6)
+    rows_toolbar_layout.addLayout(row_controls)
+    rows_toolbar_layout.addWidget(dlg.lbl_selection_hint)
+
+    scroll = QScrollArea(dlg)
+    scroll.setWidgetResizable(True)
+    scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+    dlg.rows_host = QWidget(scroll)
+    dlg.rows_layout = QVBoxLayout(dlg.rows_host)
+    dlg.rows_layout.setContentsMargins(0, 0, 0, 0)
+    dlg.rows_layout.setSpacing(8)
+    dlg.rows_layout.addStretch(1)
+    scroll.setWidget(dlg.rows_host)
+
+    rows_panel = QWidget(dlg)
+    rows_panel_layout = QVBoxLayout(rows_panel)
+    rows_panel_layout.setContentsMargins(0, 0, 0, 0)
+    rows_panel_layout.setSpacing(6)
+    rows_panel_layout.addWidget(rows_toolbar)
+    rows_panel_layout.addWidget(scroll, 1)
+    rows_toolbar.setMinimumHeight(15)
+    scroll.setMinimumHeight(30)
+
+    # Vertical splitter: horizontal handle that actually resizes log vs knot list.
+    dlg.rows_splitter = QSplitter(Qt.Orientation.Vertical, dlg)
+    dlg.rows_splitter.setChildrenCollapsible(False)
+    dlg.rows_splitter.setHandleWidth(10)
+    dlg.rows_splitter.addWidget(runtime_log_panel)
+    dlg.rows_splitter.addWidget(rows_panel)
+    runtime_log_panel.setMinimumHeight(30)
+    rows_panel.setMinimumHeight(30)
+    dlg.rows_splitter.setStretchFactor(0, 0)
+    dlg.rows_splitter.setStretchFactor(1, 1)
+    dlg.rows_splitter.setSizes([130, 260])
+    # f-string: the QSS braces are doubled, otherwise Python takes them for format
+    # fields and raises when the module is loaded.
+    dlg.rows_splitter.setStyleSheet(
+        f"""
+            QSplitter::handle:vertical {{
+                background: qlineargradient(
+                    x1: 0, y1: 0, x2: 0, y2: 1,
+                    stop: 0 {accent.POIGNEE_BORD},
+                    stop: 0.5 {accent.POIGNEE_MILIEU},
+                    stop: 1 {accent.POIGNEE_BORD}
+                );
+                border-top: 1px solid {accent.POIGNEE_TRAIT};
+                border-bottom: 1px solid {accent.POIGNEE_TRAIT};
+                margin: 2px 0;
+            }}
+            QSplitter::handle:vertical:hover {{
+                background: qlineargradient(
+                    x1: 0, y1: 0, x2: 0, y2: 1,
+                    stop: 0 {accent.VIF_CLAIR},
+                    stop: 0.5 {accent.VIF},
+                    stop: 1 {accent.VIF_CLAIR}
+                );
+                border-top: 1px solid {accent.VIF_TRAIT};
+                border-bottom: 1px solid {accent.VIF_TRAIT};
+            }}
+            """
+    )
+    cast("Any", dlg.rows_splitter.handle(1)).setCursor(Qt.CursorShape.SizeVerCursor)
+    return dlg.rows_splitter

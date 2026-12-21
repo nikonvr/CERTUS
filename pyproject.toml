@@ -190,8 +190,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_index_ui_events\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_export\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_layout\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_ui_plot\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_ui_state\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_worker\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_manual_sigma_knot_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_metal_base_app\\.py$",

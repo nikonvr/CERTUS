@@ -56,7 +56,13 @@ MARQUEURS_HTML = (
 
 #: Marqueurs d'une feuille de style Qt : la couleur y habille un widget, donc elle DOIT
 #: suivre le theme. C'est le seul cas ou la sonde se permet de prescrire.
-MARQUEURS_QSS = ("background", "color:", "border", "gridline", "selection-", "stop:")
+# 🔴 Un MOT ne fait pas une feuille : `"background": getattr(...)` (cle), `border_color = ...`
+# (variable) et `color: Any = "#..."` (annotation) etaient classes « qss ». Une couleur de feuille
+# est une DECLARATION : propriete, deux-points, puis la valeur sans guillemet ni `=` avant l'hexadecimal.
+DECLARATION_QSS = re.compile(
+    r"\b(?:background(?:-color)?|color|border(?:-[a-z]+)*|gridline-color|selection-[a-z-]+|stop)"
+    r"\s*:\s*[^;{}\"'=]*#[0-9a-f]{3,6}\b"
+)
 
 #: Marqueurs d'un tracé : pyqtgraph et matplotlib recoivent une couleur qui n'est ni du
 #: QSS ni du HTML. Elle devrait suivre le theme aussi, mais par les jetons de COURBE.
@@ -173,7 +179,7 @@ def _classe(ligne_texte: str, en_prose: bool, en_balisage: bool = False) -> str:
         return "html"
     if any(m in ligne_texte for m in MARQUEURS_TRACE):
         return "trace"
-    if any(m in minuscule for m in MARQUEURS_QSS):
+    if DECLARATION_QSS.search(minuscule):
         return "qss"
     return "indetermine"
 

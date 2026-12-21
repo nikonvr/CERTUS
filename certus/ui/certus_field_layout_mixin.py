@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, cast
+
 import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
@@ -30,7 +32,13 @@ from certus.utils.certus_ux import OBJ, Typography
 from certus.workers.certus_field_workers_dto import FieldParamsDTO
 
 
-class CertusFieldLayoutMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_field_common import _FieldHost
+else:
+    _FieldHost = object
+
+
+class CertusFieldLayoutMixin(_FieldHost):
     """CertusFieldLayoutMixin."""
 
     def _build_left_panel(self) -> QWidget:
@@ -44,7 +52,7 @@ class CertusFieldLayoutMixin:
         # 1. Header (Logo)
         header_widget = create_header_logo_widget("FIELD", self.APP_TITLE, logo_width=160, module_name="CERTUS_FIELD")
         self.btn_theme = CertusThemeToggle(header_widget)
-        header_widget.layout().addWidget(self.btn_theme)
+        cast("Any", header_widget.layout()).addWidget(self.btn_theme)
         left_layout.addWidget(header_widget)
 
         # 2. Action Bar with log toggle

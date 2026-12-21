@@ -4,7 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -46,7 +46,13 @@ from certus.utils.certus_services import IndexFitService
 from certus.utils.certus_strat_service import extract_best_rmse
 
 
-class CertusStratExportMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
+
+
+class CertusStratExportMixin(_StratHost):
     def _extract_stack_multipliers(self, config: dict[str, Any]) -> list[float]:
         """Return normalized stack multipliers from multiple legacy JSON shapes."""
         raw = config.get("stack_multipliers")
@@ -383,7 +389,7 @@ class CertusStratExportMixin:
             all_sections = methodology_sections + sections
 
             def write_html() -> bool:
-                if not generate_html_report(html_path, "CERTUS-STRAT Report", all_sections, figures):
+                if not generate_html_report(html_path, "CERTUS-STRAT Report", cast("Any", all_sections), figures):
                     return False
                 self.logger.info("✅ HTML report saved: %s", html_path)
                 return True
@@ -682,7 +688,7 @@ class CertusStratExportMixin:
         if hasattr(self, "plot_spectrum") and self.plot_spectrum:
             figures.append(self.plot_spectrum)
 
-        if generate_html_report(html_path, "CERTUS-STRAT Report", all_sections, figures):
+        if generate_html_report(html_path, "CERTUS-STRAT Report", cast("Any", all_sections), figures):
             self.logger.info(f"✅ HTML saved: {Path(html_path).name}")
             return True
         return False

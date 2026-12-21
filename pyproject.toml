@@ -219,8 +219,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_metal_single_gui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_plot\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_ui\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_strat_ui_export\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_strat_ui_layout\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_ui_plot\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_ui_state\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_ui_worker\\.py$",

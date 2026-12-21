@@ -49,7 +49,7 @@ from certus.ui.certus_ui import (
 from certus.utils.certus_ux import build_premium_overrides
 
 
-class CertusIndexSplineApp(
+class CertusIndexSplineApp(  # type: ignore[misc]  # mixin bases infer differing attribute types for shared window fields
     _CorridorControlMixin,
     _SettingsMixin,
     _CorridorGenMixin,
@@ -83,7 +83,7 @@ class CertusIndexSplineApp(
     MIN_WIDTH = 1100
     MIN_HEIGHT = 200
 
-    smart_preview_requested = pyqtSignal(object)
+    smart_preview_requested = pyqtSignal(object)  # type: ignore[call-arg]
 
     def __init__(self) -> None:
 
@@ -105,23 +105,25 @@ class CertusIndexSplineApp(
 
         self.df: pd.DataFrame | None = None
 
-        self._worker: GenericWorker | None = None
+        self_any: Any = self
+
+        self_any._worker = None
 
         self._stop_event = Event()
 
-        self._last_result: dict | None = None
+        self_any._last_result = None
 
-        self._last_worker_result: dict | None = None
+        self_any._last_worker_result = None
 
-        self._corridor_rmse_base_snapshot: dict | None = None
+        self_any._corridor_rmse_base_snapshot = None
 
-        self._last_run_cfg: SplineOptConfig | None = None
+        self_any._last_run_cfg = None
 
         self._worker_role: str = "idle"
 
         self._best_live_rmse: float = float("inf")
 
-        self._best_live_result: dict | None = None
+        self_any._best_live_result = None
 
         self._corridor_rmse_manual_active: bool = False
 
@@ -141,10 +143,10 @@ class CertusIndexSplineApp(
 
         self._auto_best_two_stage_refine: bool = False
 
-        self._auto_best_second_stage_pending: dict[str, Any] | None = None
-        self._corridor_auto_refine_plan: dict[str, Any] | None = None
+        self_any._auto_best_second_stage_pending = None
+        self_any._corridor_auto_refine_plan = None
 
-        self._preview_wait_event: Event | None = None
+        self_any._preview_wait_event = None
 
         self._rmse_fit_lambda_enabled: bool = SIO2_DEFAULT_RMSE_FIT_LAMBDA_ENABLED
 

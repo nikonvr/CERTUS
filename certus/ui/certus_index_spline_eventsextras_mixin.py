@@ -260,7 +260,7 @@ class CertusIndexSplineEventsExtrasMixin(_IndexSplineHost):
         QMessageBox.critical(cast("Any", self), "Optimization error", s_msg)
 
         self._worker_role = "idle"
-        self._corridor_auto_refine_plan = None
+        self._corridor_auto_refine_plan: Any = None
 
         self._refresh_post_optimization_option_controls()
 

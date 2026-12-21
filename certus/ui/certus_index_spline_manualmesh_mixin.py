@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import functools
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from PyQt6.QtWidgets import QDialog, QMessageBox
@@ -31,7 +31,13 @@ from certus.utils.certus_progress_tracker import StepState, build_progress_snaps
 from certus.utils.certus_skeleton import install_skeleton
 
 
-class CertusIndexSplineManualMeshMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
+
+
+class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
     """CertusIndexSplineManualMeshMixin."""
 
     @staticmethod
@@ -100,10 +106,10 @@ class CertusIndexSplineManualMeshMixin:
         y_measurement = np.empty(0, dtype=np.float64)
         
         if self.df is not None and "lambda" in self.df.columns:
-            if "T" in self.df.columns and result.get("t_theo") is not None and len(result.get("t_theo")) > 0:
+            if "T" in self.df.columns and result.get("t_theo") is not None and len(cast("Any", result.get("t_theo"))) > 0:
                 lam_measurement = ensure_lam_nm_array(self.df["lambda"].to_numpy(dtype=np.float64))
                 y_measurement = _to_fraction_T(self.df["T"].to_numpy(dtype=np.float64))
-            elif "R" in self.df.columns and result.get("r_theo") is not None and len(result.get("r_theo")) > 0:
+            elif "R" in self.df.columns and result.get("r_theo") is not None and len(cast("Any", result.get("r_theo"))) > 0:
                 lam_measurement = ensure_lam_nm_array(self.df["lambda"].to_numpy(dtype=np.float64))
                 y_measurement = _to_fraction_T(self.df["R"].to_numpy(dtype=np.float64))
 
@@ -115,13 +121,13 @@ class CertusIndexSplineManualMeshMixin:
             y_measurement=y_measurement,
             y_label=y_label_str,
             initial_delta_ns=0.0,
-            parent=self,
+            parent=cast("Any", self),
         )
 
         def _on_delta_preview(delta_ns: float) -> None:
             if not self._apply_manual_substrate_offset_preview(result, float(delta_ns)):
                 QMessageBox.warning(
-                    self,
+                    cast("Any", self),
                     "Delta ns",
                     "Failed to apply delta ns to the current curve.",
                 )
@@ -167,10 +173,10 @@ class CertusIndexSplineManualMeshMixin:
         y_measurement = np.empty(0, dtype=np.float64)
         
         if self.df is not None and "lambda" in self.df.columns:
-            if "T" in self.df.columns and result.get("t_theo") is not None and len(result.get("t_theo")) > 0:
+            if "T" in self.df.columns and result.get("t_theo") is not None and len(cast("Any", result.get("t_theo"))) > 0:
                 lam_measurement = ensure_lam_nm_array(self.df["lambda"].to_numpy(dtype=np.float64))
                 y_measurement = _to_fraction_T(self.df["T"].to_numpy(dtype=np.float64))
-            elif "R" in self.df.columns and result.get("r_theo") is not None and len(result.get("r_theo")) > 0:
+            elif "R" in self.df.columns and result.get("r_theo") is not None and len(cast("Any", result.get("r_theo"))) > 0:
                 lam_measurement = ensure_lam_nm_array(self.df["lambda"].to_numpy(dtype=np.float64))
                 y_measurement = _to_fraction_T(self.df["R"].to_numpy(dtype=np.float64))
 
@@ -185,8 +191,8 @@ class CertusIndexSplineManualMeshMixin:
                 list(self.df.columns) if self.df is not None else "None",
                 result.get("t_theo") is not None,
                 result.get("r_theo") is not None,
-                len(result.get("t_theo")) if result.get("t_theo") is not None else 0,
-                len(result.get("r_theo")) if result.get("r_theo") is not None else 0,
+                len(cast("Any", result.get("t_theo"))) if result.get("t_theo") is not None else 0,
+                len(cast("Any", result.get("r_theo"))) if result.get("r_theo") is not None else 0,
                 sorted(result.keys())[:20],
             )
         dlg = ManualSigmaKnotDialog(
@@ -208,7 +214,7 @@ class CertusIndexSplineManualMeshMixin:
                         "Launch refused: an optimization is already in progress."
                     )
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "An optimization is already in progress. Wait for it to finish before restarting.",
                 )
@@ -218,7 +224,7 @@ class CertusIndexSplineManualMeshMixin:
                 if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
                     self._manual_knots_dialog.append_runtime_log("Launch refused: no usable current result.")
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "No usable current result to restart optimization.",
                 )
@@ -263,7 +269,7 @@ class CertusIndexSplineManualMeshMixin:
                         "Launch refused: an optimization is already in progress."
                     )
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "An optimization is already in progress. Wait for it to finish before restarting.",
                 )
@@ -271,7 +277,7 @@ class CertusIndexSplineManualMeshMixin:
             seed_current = self._manual_postprocess_seed_result()
             if not isinstance(seed_current, dict):
                 notify(
-                    self,
+                    cast("Any", self),
                     "Autoshift",
                     "No usable current result to start autoshift.",
                 )
@@ -294,7 +300,7 @@ class CertusIndexSplineManualMeshMixin:
                         "Launch refused: an optimization is already in progress."
                     )
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "An optimization is already in progress. Wait for it to finish before restarting.",
                 )
@@ -302,7 +308,7 @@ class CertusIndexSplineManualMeshMixin:
             seed_current = self._manual_postprocess_seed_result()
             if not isinstance(seed_current, dict):
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "No usable current result to restart optimization.",
                 )
@@ -310,7 +316,7 @@ class CertusIndexSplineManualMeshMixin:
             selected_lambda_knots_nm = dlg.selected_lambda_knots()
             if len(selected_lambda_knots_nm) < 2:
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "At least two active knots are required for automatic repartition.",
                 )
@@ -377,7 +383,7 @@ class CertusIndexSplineManualMeshMixin:
                         "Launch refused: an optimization is already in progress."
                     )
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "An optimization is already in progress. Wait for it to finish before restarting.",
                 )
@@ -387,7 +393,7 @@ class CertusIndexSplineManualMeshMixin:
                 if self.logger:
                     self.logger.warning("INDEX_SPLINE GUI: auto_clean refused because no usable seed result")
                 notify(
-                    self,
+                    cast("Any", self),
                     "Advanced clean",
                     "No usable current result to start cleaning.",
                 )
@@ -430,7 +436,7 @@ class CertusIndexSplineManualMeshMixin:
                         "Launch refused: an optimization is already in progress."
                     )
                 notify(
-                    self,
+                    cast("Any", self),
                     "Manual knots",
                     "An optimization is already in progress. Wait for it to finish before restarting.",
                 )
@@ -440,7 +446,7 @@ class CertusIndexSplineManualMeshMixin:
                 if self.logger:
                     self.logger.warning("INDEX_SPLINE GUI: auto_add_one refused because no usable seed result")
                 notify(
-                    self,
+                    cast("Any", self),
                     "Auto add one",
                     "No usable current result to start auto insertion.",
                 )
@@ -508,7 +514,7 @@ class CertusIndexSplineManualMeshMixin:
         def _on_dialog_finished(_result_code: int) -> None:
             dlg_ref = getattr(self, "_manual_knots_dialog", None)
             if dlg_ref is dlg:
-                self._manual_knots_dialog = None
+                cast("Any", self)._manual_knots_dialog = None
             if self.logger:
                 self.logger.info("INDEX_SPLINE GUI: manual knots dialog closed")
 
@@ -563,7 +569,7 @@ class CertusIndexSplineManualMeshMixin:
         dlg.stop_requested.connect(self._on_stop)
         dlg.delta_preview_requested.connect(_on_delta_preview)
         dlg.finished.connect(_on_dialog_finished)
-        self._manual_knots_dialog = dlg
+        cast("Any", self)._manual_knots_dialog = dlg
         dlg.clear_runtime_log()
         seed_d, seed_rmse = _runtime_metrics_from_result_dict(result)
         # Initialize per-K best tracking with the current solution at dialog open
@@ -995,14 +1001,14 @@ class CertusIndexSplineManualMeshMixin:
             if self.logger:
                 self.logger.info("Manual nodes: action requested but no base result is available.")
             notify(
-                self,
+                cast("Any", self),
                 "Manual knots",
                 "Run an optimization first to have a base result.",
             )
             return
         if not self._can_offer_manual_extra_knots(seed):
             notify(
-                self,
+                cast("Any", self),
                 "Manual knots",
                 "The current result does not allow adding more manual knots.",
             )

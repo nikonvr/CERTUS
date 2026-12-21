@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -74,7 +74,13 @@ def _plot_spectrum_raw_scatter(
     )
 
 
-class _CorridorExportMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
+
+
+class _CorridorExportMixin(_IndexSplineHost):
     """Mixin containing corridor and nk export methods."""
 
     def _ensure_complete_manifest_for_secondary_export(self) -> bool:
@@ -91,7 +97,7 @@ class _CorridorExportMixin:
         msg = "Export blocked: incomplete manifest (" + ", ".join(missing_manifest_fields) + ")"
         if hasattr(self, "logger"):
             self.logger.error("INDEX_SPLINE secondary export blocked: %s", msg)
-        QMessageBox.warning(self, "Export blocked", msg)
+        QMessageBox.warning(cast("Any", self), "Export blocked", msg)
         return False
 
     def _export_corridor_rmse_profile_clipboard(self) -> None:
@@ -101,7 +107,7 @@ class _CorridorExportMixin:
         r_s = np.asarray(getattr(self, "_corridor_rmse_vals", []), dtype=np.float64).ravel()
 
         if d_s.size == 0 or r_s.size != d_s.size:
-            notify(self, "Export data", "No RMSE(d) curve in memory.")
+            notify(cast("Any", self), "Export data", "No RMSE(d) curve in memory.")
             return
 
         lines: list[str] = []
@@ -180,7 +186,7 @@ class _CorridorExportMixin:
         txt = "\n".join(lines) + "\n"
         cb = QApplication.clipboard()
         if cb is None:
-            QMessageBox.warning(self, "Export data", "Clipboard unavailable.")
+            QMessageBox.warning(cast("Any", self), "Export data", "Clipboard unavailable.")
             return
 
         cb.setText(txt)
@@ -196,7 +202,7 @@ class _CorridorExportMixin:
         display = self._last_result if isinstance(self._last_result, dict) else {}
 
         if not isinstance(source, dict):
-            notify(self, "Export enveloppe n/k", "No RMSE(d) source data available.")
+            notify(cast("Any", self), "Export enveloppe n/k", "No RMSE(d) source data available.")
             return
 
         d_vals = np.asarray(source.get("profile_d_values_nm", []), dtype=np.float64).ravel()
@@ -206,7 +212,7 @@ class _CorridorExportMixin:
 
         if d_vals.size == 0 or r_vals.size != d_vals.size or n_curves.ndim != 2 or k_curves.ndim != 2:
             notify(
-                self,
+                cast("Any", self),
                 "Export enveloppe n/k",
                 "No valid RMSE(d)/n/k grid in memory.",
             )
@@ -214,7 +220,7 @@ class _CorridorExportMixin:
 
         if n_curves.shape[0] != d_vals.size or k_curves.shape != n_curves.shape or n_curves.shape[1] == 0:
             notify(
-                self,
+                cast("Any", self),
                 "Export enveloppe n/k",
                 "n/k curves are not aligned with RMSE(d) points.",
             )
@@ -227,7 +233,7 @@ class _CorridorExportMixin:
 
         if lam_ref.size != n_curves.shape[1]:
             notify(
-                self,
+                cast("Any", self),
                 "Export enveloppe n/k",
                 "Wavelength axis is unavailable or mismatched.",
             )
@@ -235,7 +241,7 @@ class _CorridorExportMixin:
 
         m = np.isfinite(d_vals) & np.isfinite(r_vals)
         if not np.any(m):
-            notify(self, "Export enveloppe n/k", "No finite RMSE(d) points available.")
+            notify(cast("Any", self), "Export enveloppe n/k", "No finite RMSE(d) points available.")
             return
 
         d_work = d_vals[m]
@@ -258,7 +264,7 @@ class _CorridorExportMixin:
 
         env_mask = _rmse_d_lower_envelope_mask(d_work, r_work, tol_nm)
         if not np.any(env_mask):
-            notify(self, "Export enveloppe n/k", "No envelope points selected.")
+            notify(cast("Any", self), "Export enveloppe n/k", "No envelope points selected.")
             return
 
         d_env = d_work[env_mask]
@@ -268,7 +274,7 @@ class _CorridorExportMixin:
 
         ok_lam = np.isfinite(lam_ref)
         if int(np.sum(ok_lam)) < 2:
-            notify(self, "Export enveloppe n/k", "Not enough finite wavelength points.")
+            notify(cast("Any", self), "Export enveloppe n/k", "Not enough finite wavelength points.")
             return
 
         lam_use = np.asarray(lam_ref[ok_lam], dtype=np.float64)
@@ -284,13 +290,13 @@ class _CorridorExportMixin:
         lam_max = float(np.nanmax(lam_use))
 
         if not np.isfinite(lam_min) or not np.isfinite(lam_max) or lam_max <= lam_min:
-            notify(self, "Export enveloppe n/k", "Invalid wavelength interval.")
+            notify(cast("Any", self), "Export enveloppe n/k", "Invalid wavelength interval.")
             return
 
         ts = time.strftime("%Y%m%d_%H%M%S")
         out_default = str(Path.cwd() / f"RMSEd_envelope_nk_{ts}.xlsx")
         out_path, _ = QFileDialog.getSaveFileName(
-            self,
+            cast("Any", self),
             "Export n/k envelope (Excel)",
             out_default,
             "Excel Workbook (*.xlsx);;All Files (*.*)",
@@ -319,7 +325,7 @@ class _CorridorExportMixin:
         lam_master = np.asarray(np.sort(lam_master), dtype=np.float64)
 
         if lam_master.size == 0:
-            notify(self, "Export enveloppe n/k", "No lambda grid available for export.")
+            notify(cast("Any", self), "Export enveloppe n/k", "No lambda grid available for export.")
             return
 
         idx_map = {round(float(v), 9): int(i) for i, v in enumerate(lam_master.tolist())}
@@ -353,7 +359,7 @@ class _CorridorExportMixin:
         df_k = pd.DataFrame(cols_k)
 
         if df_n.empty or df_k.empty:
-            notify(self, "Export enveloppe n/k", "No data to export.")
+            notify(cast("Any", self), "Export enveloppe n/k", "No data to export.")
             return
 
         try:
@@ -368,7 +374,7 @@ class _CorridorExportMixin:
                         ws.cell(row=2, column=col_idx, value=v_r)
         except (OSError, ValueError, TypeError, RuntimeError) as exc:
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Export enveloppe n/k",
                 f"Unable to write Excel file.\n{describe_error(exc)}",
             )
@@ -391,7 +397,7 @@ class _CorridorExportMixin:
             return
 
         if self._last_result is None:
-            QMessageBox.warning(self, "Export", "No result to export.")
+            QMessageBox.warning(cast("Any", self), "Export", "No result to export.")
             return
 
         start_dir = get_certus_last_dir()
@@ -409,7 +415,7 @@ class _CorridorExportMixin:
 
         suggested = str(Path(start_dir) / "certus_index_spline_nk.csv")
         path, _ = QFileDialog.getSaveFileName(
-            self,
+            cast("Any", self),
             "Export indices",
             suggested,
             "CSV (*.csv);;All (*.*)",
@@ -419,7 +425,7 @@ class _CorridorExportMixin:
 
         ser = self._prepare_nk_data_tab_series(self._last_result)
         if ser is None:
-            QMessageBox.warning(self, "Export", "Empty grid.")
+            QMessageBox.warning(cast("Any", self), "Export", "Empty grid.")
             return
 
         (
@@ -449,10 +455,10 @@ class _CorridorExportMixin:
             set_certus_last_dir(path)
             self.lbl_status.setText(f"CSV saved: {path}")
         except OSError as e:
-            QMessageBox.critical(self, "Export", describe_error(e))
+            QMessageBox.critical(cast("Any", self), "Export", describe_error(e))
 
 
-class _RunMixin:
+class _RunMixin(_IndexSplineHost):
     """Mixin containing optimization run logic, live update and result plotting."""
 
     _LIVE_LOG_REMINDER_S = 3.0
@@ -521,7 +527,7 @@ class _RunMixin:
         reset_smart_init_preview_guard(cfg)
 
         self._best_live_rmse = float("inf")
-        self._best_live_result = None
+        cast("Any", self)._best_live_result = None
         self._last_worker_result = None
         self._corridor_rmse_manual_active = False
         self._corridor_rmse_manual_lo = float("nan")
@@ -614,7 +620,7 @@ class _RunMixin:
 
         if np.isfinite(current_rmse) and (self._best_live_result is None or current_rmse < self._best_live_rmse):
             self._best_live_rmse = current_rmse
-            self._best_live_result = _snap_spline_visual_dict(result)
+            cast("Any", self)._best_live_result = _snap_spline_visual_dict(result)
             improved = True
 
         to_plot = self._best_live_result if self._best_live_result is not None else _snap_spline_visual_dict(result)
@@ -673,8 +679,9 @@ class _RunMixin:
             logger.debug("nk monitor update in _on_live_update failed", exc_info=True)
 
     def _start_auto_best_second_stage(self) -> None:
-        pend = self._auto_best_second_stage_pending
-        self._auto_best_second_stage_pending = None
+        self_any: Any = self
+        pend = self_any._auto_best_second_stage_pending
+        self_any._auto_best_second_stage_pending = None
         if not isinstance(pend, dict):
             return
 
@@ -692,7 +699,7 @@ class _RunMixin:
 
         self.__class__._prepare_worker_restart(self)
         self._best_live_rmse = float("inf")
-        self._best_live_result = None
+        cast("Any", self)._best_live_result = None
         self._log_prog_last = -1
         self._last_live_log_mono = 0.0
         self._live_best_detail_log_mono = 0.0
@@ -852,12 +859,13 @@ class _RunMixin:
 
         y_spec = tt_s if rt_s is None else np.concatenate([tt_s, rt_s])
         # Helper to avoid circular import if needed, otherwise local import
+        badge_fn: Any
         try:
             from certus.ui.certus_index_spline_ui import _add_spectrum_thickness_badge as badge_fn
         except ImportError:
-            # Fallback to local rendering module badge function if defined, or stub
-            def badge_fn(*args):
+            def _noop_badge(*args: Any) -> Any:
                 return None
+            badge_fn = _noop_badge
         badge_fn(self.plot_T, x_mod, y_spec, d_nm)
 
         self.plot_n.autoRange()

@@ -25,6 +25,105 @@ from certus.utils.certus_progress_tracker import StepState, build_progress_snaps
 from certus.utils.certus_skeleton import uninstall_skeleton
 
 
+def _select_corridor_grid_promotion_candidate(
+    host: Any,
+    result: dict[str, Any],
+    n_glob_imp: int,
+) -> tuple[dict[str, Any] | None, str, str, str, float, float, float, bool]:
+    best_global_result = result.get("profile_d_manual_grid_best_global_result")
+    curve_minimum_result = result.get("profile_d_manual_grid_curve_minimum_result")
+    curve_beats = bool(result.get("profile_d_manual_grid_curve_beats_nominal", False))
+    grid_cov_ok = bool(result.get("profile_d_manual_grid_coverage_complete", False))
+    delta_curve = float(result.get("profile_d_manual_grid_curve_vs_nominal_delta_rmse", float("nan")))
+
+    rmse_best_global = (
+        host._rmse_from_result_dict(best_global_result) if isinstance(best_global_result, dict) else float("nan")
+    )
+    rmse_curve = (
+        host._rmse_from_result_dict(curve_minimum_result)
+        if isinstance(curve_minimum_result, dict)
+        else float("nan")
+    )
+
+    cand_global_ok = bool(
+        int(n_glob_imp) > 0 and isinstance(best_global_result, dict) and np.isfinite(rmse_best_global)
+    )
+    cand_curve_ok = bool(curve_beats and isinstance(curve_minimum_result, dict) and np.isfinite(rmse_curve))
+
+    if int(n_glob_imp) > 0 and (not cand_global_ok) and host.logger:
+        host.logger.warning(
+            "GUI RMSE(d) regular grid | global_opt_improved=%d but best_global_result missing/invalid rmse.",
+            int(n_glob_imp),
+        )
+
+    chosen_seed: dict[str, Any] | None = None
+    chosen_origin = ""
+    chosen_log_tag = ""
+    chosen_status = ""
+    if cand_global_ok and cand_curve_ok:
+        if rmse_curve < rmse_best_global:
+            chosen_seed = dict(cast("Any", curve_minimum_result))
+            chosen_origin = "corridor-profile-curve-minimum"
+            chosen_log_tag = "order C2:corridor-curve-min-promoted-over-global-opt"
+            chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted | auto-refine in progress"
+        else:
+            chosen_seed = dict(cast("Any", best_global_result))
+            chosen_origin = "corridor-global-optimization-best"
+            chosen_log_tag = "order C:corridor-global-opt-best-promoted"
+            chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
+    elif cand_global_ok:
+        chosen_seed = dict(cast("Any", best_global_result))
+        chosen_origin = "corridor-global-optimization-best"
+        chosen_log_tag = "order C:corridor-global-opt-best-promoted"
+        chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
+    elif cand_curve_ok:
+        chosen_seed = dict(cast("Any", curve_minimum_result))
+        chosen_origin = "corridor-profile-curve-minimum"
+        chosen_log_tag = "order B2:corridor-curve-min-promoted"
+        chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted as nominal | auto-refine in progress"
+    return (
+        chosen_seed,
+        chosen_origin,
+        chosen_log_tag,
+        chosen_status,
+        rmse_best_global,
+        rmse_curve,
+        delta_curve,
+        grid_cov_ok,
+    )
+
+
+def _log_corridor_post_merge_curve(host: Any, upd: dict[str, Any]) -> None:
+    if host.logger:
+        dv = np.asarray(upd.get("profile_d_values_nm", []), dtype=np.float64).ravel()
+        rv = np.asarray(upd.get("profile_d_rmse_values", []), dtype=np.float64).ravel()
+        if dv.size and rv.size == dv.size:
+            fg_z = np.isfinite(dv) & np.isfinite(rv)
+            if np.any(fg_z):
+                dz = dv[fg_z]
+                rz = rv[fg_z]
+                jz = int(np.argmin(rz))
+                host.logger.info(
+                    "[INDEX_SPLINE.CORRIDORS] post-merge curve | points=%d | rmse_min=%.8f | d=%.6f nm | "
+                    "nominal_dict_d_nm=%s | nominal_dict_rmse=%s",
+                    int(dz.size),
+                    float(rz[jz]),
+                    float(dz[jz]),
+                    (
+                        f"{float(host._last_result.get('d_nm', float('nan'))):.6f}"
+                        if isinstance(host._last_result, dict)
+                        and np.isfinite(float(host._last_result.get("d_nm", float("nan"))))
+                        else "n/a"
+                    ),
+                    (
+                        f"{host._rmse_from_result_dict(host._last_result):.8f}"
+                        if isinstance(host._last_result, dict)
+                        and np.isfinite(host._rmse_from_result_dict(host._last_result))
+                        else "n/a"
+                    ),
+                )
+
+
 class _CorridorWorkerMixin(_CorridorTabMixin):
     """Mixin containing the corridor worker callbacks; the plot tab is in `_CorridorTabMixin`, which this class inherits."""
 
@@ -171,57 +270,16 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
                 f"{t_ms:.1f}" if np.isfinite(t_ms) else "n/a",
             )
 
-        best_global_result = result.get("profile_d_manual_grid_best_global_result")
-        curve_minimum_result = result.get("profile_d_manual_grid_curve_minimum_result")
-        curve_beats = bool(result.get("profile_d_manual_grid_curve_beats_nominal", False))
-        grid_cov_ok = bool(result.get("profile_d_manual_grid_coverage_complete", False))
-        delta_curve = float(result.get("profile_d_manual_grid_curve_vs_nominal_delta_rmse", float("nan")))
-
-        rmse_best_global = (
-            self._rmse_from_result_dict(best_global_result) if isinstance(best_global_result, dict) else float("nan")
-        )
-        rmse_curve = (
-            self._rmse_from_result_dict(curve_minimum_result)
-            if isinstance(curve_minimum_result, dict)
-            else float("nan")
-        )
-
-        cand_global_ok = bool(
-            int(n_glob_imp) > 0 and isinstance(best_global_result, dict) and np.isfinite(rmse_best_global)
-        )
-        cand_curve_ok = bool(curve_beats and isinstance(curve_minimum_result, dict) and np.isfinite(rmse_curve))
-
-        if int(n_glob_imp) > 0 and (not cand_global_ok) and self.logger:
-            self.logger.warning(
-                "GUI RMSE(d) regular grid | global_opt_improved=%d but best_global_result missing/invalid rmse.",
-                int(n_glob_imp),
-            )
-
-        chosen_seed: dict[str, Any] | None = None
-        chosen_origin = ""
-        chosen_log_tag = ""
-        chosen_status = ""
-        if cand_global_ok and cand_curve_ok:
-            if rmse_curve < rmse_best_global:
-                chosen_seed = dict(cast("Any", curve_minimum_result))
-                chosen_origin = "corridor-profile-curve-minimum"
-                chosen_log_tag = "order C2:corridor-curve-min-promoted-over-global-opt"
-                chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted | auto-refine in progress"
-            else:
-                chosen_seed = dict(cast("Any", best_global_result))
-                chosen_origin = "corridor-global-optimization-best"
-                chosen_log_tag = "order C:corridor-global-opt-best-promoted"
-                chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
-        elif cand_global_ok:
-            chosen_seed = dict(cast("Any", best_global_result))
-            chosen_origin = "corridor-global-optimization-best"
-            chosen_log_tag = "order C:corridor-global-opt-best-promoted"
-            chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
-        elif cand_curve_ok:
-            chosen_seed = dict(cast("Any", curve_minimum_result))
-            chosen_origin = "corridor-profile-curve-minimum"
-            chosen_log_tag = "order B2:corridor-curve-min-promoted"
-            chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted as nominal | auto-refine in progress"
+        (
+            chosen_seed,
+            chosen_origin,
+            chosen_log_tag,
+            chosen_status,
+            rmse_best_global,
+            rmse_curve,
+            delta_curve,
+            grid_cov_ok,
+        ) = _select_corridor_grid_promotion_candidate(self, result, n_glob_imp)
 
         if isinstance(chosen_seed, dict):
             if not grid_cov_ok:
@@ -281,34 +339,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
                         chosen_origin,
                     )
 
-        if self.logger:
-            dv = np.asarray(upd.get("profile_d_values_nm", []), dtype=np.float64).ravel()
-            rv = np.asarray(upd.get("profile_d_rmse_values", []), dtype=np.float64).ravel()
-            if dv.size and rv.size == dv.size:
-                fg_z = np.isfinite(dv) & np.isfinite(rv)
-                if np.any(fg_z):
-                    dz = dv[fg_z]
-                    rz = rv[fg_z]
-                    jz = int(np.argmin(rz))
-                    self.logger.info(
-                        "[INDEX_SPLINE.CORRIDORS] post-merge curve | points=%d | rmse_min=%.8f | d=%.6f nm | "
-                        "nominal_dict_d_nm=%s | nominal_dict_rmse=%s",
-                        int(dz.size),
-                        float(rz[jz]),
-                        float(dz[jz]),
-                        (
-                            f"{float(self._last_result.get('d_nm', float('nan'))):.6f}"
-                            if isinstance(self._last_result, dict)
-                            and np.isfinite(float(self._last_result.get("d_nm", float("nan"))))
-                            else "n/a"
-                        ),
-                        (
-                            f"{self._rmse_from_result_dict(self._last_result):.8f}"
-                            if isinstance(self._last_result, dict)
-                            and np.isfinite(self._rmse_from_result_dict(self._last_result))
-                            else "n/a"
-                        ),
-                    )
+        _log_corridor_post_merge_curve(self, upd)
 
         return
 

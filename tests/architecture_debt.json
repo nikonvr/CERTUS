@@ -29,7 +29,6 @@
   "fonctions_complexes": {
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
     "certus/spline/spline_workers.py::_run_free_knot_stage": 66,
-    "certus/ui/certus_index_spline_corridor_worker.py::_CorridorWorkerMixin._finish_corridor_rmse_d_grid_worker_done": 72,
     "certus/ui/certus_re_excel_mixin.py::CertusREExcelMixin.load_reverse_engineering_from_path": 66
   },
   "fonctions_non_annotees": [],

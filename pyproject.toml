@@ -9,7 +9,7 @@ name = "certus-optical-suite"
 version = "26.05.0"
 description = "CERTUS optical thin-film suite (design, strat, RE, index, metal)."
 readme = "README.md"
-requires-python = ">=3.15.3"
+requires-python = ">=3.15.3,<3.16"
 license = "GPL-3.0-only"
 keywords = ["optics", "thin-films", "transfer-matrix", "optical-coatings", "spectroscopy"]
 authors = [

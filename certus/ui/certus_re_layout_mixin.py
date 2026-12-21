@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import functools
 import logging
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -85,7 +86,11 @@ calc_spectrum_front = calc_spectrum_front_wrapper
 calc_spectrum_full_exact = calc_spectrum_full_exact_wrapper
 
 
-class CertusRELayoutMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_re_state_mixin import _REHost
+else:
+    _REHost = object
+class CertusRELayoutMixin(_REHost):
     """CertusRELayoutMixin for CERTUS_RE."""
 
     def _get_default_splitter_sizes(self) -> list[int]:
@@ -117,7 +122,7 @@ class CertusRELayoutMixin:
 
         self.btn_theme = CertusThemeToggle(header_widget)
 
-        header_widget.layout().addWidget(self.btn_theme)
+        cast("Any", header_widget.layout()).addWidget(self.btn_theme)
 
         left_layout.addWidget(header_widget)
 
@@ -299,17 +304,11 @@ class CertusRELayoutMixin:
         hint.setStyleSheet(f"color: {CertusTheme.TEXT_SUB}; font-size: {Typography.BODY}pt;")
 
         lay.addWidget(hint)
-
         row = QHBoxLayout()
-
         row.addWidget(QLabel("Mode :"))
-
-        _re_speed_btn_group = QButtonGroup(self)
-
+        _re_speed_btn_group = QButtonGroup(cast("Any", self))
         self.re_speed_slow_radio = QRadioButton("Slow")
-
         self.re_speed_slow_radio.setToolTip("Multistarts ×4, top-K 5, shakes 8, increased P1/2a/2b iterations.")
-
         self.re_speed_medium_radio = QRadioButton("Medium")
 
         self.re_speed_medium_radio.setToolTip(
@@ -466,36 +465,22 @@ class CertusRELayoutMixin:
         if hasattr(self, "l0_spin"):
             return
 
-        self.l0_spin = QDoubleSpinBox(self)
-
+        self.l0_spin = QDoubleSpinBox(cast("Any", self))
         self.l0_spin.setRange(200, 20000)
-
         self.l0_spin.setValue(CFG.DEFAULT_L0)
-
         self.l0_spin.setDecimals(1)
-
         self.l0_spin.setSuffix(" nm")
-
         self.l0_spin.valueChanged.connect(self._on_schedule_eval_signal)
-
         self.l0_spin.valueChanged.connect(self._on_l0_changed_refresh_front_table)
-
         self.l0_spin.valueChanged.connect(self._on_l0_changed_update_substrate_info)
-
         self.l0_spin.setToolTip(
             "λ₀ (nm) after loading RE, fixed by the <b>design</b> sheet (see Excel box above)."
         )
-
         self.l0_spin.setVisible(False)
-
-        self.back_check = QCheckBox(self)
-
+        self.back_check = QCheckBox(cast("Any", self))
         self.back_check.setText("Substrate back face (Fresnel)")
-
         self.back_check.setToolTip("Back side substrate after RE loading, fixed by <b>measurement</b> headers.")
-
         self.back_check.stateChanged.connect(self._on_schedule_eval_instant_signal)
-
         self.back_check.setVisible(False)
 
     def _build_refine_group(self) -> CertusCard:
@@ -813,7 +798,7 @@ class CertusRELayoutMixin:
 
         self.front_table.setHorizontalHeaderLabels(["#", "Mat", "n@λ₀", "QWOT", "Thick(nm)"])
 
-        header = self.front_table.horizontalHeader()
+        header = cast("Any", self.front_table.horizontalHeader())
 
         self.front_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
 
@@ -824,7 +809,7 @@ class CertusRELayoutMixin:
         for idx, width in enumerate((26, 52, 54, 72, 78)):
             header.resizeSection(idx, width)
 
-        self.front_table.verticalHeader().setVisible(False)
+        cast("Any", self.front_table.verticalHeader()).setVisible(False)
 
         self.front_table.setAlternatingRowColors(True)
 
@@ -839,7 +824,7 @@ class CertusRELayoutMixin:
 
         # Install event filter for Excel copy/paste
 
-        self.front_table.installEventFilter(self)
+        self.front_table.installEventFilter(cast("Any", self))
 
         # No Add/Remove/Undo here: reserved for CERTUS_DESIGN (stack edited via Excel / RE file).
 
@@ -870,7 +855,7 @@ class CertusRELayoutMixin:
 
         self._update_target_table_headers()
 
-        self.target_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        cast("Any", self.target_table.horizontalHeader()).setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
         self.target_table.setAlternatingRowColors(True)
 
@@ -1026,7 +1011,7 @@ class CertusRELayoutMixin:
             )
 
         if not runs:
-            notify(parent or self,  # at its line ceiling, the file keeps the parent on the line of the call (U11)
+            notify(parent or cast("Any", self),  # at its line ceiling, the file keeps the parent on the line of the call (U11)
                 "Beam width ap(lambda)",
                 "No result row contains phase 4 data "
                 "(re_p4_beam_ap_knots_deg / re_p4_beam_ap_knots_nm).\n\n"
@@ -1067,12 +1052,9 @@ class CertusRELayoutMixin:
 
         w_hi_pad = float(w_hi + pad)
 
-        dlg = QDialog(parent or self)
-
+        dlg = QDialog(parent or cast("Any", self))
         dlg.setWindowTitle("RE — ap(λ) (phase 4)")
-
         set_certus_window_icon(dlg)
-
         dlg.resize(820, 560)
 
         lay = QVBoxLayout(dlg)
@@ -1213,12 +1195,9 @@ class CertusRELayoutMixin:
     def _show_re_target_plot_overlay(self, best_r: dict, parent=None):
         """Continuous theory curves overlaid on RE experimental points (same idea as CERTUS_DESIGN)."""
 
-        dlg = QDialog(parent or self)
-
+        dlg = QDialog(parent or cast("Any", self))
         dlg.setWindowTitle(f"RE targets vs theory overlay ({best_r.get('label', 'best')})")
-
         set_certus_window_icon(dlg)
-
         dlg.resize(1000, 600)
 
         lay = QVBoxLayout(dlg)
@@ -1264,7 +1243,7 @@ class CertusRELayoutMixin:
 
             return
 
-        config_groups = {}
+        config_groups: dict[Any, Any] = {}
 
         min_w, max_w = 1e6, -1e6
 
@@ -1392,12 +1371,9 @@ class CertusRELayoutMixin:
     def _show_re_indices_plot_overlay(self, best_r: dict, parent=None):
         """H, L and substrate indices: nominal vs final model (splines / drift %; substrate = Cauchy 3p if phase 2b)."""
 
-        dlg = QDialog(parent or self)
-
+        dlg = QDialog(parent or cast("Any", self))
         dlg.setWindowTitle(f"RE vs nominal indices overlay ({best_r.get('label', 'best')})")
-
         set_certus_window_icon(dlg)
-
         dlg.resize(1000, 600)
 
         lay = QVBoxLayout(dlg)
@@ -1604,12 +1580,9 @@ class CertusRELayoutMixin:
     def _show_re_delta_qwot_plot(self, best_r: dict, initial_stack: list, original_eps: np.ndarray, parent=None):
         """DeltaQWOT Histogram = (4/lambda₀)(n_finep_fin  n_initep_init), n_fin includes DeltaRe splines of the run."""
 
-        dlg = QDialog(parent or self)
-
+        dlg = QDialog(parent or cast("Any", self))
         dlg.setWindowTitle(f"Delta QWOT histogram ({best_r.get('label', 'best')})")
-
         set_certus_window_icon(dlg)
-
         dlg.resize(800, 500)
 
         lay = QVBoxLayout(dlg)

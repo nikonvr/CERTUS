@@ -37,8 +37,9 @@
     "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py"]
   },
   "L9": {
-    "titre": "Dette des grands fichiers UI",
-    "allow": ["certus/ui/*.py", "tests/architecture_debt.json", "tests/ui/test_*.py", "tests/unit/test_*.py"],
+    "titre": "Dette d'architecture de l'UI a zero",
+    "allow": ["certus/ui/*.py", "certus/utils/certus_ux.py", "tests/architecture_debt.json", "tests/ui/test_*.py", "tests/ui/*_reference.json", "tests/unit/test_*.py"],
+    "deny": ["certus/ui/certus_theme.py"],
     "moves": true
   },
   "L10": {

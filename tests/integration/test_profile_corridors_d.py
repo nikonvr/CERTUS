@@ -1,148 +1,17 @@
-"""Minimal test: n/k corridors by d-profiling (no UI).
+"""Contract of the live payload of the n/k corridors by d-profiling (no UI, no fit).
 
-
-
-Budgets are intentionally tight so the whole module finishes in about 30-45s
-
-(typical laptop; uses a local monkeypatch on ``corridor_profile_refit_maxfun``):
-
-fewer lambda points, fewer spline segments, capped continuation steps, no boundary bisection
-
-unless the scenario requires it.
-
-
+The d-profiling scenarios that once lived here are gone; their budget fixture patched
+``corridor_profile_refit_maxfun`` in modules that only re-export it, and nothing used it.
 """
-
 
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
-import certus.spline.certus_index_spline_core as _core_mod
-import certus.spline.spline_profile_corridors as _spc_mod
-from certus.spline.certus_index_spline_core import (
-    DataType,
-    SplineOptConfig,
-)
 from certus.spline.certus_index_spline_corridor_contract import (
     CORRIDOR_LIVE_STATUS,
     normalize_corridor_live_payload,
 )
-
-# --- Fast suite defaults (total runtime target ~15-20s) ---
-# ── PARE-FEU ──────────────────────────────────────────────────────────────────
-#These budgets are deliberately tight for the CI.
-# The tests check the STRUCTURE of the results (keys, shapes, intervals),
-# NOT exact numerical convergence.
-#If a test fails after reduction: increase its local n=, NOT these globals.
-# ──────────────────────────────────────────────────────────────────────────────
-
-
-_LAM_N = 14
-
-
-_N_SEG = 5
-
-
-_POLISH = 150  # cfg polish_maxfun (production floor for refits is bypassed below in tests)
-
-
-
-
-
-@pytest.fixture(autouse=True)
-
-def _cheap_corridor_refit_maxfun(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-
-    """Lower L-BFGS-B maxfun for d-profiling refits in this module only (production floor stays 300)."""
-
-    if "test_corridor_profile_refit_maxfun_override_and_fallback" in request.node.nodeid:
-
-        return
-
-    def _cheap(cfg: SplineOptConfig, override: int | None = None) -> int:
-
-        if override is not None:
-
-            return int(max(50, min(int(override), 150)))
-
-        v = getattr(cfg, "corridor_profile_d_polish_maxfun", None)
-
-        if v is not None:
-
-            try:
-
-                iv = int(v)
-
-                if iv > 0:
-
-                    return int(max(50, min(iv, 120)))
-
-            except (TypeError, ValueError):
-
-                pass
-
-        return 60
-
-    monkeypatch.setattr(_core_mod, "corridor_profile_refit_maxfun", _cheap)
-
-    monkeypatch.setattr(_spc_mod, "corridor_profile_refit_maxfun", _cheap)
-
-
-
-def _lam(lo: float = 400.0, hi: float = 800.0, n: int | None = None) -> np.ndarray:
-
-    return np.linspace(lo, hi, int(n or _LAM_N))
-
-
-
-def _cfg_base(*, lam: np.ndarray, n_seg: int | None = None, **kwargs: object) -> SplineOptConfig:
-
-    n_seg_eff = int(n_seg if n_seg is not None else _N_SEG)
-
-    t_exp = kwargs.pop("t_exp", None)
-
-    if t_exp is None:
-
-        t_exp = np.full_like(lam, 0.92, dtype=np.float64)
-
-    return SplineOptConfig(
-
-        lam_nm=np.asarray(lam, dtype=np.float64),
-
-        data_type=DataType.TRANSMISSION,
-
-        t_exp=np.asarray(t_exp, dtype=np.float64),
-
-        t_is_ratio=True,
-
-        substrate_name="Sapphire",
-
-        substrate_thickness_nm=0.0,
-
-        d_min_nm=80.0,
-
-        d_max_nm=220.0,
-
-        n_seg=n_seg_eff,
-
-        n_min=1.0,
-
-        n_max=3.5,
-
-        k_min=1e-8,
-
-        k_max=1e-1,
-
-        rmse_fit_lambda_nm=(float(lam[0]), float(lam[-1])),
-
-        corridor_profile_d_polish_maxfun=_POLISH,
-
-        **kwargs,
-
-    )
-
 
 
 def test_corridor_payload_contract_roundtrip() -> None:

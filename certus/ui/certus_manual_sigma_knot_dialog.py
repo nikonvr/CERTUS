@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -148,7 +149,9 @@ class _LambdaKnotRow(QFrame):
         self.spin.setSingleStep(max(1.0, 0.01 * (float(lam_max_nm) - float(lam_min_nm))))
         self.spin.setValue(float(np.clip(initial_nm, lam_min_nm, lam_max_nm)))
         self.spin.valueChanged.connect(self._emit_value_changed)
-        self.spin.lineEdit().selectionChanged.connect(self._emit_select)
+        le = self.spin.lineEdit()
+        if le is not None:
+            le.selectionChanged.connect(self._emit_select)
         layout.addWidget(self.spin, 1)
 
         btn_remove = QPushButton("Remove", self)
@@ -185,17 +188,17 @@ class _LambdaKnotRow(QFrame):
 class ManualSigmaKnotDialog(QDialog):
     """Dialog for manual placement of extra knots on the lambda axis."""
 
-    local_apply_requested = pyqtSignal(list, float)
-    delta_preview_requested = pyqtSignal(float)
-    auto_shift_requested = pyqtSignal()
-    auto_repartition_log_requested = pyqtSignal()
-    auto_repartition_sigma_requested = pyqtSignal()
-    auto_clean_requested = pyqtSignal(float)
-    force_clean_requested = pyqtSignal()
-    auto_add_one_requested = pyqtSignal()
-    recall_best_requested = pyqtSignal()
-    recall_best_for_k_requested = pyqtSignal(int)
-    stop_requested = pyqtSignal()
+    local_apply_requested = pyqtSignal(list, float)  # type: ignore[call-arg]
+    delta_preview_requested = pyqtSignal(float)  # type: ignore[call-arg]
+    auto_shift_requested = pyqtSignal()  # type: ignore[call-arg]
+    auto_repartition_log_requested = pyqtSignal()  # type: ignore[call-arg]
+    auto_repartition_sigma_requested = pyqtSignal()  # type: ignore[call-arg]
+    auto_clean_requested = pyqtSignal(float)  # type: ignore[call-arg]
+    force_clean_requested = pyqtSignal()  # type: ignore[call-arg]
+    auto_add_one_requested = pyqtSignal()  # type: ignore[call-arg]
+    recall_best_requested = pyqtSignal()  # type: ignore[call-arg]
+    recall_best_for_k_requested = pyqtSignal(int)  # type: ignore[call-arg]
+    stop_requested = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(
         self,
@@ -213,7 +216,7 @@ class ManualSigmaKnotDialog(QDialog):
         super().__init__(parent)
         self.setModal(True)
         self.setWindowTitle("Additional manual knots")
-        screen = QApplication.primaryScreen().availableGeometry()
+        screen = cast("Any", QApplication.primaryScreen()).availableGeometry()
         w = min(940, screen.width() - 40)
         h = min(700, screen.height() - 60)
         self.resize(w, h)
@@ -640,7 +643,7 @@ class ManualSigmaKnotDialog(QDialog):
             }}
             """
         )
-        self.rows_splitter.handle(1).setCursor(Qt.CursorShape.SizeVerCursor)
+        cast("Any", self.rows_splitter.handle(1)).setCursor(Qt.CursorShape.SizeVerCursor)
         layout.addWidget(self.rows_splitter, 1)
 
         self.button_box = QDialogButtonBox(self)
@@ -648,7 +651,7 @@ class ManualSigmaKnotDialog(QDialog):
         self.btn_skip = self.button_box.addButton("Keep current result", QDialogButtonBox.ButtonRole.RejectRole)
 
         if self._keep_open_on_local_apply:
-            self.btn_go.clicked.connect(self._on_apply_keep_open)
+            cast("Any", self.btn_go).clicked.connect(self._on_apply_keep_open)
         else:
             self.button_box.accepted.connect(self._on_accept)
         self.button_box.rejected.connect(self.reject)
@@ -735,7 +738,7 @@ class ManualSigmaKnotDialog(QDialog):
                 line.setBounds((self._lam_min_nm, self._lam_max_nm))
         except AttributeError:
             pass
-        def _on_pos(_line: object = None, r: int = row) -> None:
+        def _on_pos(_line: object = None, r: _LambdaKnotRow = row) -> None:
             self._on_line_position_changed(r)
 
         line.sigPositionChanged.connect(_on_pos)
@@ -988,7 +991,7 @@ class ManualSigmaKnotDialog(QDialog):
         if row.selection_label is not None:
             self.plot.removeItem(row.selection_label)
             row.selection_label = None
-        row.setParent(None)
+        cast("Any", row).setParent(None)
         row.deleteLater()
         if self._selected_row is row:
             self._selected_row = None
@@ -1132,7 +1135,8 @@ class ManualSigmaKnotDialog(QDialog):
             f"Initial K: {k_before}    Active K: {k_after} (Delta {delta_k:+d})    Left-click to add, drag orange lines to move, right-click near a line to remove.{warning}"
         )
         enable_actions = not self._runtime_busy
-        self.btn_go.setEnabled(enable_actions and bool(self._row_widgets) and valid)
+        if self.btn_go is not None:
+            self.btn_go.setEnabled(enable_actions and bool(self._row_widgets) and valid)
         self.btn_apply_delta.setEnabled(enable_actions and bool(self._row_widgets) and valid)
         self.btn_autoshift.setEnabled(enable_actions and bool(self._row_widgets) and valid)
         self.btn_auto_repartition_log.setEnabled(enable_actions and bool(self._row_widgets) and valid)
@@ -1143,7 +1147,8 @@ class ManualSigmaKnotDialog(QDialog):
         self.btn_remove_selected.setEnabled(enable_actions and self._selected_row is not None)
         self.btn_auto_clean.setEnabled(enable_actions and bool(self._row_widgets) and valid)
         self.btn_recall_best.setEnabled(enable_actions and bool(self._best_per_k))
-        self.btn_skip.setEnabled(not self._runtime_busy)
+        if self.btn_skip is not None:
+            self.btn_skip.setEnabled(not self._runtime_busy)
         self.btn_stop_runtime.setEnabled(self._runtime_busy)
         self.spin_delta_ns.setEnabled(enable_actions)
         for row in self._row_widgets:
@@ -1230,8 +1235,8 @@ class ManualSigmaKnotDialog(QDialog):
                 btn.setStyleSheet(self._axis_toggle_style)
                 btn.setParent(self.plot)
                 btn.raise_()
-                self._preview_axis_button = btn
-            btn = self._preview_axis_button
+                cast("Any", self)._preview_axis_button = btn
+            btn = cast("Any", self)._preview_axis_button
             if btn is not None:
                 btn.adjustSize()
                 btn.move(10, 10)
@@ -1386,11 +1391,13 @@ class ManualSigmaKnotDialog(QDialog):
             _, _sk, rmse = self._best_per_k[K]
             marker = " ★" if K == abs_best_k else ""
             action = self._recall_menu.addAction(f"K={K}  |  RMSE={rmse:.6f}{marker}")
-            action.setData(K)
+            if action is not None:
+                action.setData(K)
             def _on_recall(_checked: bool = False, k: int = K) -> None:
                 self._on_recall_for_k(k)
 
-            action.triggered.connect(_on_recall)
+            if action is not None:
+                action.triggered.connect(_on_recall)
 
     def _on_recall_for_k(self, k: int) -> None:
         """Emit recall signal for a specific knot count."""

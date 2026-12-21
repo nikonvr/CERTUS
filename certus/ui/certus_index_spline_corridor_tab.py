@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 import pyqtgraph as pg
 from PyQt6.QtCore import Qt
@@ -21,8 +23,13 @@ from certus.ui.certus_index_spline_corridor_ui import (
     plot_widget_plot_finite,
 )
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorTabMixin:
+
+class _CorridorTabMixin(_IndexSplineHost):
     """The corridor tab of the window: what it draws and the controls above it. Used through `_CorridorWorkerMixin`, which inherits it."""
 
     def _plot_corridor_tab(

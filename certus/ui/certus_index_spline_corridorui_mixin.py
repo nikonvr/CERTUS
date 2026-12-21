@@ -32,8 +32,10 @@ if TYPE_CHECKING:
         APP_TITLE: str
         _best_live_result: Any
         _best_live_rmse: float
+        _corridor_auto_refine_plan: Any
         _corridor_manual_half_width_nm: Any
         _corridor_profile_source_result: Any
+        _corridor_rmse_base_snapshot: Any
         _corridor_rmse_robust_hi: Any
         _corridor_rmse_robust_lo: Any
         _corridor_rmse_robust_ok: Any

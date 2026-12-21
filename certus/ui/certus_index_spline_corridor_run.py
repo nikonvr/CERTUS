@@ -416,7 +416,7 @@ class _CorridorRunMixin(_IndexSplineHost):
         """Schedule a strict refinement chain after corridor improvement."""
         if not isinstance(seed, dict):
             return False
-        self._corridor_auto_refine_plan = {
+        self._corridor_auto_refine_plan: Any = {
             "stage": "deep",
             "rerun_corridor": bool(rerun_corridor),
             "origin": str(origin or "corridor"),
@@ -429,19 +429,17 @@ class _CorridorRunMixin(_IndexSplineHost):
             )
         if self._start_curve_minimum_deep_refit(dict(seed)):
             return True
-        self_any: Any = self
-        self_any._corridor_auto_refine_plan = None
+        self._corridor_auto_refine_plan = None
         return False
 
     def _continue_corridor_auto_refine_after_deep(self) -> bool:
         """Continue refinement chain when deep polish is done."""
-        self_any: Any = self
-        plan = self_any._corridor_auto_refine_plan
+        plan = self._corridor_auto_refine_plan
         if not isinstance(plan, dict) or str(plan.get("stage", "")) != "deep":
             return False
         seed_now = self._manual_postprocess_seed_result()
         if not isinstance(seed_now, dict):
-            self_any._corridor_auto_refine_plan = None
+            self._corridor_auto_refine_plan = None
             return False
         if bool(plan.get("rerun_corridor", False)):
             if self.logger:
@@ -449,9 +447,9 @@ class _CorridorRunMixin(_IndexSplineHost):
                     "AUTO-REFINE [%s] deep-polish done | rerunning corridor profiling.",
                     plan.get("origin", "corridor"),
                 )
-            self_any._corridor_auto_refine_plan = None
+            self._corridor_auto_refine_plan = None
             return bool(self._start_deferred_corridor_worker(dict(seed_now)))
-        self_any._corridor_auto_refine_plan = None
+        self._corridor_auto_refine_plan = None
         return False
 
     def _set_corridor_grid_completed_badge(self) -> None:

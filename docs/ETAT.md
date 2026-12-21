@@ -11,7 +11,7 @@
 
 **Répertoire unique (consigne absolue 👤 2026-11-19)** : travailler **exclusivement** dans le dépôt Drive `certus1111` (`D:\drivfl\...\CERTUS\certus1111`) — jamais de clone ni de déplacement ailleurs (ex. `C:\dev`).
 
-**Dernière validation complète** : le 2026-11-21 sous Windows sur l'arbre des commits de la grille auto par TOT max ou N max (base `e7ae3217`), `validate_parallel.py` : oracle 1 253, unit 6 516 (un artefact de charge, vert seul en série), ui 1 707, reste 322, performance 41, contrôles documentaires (`coherence_md`, `check_claude_md`, `check_docs`) verts, ruff vert hors du dossier non suivi `reports/RICL_campagne24h_2026-11-20/` (accord de 👤), `c1_diff.py HEAD` : 9 172 tableaux identiques au bit, `VALIDATION=GO` ([journal](../../CERTUS-reports/design_auto_grid_limits_2026-11-21/validation.txt)).
+**Dernière validation complète** : le 2026-12-21 sous Windows sur `7bfcd9d9` (dette de `compute_regular_grid_rmse_profile`), `validate_parallel.py` : oracle 1 457, unit 6 590 (deux artefacts de charge, verts seuls en série), ui 1 712, reste 325, performance 41, ruff et contrôles documentaires verts, `VALIDATION=GO` ([journal](../../CERTUS-reports/plan_amelioration_2026-12-20/validation.txt)). Preuve au bit du déplacement par un harnais dédié (`c1_diff` ne couvre pas SPLINE).
 
 En cas d'écart au bit : rejouer sur [cache Numba vierge](../../CERTUS-reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md). **Décisions réservées à 👤** : §5.
 

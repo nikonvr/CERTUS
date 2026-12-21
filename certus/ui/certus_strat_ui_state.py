@@ -6,7 +6,7 @@ import os
 import traceback
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from pydantic import ValidationError
 from PyQt6.QtCore import Qt
@@ -320,14 +320,18 @@ STRAT_CONFIG_OUTSIDE_TABLE = {
 }
 
 
-class CertusStratStateMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
+class CertusStratStateMixin(_StratHost):
     def _load_defaults(self) -> None:
         """Load default values for CERTUS-STRAT"""
 
         # Reset workflow state
 
-        self.opti_results = None
-        self.undo_stack.clear()
+        self.opti_results: Any = None
+        cast("Any", self).undo_stack.clear()
 
         # Reset materials database
 
@@ -356,12 +360,10 @@ class CertusStratStateMixin:
         self.close_all_auxiliary_windows()
 
         # Kill existing log timer before creating a new one (prevents timer leak)
-
-        if getattr(self, "_log_timer_id", None) is not None:
-            self.killTimer(self._log_timer_id)
-
-        self._log_timer_id = self.startTimer(self.LOG_TIMER_MS)
-
+        self_any: Any = self
+        if getattr(self_any, "_log_timer_id", None) is not None:
+            self.killTimer(self_any._log_timer_id)
+        self_any._log_timer_id = self.startTimer(self.LOG_TIMER_MS)
         self._init_global_shortcuts()
 
     def _init_widget_states(self) -> None:
@@ -376,13 +378,12 @@ class CertusStratStateMixin:
     def set_default_values(self) -> None:
         self.populate_gui_from_config(default_settings())
 
-    def _save_undo_state(self) -> None:
+    def _save_undo_state(self, force: bool = False) -> None:
         """Save current state of stack_table for undo"""
-
         # Verify undo_stack exists (might not be initialized at start)
-
-        if not hasattr(self, "undo_stack"):
-            self.undo_stack = deque(maxlen=5)
+        self_any: Any = self
+        if not hasattr(self_any, "undo_stack"):
+            self_any.undo_stack = deque(maxlen=5)
 
         table = self.widgets.get("stack_table")
 
@@ -399,7 +400,7 @@ class CertusStratStateMixin:
             state.append(mult_val)
 
         if state:
-            self.undo_stack.append(state.copy())
+            self_any.undo_stack.append(state.copy())
 
     def _undo_stack_table(self) -> None:
         """Undo the last modification of the stack_table"""
@@ -530,7 +531,7 @@ class CertusStratStateMixin:
                 stack_mults = [float(m.strip()) for m in str(config["stack_string"]).split(",") if m.strip()]
 
             except (ValueError, TypeError):
-                stack_mults = None
+                stack_mults = cast("Any", None)
 
         if stack_mults:
             try:
@@ -599,7 +600,7 @@ class CertusStratStateMixin:
         """
 
         filename, _ = QFileDialog.getSaveFileName(
-            self, "Save Configuration", get_certus_last_dir(), "JSON Files (*.json)"
+            cast("Any", self), "Save Configuration", get_certus_last_dir(), "JSON Files (*.json)"
         )
 
         if not filename:
@@ -637,9 +638,8 @@ class CertusStratStateMixin:
 
         if filename is None or isinstance(filename, bool):
             filename, _ = QFileDialog.getOpenFileName(
-                self, "Load Configuration", get_certus_last_dir(), "JSON Files (*.json)"
+                cast("Any", self), "Load Configuration", get_certus_last_dir(), "JSON Files (*.json)"
             )
-
         if not filename:
             return False
 
@@ -667,7 +667,7 @@ class CertusStratStateMixin:
             except ValidationError as e:
                 msg = f"Invalid STRAT configuration: {e}"
                 self.logger.error(msg)
-                QMessageBox.critical(self, "Invalid configuration", msg)
+                QMessageBox.critical(cast("Any", self), "Invalid configuration", msg)
                 return False
 
             self._loaded_config = dict(config)
@@ -805,13 +805,13 @@ class CertusStratStateMixin:
             return True
         except Exception as e:
             self.logger.error(f"Error loading: {e}\n{traceback.format_exc()}")
-            QMessageBox.critical(self, "Error Loading Configuration", f"Could not load configuration file:\n{self.describe_error(e)}")
+            QMessageBox.critical(cast("Any", self), "Error Loading Configuration", f"Could not load configuration file:\n{cast('Any', self).describe_error(e)}")
             return False
 
     def load_external_strategies(self) -> None:
 
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Select Strategy Files", get_certus_last_dir(), "JSON Files (*.json)"
+            cast("Any", self), "Select Strategy Files", get_certus_last_dir(), "JSON Files (*.json)"
         )
 
         if not files:
@@ -1008,7 +1008,7 @@ class CertusStratStateMixin:
                 nH_id = float(self._get_float_safe("nH_r", 2.3))
 
             else:
-                nH_id = self._resolve_strat_material_name(txt, kind="material")
+                nH_id = cast("Any", self._resolve_strat_material_name(txt, kind="material"))
 
         if self.widgets["l_type_custom"].isChecked():
             nL_id = float(self._get_float_safe("nL_r", 1.45))
@@ -1022,7 +1022,7 @@ class CertusStratStateMixin:
                 nL_id = float(self._get_float_safe("nL_r", 1.45))
 
             else:
-                nL_id = self._resolve_strat_material_name(txt, kind="material")
+                nL_id = cast("Any", self._resolve_strat_material_name(txt, kind="material"))
 
         sub_choice = self._resolve_strat_material_name(self.widgets["substrate_choice"].currentText(), kind="substrate")
 
@@ -1650,7 +1650,7 @@ class CertusStratStateMixin:
         """Tell the operator what stops the run and put the cursor on the first entry at fault."""
         self.logger.warning("Run refused: %s", "; ".join(problems))
         QMessageBox.warning(
-            self, "Cannot start the run", "Fix these entries first:\n\n" + "\n".join(f"• {p}" for p in problems)
+            cast("Any", self), "Cannot start the run", "Fix these entries first:\n\n" + "\n".join(f"• {p}" for p in problems)
         )
         for key in self._rejected_entries:
             widget = self.widgets.get(key)

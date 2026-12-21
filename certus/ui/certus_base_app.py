@@ -275,8 +275,8 @@ from certus.ui.mixins.certus_base_core_mixins import (
 
 
 class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, CertusPremiumExportMixin, CertusEmptyStateMixin, CertusRecentsMixin, CertusDialogMixin, CertusAppConfigMixin, CertusAppEngineMixin, CertusAppFrontStackMixin, CertusAppPlotMixin, CertusAppUndoMixin, CertusAppRunStateMixin, CertusAppStackInfoMixin):
-    sig_numba_ready = pyqtSignal()
-    sig_numba_error = pyqtSignal()
+    sig_numba_ready = pyqtSignal()  # type: ignore[call-arg]
+    sig_numba_error = pyqtSignal()  # type: ignore[call-arg]
     """
 
     Base class for all CERTUS application windows.
@@ -358,7 +358,9 @@ class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, Cer
 
         # Center on screen
 
-        screen = QApplication.primaryScreen().availableGeometry()
+        primary_screen = QApplication.primaryScreen()
+        assert primary_screen is not None
+        screen = primary_screen.availableGeometry()
         width = min(self.DEFAULT_WIDTH, screen.width() - 40)
         height = min(self.DEFAULT_HEIGHT, screen.height() - 60)
         x = max(20, (screen.width() - width) // 2)
@@ -370,7 +372,7 @@ class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, Cer
 
         self.log_queue: queue.Queue = queue.Queue()
 
-        self.logger: logging.Logger | None = None
+        self.logger: Any = None
 
         self.widgets: dict[str, Any] = {}
 
@@ -402,7 +404,7 @@ class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, Cer
         self._is_busy = False
 
         # U3: command palette registry (lazy: only built on first open)
-        self._commands: list[Any] | None = None
+        self._commands: Any = None
         self._command_palette_shortcuts: list[Any] = []
 
     def _finalize_init(self) -> None:
@@ -697,8 +699,9 @@ class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, Cer
         # Propagate tooltips from spinboxes to inner lineEdits for complete accessibility coverage
         for _sb in self.findChildren(QAbstractSpinBox):
             _tt = _sb.toolTip()
-            if _tt and _sb.lineEdit() and not _sb.lineEdit().toolTip():
-                _sb.lineEdit().setToolTip(_tt)
+            _le = _sb.lineEdit()
+            if _tt and _le is not None and not _le.toolTip():
+                _le.setToolTip(_tt)
 
     def _get_default_splitter_sizes(self) -> list[int]:
         """Hook for initial splitter sizes."""
@@ -708,7 +711,9 @@ class CertusBaseApp(QMainWindow, CertusZoomMixin, CertusCommandPaletteMixin, Cer
     def _build_status_bar(self) -> None:
         """Constructs status bar"""
 
-        self.status_bar = self.statusBar()
+        sb_bar = self.statusBar()
+        assert sb_bar is not None
+        self.status_bar = sb_bar
 
         self.status_bar.showMessage("Ready")
 

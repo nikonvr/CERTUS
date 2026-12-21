@@ -36,6 +36,108 @@ else:
     _IndexSplineHost = object
 
 
+def _handle_manual_local_apply(
+    host: Any,
+    dlg: ManualSigmaKnotDialog,
+    selected_lambda_knots_nm: list[float],
+    delta_ns: float,
+) -> None:
+    if host._worker_role not in ("idle",):
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.append_runtime_log(
+                "Launch refused: an optimization is already in progress."
+            )
+        notify(
+            cast("Any", host),
+            "Manual knots",
+            "An optimization is already in progress. Wait for it to finish before restarting.",
+        )
+        return
+    seed_current = host._manual_postprocess_seed_result()
+    if not isinstance(seed_current, dict):
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.append_runtime_log("Launch refused: no usable current result.")
+        notify(
+            cast("Any", host),
+            "Manual knots",
+            "No usable current result to restart optimization.",
+        )
+        return
+    if selected_lambda_knots_nm:
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.clear_runtime_log()
+            host._manual_knots_dialog.set_runtime_progress(0.0, "Starting local re-optimization")
+            d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
+            host._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
+            mesh_summary = _summarize_manual_mesh_change(
+                getattr(
+                    dlg,
+                    "_base_sigma_knots",
+                    np.asarray(seed_current.get("sigma_knots", []), dtype=np.float64).ravel(),
+                ),
+                np.sort(
+                    1.0 / np.maximum(np.asarray(selected_lambda_knots_nm, dtype=np.float64).ravel(), 1e-30)
+                ),
+            )
+            host._manual_knots_dialog.append_runtime_log(
+                f"Forced re-optimization (delta ns included) | delta ns={float(delta_ns):+.6f}"
+            )
+            host._manual_knots_dialog.append_runtime_log(
+                _manual_mesh_change_log_line("Requested mesh", mesh_summary)
+            )
+            host._manual_knots_dialog.append_runtime_log(
+                f"Local re-optimization launched | active knots: {len(selected_lambda_knots_nm)} | delta ns={float(delta_ns):+.6f}"
+            )
+            if host.logger:
+                host.logger.info(
+                    "INDEX_SPLINE GUI: manual local re-optimization request | %s | delta_ns=%+.6f",
+                    _manual_mesh_change_log_line("requested", mesh_summary),
+                    float(delta_ns),
+                )
+        host._start_manual_sigma_insert_worker(seed_current, selected_lambda_knots_nm, float(delta_ns))
+
+
+def _handle_manual_autoshift(host: Any, dlg: ManualSigmaKnotDialog) -> None:
+    if host._worker_role not in ("idle",):
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.append_runtime_log(
+                "Launch refused: an optimization is already in progress."
+            )
+        notify(
+            cast("Any", host),
+            "Manual knots",
+            "An optimization is already in progress. Wait for it to finish before restarting.",
+        )
+        return
+    seed_current = host._manual_postprocess_seed_result()
+    if not isinstance(seed_current, dict):
+        notify(
+            cast("Any", host),
+            "Autoshift",
+            "No usable current result to start autoshift.",
+        )
+        return
+    if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+        host._manual_knots_dialog.clear_runtime_log()
+        host._manual_knots_dialog.set_runtime_progress(0.0, "Starting autoshift delta ns")
+        d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
+        host._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
+        host._manual_knots_dialog.append_runtime_log(
+            "Automatic Brent search for best substrate shift in [-0.01, 0.01]..."
+        )
+    selected_lambda_knots_nm = dlg.selected_lambda_knots()
+    host._start_manual_autoshift_worker(seed_current, selected_lambda_knots_nm)
+
+
+def _handle_manual_delta_preview(host: Any, dlg: ManualSigmaKnotDialog, delta_ns: float) -> None:
+    seed_current = host._manual_postprocess_seed_result()
+    if not isinstance(seed_current, dict):
+        return
+    if not host._apply_manual_substrate_offset_preview(seed_current, float(delta_ns)):
+        return
+    host._refresh_manual_dialog_preview(dlg, host._manual_postprocess_seed_result())
+
+
 class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
     """CertusIndexSplineManualMeshMixin."""
 
@@ -207,90 +309,10 @@ class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
         )
 
         def _on_local_apply(selected_lambda_knots_nm: list[float], delta_ns: float) -> None:
-            if self._worker_role not in ("idle",):
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.append_runtime_log(
-                        "Launch refused: an optimization is already in progress."
-                    )
-                notify(
-                    cast("Any", self),
-                    "Manual knots",
-                    "An optimization is already in progress. Wait for it to finish before restarting.",
-                )
-                return
-            seed_current = self._manual_postprocess_seed_result()
-            if not isinstance(seed_current, dict):
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.append_runtime_log("Launch refused: no usable current result.")
-                notify(
-                    cast("Any", self),
-                    "Manual knots",
-                    "No usable current result to restart optimization.",
-                )
-                return
-            if selected_lambda_knots_nm:
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.clear_runtime_log()
-                    self._manual_knots_dialog.set_runtime_progress(0.0, "Starting local re-optimization")
-                    d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
-                    self._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
-                    mesh_summary = _summarize_manual_mesh_change(
-                        getattr(
-                            dlg,
-                            "_base_sigma_knots",
-                            np.asarray(seed_current.get("sigma_knots", []), dtype=np.float64).ravel(),
-                        ),
-                        np.sort(
-                            1.0 / np.maximum(np.asarray(selected_lambda_knots_nm, dtype=np.float64).ravel(), 1e-30)
-                        ),
-                    )
-                    self._manual_knots_dialog.append_runtime_log(
-                        f"Forced re-optimization (delta ns included) | delta ns={float(delta_ns):+.6f}"
-                    )
-                    self._manual_knots_dialog.append_runtime_log(
-                        _manual_mesh_change_log_line("Requested mesh", mesh_summary)
-                    )
-                    self._manual_knots_dialog.append_runtime_log(
-                        f"Local re-optimization launched | active knots: {len(selected_lambda_knots_nm)} | delta ns={float(delta_ns):+.6f}"
-                    )
-                    if self.logger:
-                        self.logger.info(
-                            "INDEX_SPLINE GUI: manual local re-optimization request | %s | delta_ns=%+.6f",
-                            _manual_mesh_change_log_line("requested", mesh_summary),
-                            float(delta_ns),
-                        )
-                self._start_manual_sigma_insert_worker(seed_current, selected_lambda_knots_nm, float(delta_ns))
+            _handle_manual_local_apply(self, dlg, selected_lambda_knots_nm, delta_ns)
 
         def _on_autoshift() -> None:
-            if self._worker_role not in ("idle",):
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.append_runtime_log(
-                        "Launch refused: an optimization is already in progress."
-                    )
-                notify(
-                    cast("Any", self),
-                    "Manual knots",
-                    "An optimization is already in progress. Wait for it to finish before restarting.",
-                )
-                return
-            seed_current = self._manual_postprocess_seed_result()
-            if not isinstance(seed_current, dict):
-                notify(
-                    cast("Any", self),
-                    "Autoshift",
-                    "No usable current result to start autoshift.",
-                )
-                return
-            if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                self._manual_knots_dialog.clear_runtime_log()
-                self._manual_knots_dialog.set_runtime_progress(0.0, "Starting autoshift delta ns")
-                d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
-                self._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
-                self._manual_knots_dialog.append_runtime_log(
-                    "Automatic Brent search for best substrate shift in [-0.01, 0.01]..."
-                )
-            selected_lambda_knots_nm = dlg.selected_lambda_knots()
-            self._start_manual_autoshift_worker(seed_current, selected_lambda_knots_nm)
+            _handle_manual_autoshift(self, dlg)
 
         def _on_auto_repartition(mode: str, *_args: object) -> None:
             if self._worker_role not in ("idle",):
@@ -353,12 +375,7 @@ class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
             )
 
         def _on_delta_preview(delta_ns: float) -> None:
-            seed_current = self._manual_postprocess_seed_result()
-            if not isinstance(seed_current, dict):
-                return
-            if not self._apply_manual_substrate_offset_preview(seed_current, float(delta_ns)):
-                return
-            self._refresh_manual_dialog_preview(dlg, self._manual_postprocess_seed_result())
+            _handle_manual_delta_preview(self, dlg, delta_ns)
 
         def _on_auto_clean(tolerance: float, force_clean: bool = False, *_args: object) -> None:
             # NaN = signal "read value from GUI widget".

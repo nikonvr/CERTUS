@@ -23,7 +23,7 @@
     "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446,
     "certus/spline/spline_workers.py::_run_free_knot_stage": 678,
     "certus/spline/spline_workers.py::_run_single_spline_stage": 325,
-    "certus/ui/certus_index_spline_manualmesh_mixin.py::CertusIndexSplineManualMeshMixin._open_manual_extra_knots_dialog": 433,
+    "certus/ui/certus_index_spline_manualmesh_mixin.py::CertusIndexSplineManualMeshMixin._open_manual_extra_knots_dialog": 348,
     "certus/ui/certus_re_excel_mixin.py::CertusREExcelMixin.load_reverse_engineering_from_path": 511,
     "certus/ui/certus_strat_ui_state.py::CertusStratStateMixin.collect_params": 515
   },
@@ -31,7 +31,7 @@
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
     "certus/spline/spline_workers.py::_run_free_knot_stage": 66,
     "certus/ui/certus_index_spline_corridor_worker.py::_CorridorWorkerMixin._finish_corridor_rmse_d_grid_worker_done": 72,
-    "certus/ui/certus_index_spline_manualmesh_mixin.py::CertusIndexSplineManualMeshMixin._open_manual_extra_knots_dialog": 75,
+    "certus/ui/certus_index_spline_manualmesh_mixin.py::CertusIndexSplineManualMeshMixin._open_manual_extra_knots_dialog": 62,
     "certus/ui/certus_index_spline_mixins_ui.py::_MeshOptimizationMixin._build_opt_config": 76,
     "certus/ui/certus_re_excel_mixin.py::CertusREExcelMixin.load_reverse_engineering_from_path": 66
   },

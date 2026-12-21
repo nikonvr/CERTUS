@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from threading import Event
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from PyQt6.QtCore import QObject, pyqtSignal, pyqtSlot
@@ -44,10 +44,10 @@ from certus_physics import init_thickness
 
 
 class _ResonanceWorker(QObject):
-    progress = pyqtSignal(int, object)
-    result = pyqtSignal(object)
-    error = pyqtSignal(str)
-    finished = pyqtSignal()
+    progress = pyqtSignal(int, object)  # type: ignore[call-arg]
+    result = pyqtSignal(object)  # type: ignore[call-arg]
+    error = pyqtSignal(str)  # type: ignore[call-arg]
+    finished = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, request: DesignResonanceInput, settings: ResonanceSettings,
                  floor_nm: float | np.ndarray, refine: bool) -> None:
@@ -109,8 +109,11 @@ class DesignResonanceDialog(QDialog):
         self.burst = QSpinBox()
         self.burst.setRange(1, 300)
         self.burst.setValue(30)
-        self.height = self._float(0., 100., 0.1, 3)
-        self.width = self._float(0.000001, 10., 0.5, 6)
+        self_any: Any = self
+        height_spin = self._float(0., 100., 0.1, 3)
+        width_spin = self._float(0.000001, 10., 0.5, 6)
+        self_any.height = height_spin
+        self_any.width = width_spin
         self.floor = self._float(0.000001, 1e6, 5., 6)
         self.ot = self._float(0., 1e9, 0., 3)
         self.ot.setSpecialValueText("No extra OT limit")
@@ -119,8 +122,8 @@ class DesignResonanceDialog(QDialog):
         if isinstance(cap, (int, float)) and cap > 0:
             self.ot.setValue(float(cap) * float(ui.l0_spin.value()) / 4)
         entries = (("Grid step / offset (nm)", self.step), ("Refinement rounds", self.rounds),
-                   ("Evaluations per burst", self.burst), ("Minimum peak error (%)", self.height),
-                   ("Maximum pole width (nm)", self.width), ("Minimum physical layer (nm)", self.floor),
+                   ("Evaluations per burst", self.burst), ("Minimum peak error (%)", height_spin),
+                   ("Maximum pole width (nm)", width_spin), ("Minimum physical layer (nm)", self.floor),
                    ("Maximum retained OT (nm)", self.ot))
         self._controls = [widget for _label, widget in entries]
         for i, (label, widget) in enumerate(entries):
@@ -154,7 +157,9 @@ class DesignResonanceDialog(QDialog):
         layout.addWidget(self.status)
         self.peaks = QTableWidget(0, 3)
         self.peaks.setHorizontalHeaderLabels(["Real maximum (nm)", "Pole-width estimate (nm)", "Peak error (%)"])
-        self.peaks.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        header = self.peaks.horizontalHeader()
+        assert header is not None
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.peaks.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         layout.addWidget(self.peaks, 1)
         footer = QHBoxLayout()
@@ -220,8 +225,8 @@ class DesignResonanceDialog(QDialog):
             floor = resonance_lower_bounds(self._request.problem, float(self.floor.value()), optical)
             caps = [limit for limit in (self.ot.value() or None, self._file_ot_cap()) if limit is not None]
             settings = ResonanceSettings(rounds=int(self.rounds.value()), burst=int(self.burst.value()),
-                                         gamma_nm=float(self.step.value()), height_threshold=self.height.value() / 100,
-                                         max_width_nm=float(self.width.value()), max_ot_nm=min(caps) if caps else None)
+                                         gamma_nm=float(self.step.value()), height_threshold=cast("Any", self).height.value() / 100,
+                                         max_width_nm=float(cast("Any", self).width.value()), max_ot_nm=min(caps) if caps else None)
         except (ValueError, KeyError) as error:
             self.status.setText(str(error))
             return
@@ -251,7 +256,7 @@ class DesignResonanceDialog(QDialog):
     def _show_analysis(self, analysis: ResonanceAnalysis) -> None:
         self.peaks.setRowCount(len(analysis.charged_peaks))
         for row, peak in enumerate(analysis.charged_peaks):
-            values = (peak.peak_wavelength_nm, peak.width_nm, 100 * float(peak.height))
+            values = (peak.peak_wavelength_nm, peak.width_nm, 100 * float(cast("Any", peak.height)))
             for col, value in enumerate(values):
                 self.peaks.setItem(row, col, QTableWidgetItem(f"{value:.9g}"))
 
@@ -319,11 +324,12 @@ class DesignResonanceDialog(QDialog):
         except (ValueError, KeyError) as error:
             self.status.setText(str(error))
 
-    def closeEvent(self, event: QCloseEvent) -> None:
+    def closeEvent(self, event: QCloseEvent | None) -> None:
         if self._thread is not None:
             self._closing = True
             self._stop()
-            event.ignore()
+            if event is not None:
+                event.ignore()
             return
         super().closeEvent(event)
 

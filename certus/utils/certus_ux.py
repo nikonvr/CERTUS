@@ -547,6 +547,107 @@ QDoubleSpinBox[error="true"] {{
 }}"""
 
 
+def _forms_and_tabs_overrides_css(
+    primary: str, border: str, surface: str, surface_hover: str,
+    text_main: str, text_sub: str, font_base: int | float,
+    r_sm: int, r_md: int, sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Input Fields (Unified, modern layout) ---------------------------- */
+QLineEdit,
+QComboBox,
+QSpinBox,
+QDoubleSpinBox,
+QTextEdit,
+QPlainTextEdit {{
+    background-color: {surface};
+    color: {text_main};
+    border: 1px solid {border};
+    border-radius: {r_sm}px;
+    padding: 5px 8px;
+    font-family: {Typography.FAMILY_UI};
+    font-size: {font_base}pt;
+}}
+
+/* -- Modern Tabs (Flat clean design) ---------------------------------- */
+QTabWidget::pane {{
+    border: 1px solid {border};
+    background-color: {surface};
+    border-radius: {r_md}px;
+    top: -1px;
+}}
+QTabBar::tab {{
+    background: transparent;
+    color: {text_sub};
+    border: 1px solid transparent;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 500;
+    font-size: 9.5pt;
+    border-bottom: 2px solid transparent;
+    margin-right: 4px;
+}}
+QTabBar::tab:hover {{
+    color: {primary};
+    background: {surface_hover};
+    border-radius: {r_sm}px;
+}}
+QTabBar::tab:selected {{
+    color: {primary};
+    border-bottom: 2px solid {primary};
+    font-weight: 600;
+}}
+
+/* -- Group boxes (Modern clean panels) --------------------------------- */
+QGroupBox {{
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+    margin-top: 20px;
+    padding-top: {sp_md}px;
+    font-weight: 600;
+    color: {text_main};
+}}
+QGroupBox::title {{
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 0 {sp_sm}px;
+    left: {sp_md}px;
+}}
+
+/* -- Table views ------------------------------------------------------- */
+QTableView {{
+    background-color: {surface};
+    gridline-color: {border};
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+}}
+QTableCornerButton::section {{
+    background-color: {surface_hover};
+    border: none;
+}}
+
+/* -- Checkboxes and Radio Buttons ------------------------------------- */
+QCheckBox, QRadioButton {{
+    spacing: 8px;
+    font-size: 9.5pt;
+    color: {text_main};
+}}
+QCheckBox::indicator, QRadioButton::indicator {{
+    width: 16px;
+    height: 16px;
+    border: 1px solid {border};
+    background-color: {surface};
+}}
+QCheckBox::indicator {{
+    border-radius: 4px;
+}}
+QRadioButton::indicator {{
+    border-radius: 9px;
+}}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
+    border-color: {primary};
+    background-color: {surface_hover};
+}}"""
+
+
 def build_premium_overrides(_theme: str | None = None) -> str:
     """Build the premium QSS overrides string.
 
@@ -712,100 +813,11 @@ QPushButton:disabled {{
     r_sm, r_md, sp_sm, sp_md, sp_lg,
 )}
 
-/* -- Input Fields (Unified, modern layout) ---------------------------- */
-QLineEdit,
-QComboBox,
-QSpinBox,
-QDoubleSpinBox,
-QTextEdit,
-QPlainTextEdit {{
-    background-color: {surface};
-    color: {text_main};
-    border: 1px solid {border};
-    border-radius: {r_sm}px;
-    padding: 5px 8px;
-    font-family: {Typography.FAMILY_UI};
-    font-size: {font_base}pt;
-}}
-
-/* -- Modern Tabs (Flat clean design) ---------------------------------- */
-QTabWidget::pane {{
-    border: 1px solid {border};
-    background-color: {surface};
-    border-radius: {r_md}px;
-    top: -1px;
-}}
-QTabBar::tab {{
-    background: transparent;
-    color: {text_sub};
-    border: 1px solid transparent;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 500;
-    font-size: 9.5pt;
-    border-bottom: 2px solid transparent;
-    margin-right: 4px;
-}}
-QTabBar::tab:hover {{
-    color: {primary};
-    background: {surface_hover};
-    border-radius: {r_sm}px;
-}}
-QTabBar::tab:selected {{
-    color: {primary};
-    border-bottom: 2px solid {primary};
-    font-weight: 600;
-}}
-
-/* -- Group boxes (Modern clean panels) --------------------------------- */
-QGroupBox {{
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-    margin-top: 20px;
-    padding-top: {sp_md}px;
-    font-weight: 600;
-    color: {text_main};
-}}
-QGroupBox::title {{
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    padding: 0 {sp_sm}px;
-    left: {sp_md}px;
-}}
-
-/* -- Table views ------------------------------------------------------- */
-QTableView {{
-    background-color: {surface};
-    gridline-color: {border};
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-}}
-QTableCornerButton::section {{
-    background-color: {surface_hover};
-    border: none;
-}}
-
-/* -- Checkboxes and Radio Buttons ------------------------------------- */
-QCheckBox, QRadioButton {{
-    spacing: 8px;
-    font-size: 9.5pt;
-    color: {text_main};
-}}
-QCheckBox::indicator, QRadioButton::indicator {{
-    width: 16px;
-    height: 16px;
-    border: 1px solid {border};
-    background-color: {surface};
-}}
-QCheckBox::indicator {{
-    border-radius: 4px;
-}}
-QRadioButton::indicator {{
-    border-radius: 9px;
-}}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
-    border-color: {primary};
-    background-color: {surface_hover};
-}}
+{_forms_and_tabs_overrides_css(
+    primary, border, surface, surface_hover,
+    text_main, text_sub, font_base,
+    r_sm, r_md, sp_sm, sp_md, sp_lg,
+)}
 /* -- Step 3.7 — the two rules below carried an SVG data-URL, and they NEVER displayed
  * anything. Measured at the pixel on 2026-09-06: a checked box rendered as a flat fill
  * of the primary colour, without a single pixel of tick, so the checked state rested on

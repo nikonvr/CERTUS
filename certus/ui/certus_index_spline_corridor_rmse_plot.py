@@ -628,11 +628,9 @@ class _CorridorRmsePlotMixin(_IndexSplineHost):
             _label_hi.setPos(_d_int_hi, _r_label)
             self.plot_corridor_rmse_d.addItem(_label_lo)
             self.plot_corridor_rmse_d.addItem(_label_hi)
-            self_any: Any = self
-            self_any._corridor_rmse_smart_interval = (_d_int_lo, _d_int_hi)
+            self._corridor_rmse_smart_interval: Any = (_d_int_lo, _d_int_hi)
         else:
-            self_any = self
-            self_any._corridor_rmse_smart_interval = None
+            self._corridor_rmse_smart_interval = None
 
         # --- Local robust interval (user-configurable) ---
         if rb_ok:

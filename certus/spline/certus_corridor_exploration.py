@@ -688,8 +688,8 @@ def compute_bootstrap_corridors_by_d(
         _LOG_PREFIX,
         int(n_ok),
         int(B),
-        float(out["boot_d_lo_q_nm"]),  # type: ignore[arg-type]
-        float(out["boot_d_hi_q_nm"]),  # type: ignore[arg-type]
+        float(out["boot_d_lo_q_nm"]),
+        float(out["boot_d_hi_q_nm"]),
     )
 
     _log_coaching_bootstrap_outcome(
@@ -698,8 +698,8 @@ def compute_bootstrap_corridors_by_d(
         p=float(p),
         mode=str(mode),
         qref=int(qref),
-        d_lo_q=float(out["boot_d_lo_q_nm"]),  # type: ignore[arg-type]
-        d_hi_q=float(out["boot_d_hi_q_nm"]),  # type: ignore[arg-type]
+        d_lo_q=float(out["boot_d_lo_q_nm"]),
+        d_hi_q=float(out["boot_d_hi_q_nm"]),
     )
 
     return out

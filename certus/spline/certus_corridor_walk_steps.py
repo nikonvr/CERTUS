@@ -50,7 +50,7 @@ def _walk_seed_gate(
         eval_count += 1
         if bool(fit.get("seed_kept_over_refit", False)):
             kept_count += 1
-        deltas.append(float(rmse_refit_fit) - float(rmse_seed_fit))  # type: ignore[arg-type]
+        deltas.append(float(rmse_refit_fit) - float(rmse_seed_fit))
 
     # P0.3 FIX: Auto-escalation if seed-gate saturating (>50% kept on first 3 evals)
     if eval_count >= 3 and nsteps <= 5:

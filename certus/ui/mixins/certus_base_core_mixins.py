@@ -7,7 +7,8 @@ cluttering the main application logic.
 """
 
 import functools
-from typing import Any, ClassVar
+import functools
+from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
@@ -23,8 +24,30 @@ from certus.ui.certus_ui_utils import (
 )
 from certus.utils.certus_qsettings import certus_settings
 
+if TYPE_CHECKING:
+    class _BaseCoreHost(Protocol):
+        _qs_key: Any
+        logger: Any
 
-class CertusZoomMixin:
+        def _iter_persistable_tables(self, *args: Any, **kwargs: Any) -> Any: ...
+        def close(self, *args: Any, **kwargs: Any) -> Any: ...
+        def findChildren(self, *args: Any, **kwargs: Any) -> Any: ...
+        def height(self, *args: Any, **kwargs: Any) -> Any: ...
+        def menuBar(self, *args: Any, **kwargs: Any) -> Any: ...
+        def minimumHeight(self, *args: Any, **kwargs: Any) -> Any: ...
+        def minimumWidth(self, *args: Any, **kwargs: Any) -> Any: ...
+        def open_recent_configs(self, *args: Any, **kwargs: Any) -> Any: ...
+        def reset_ui_zoom(self, *args: Any, **kwargs: Any) -> Any: ...
+        def resize(self, *args: Any, **kwargs: Any) -> Any: ...
+        def setMinimumSize(self, *args: Any, **kwargs: Any) -> Any: ...
+        def setStyleSheet(self, *args: Any, **kwargs: Any) -> Any: ...
+        def width(self, *args: Any, **kwargs: Any) -> Any: ...
+        def zoom_out_ui(self, *args: Any, **kwargs: Any) -> Any: ...
+else:
+    _BaseCoreHost = object
+
+
+class CertusZoomMixin(_BaseCoreHost):
     """Provides global UI zooming capabilities for modern 2026 layouts."""
 
     def zoom_in_ui(self) -> None:
@@ -51,7 +74,7 @@ class CertusZoomMixin:
             return  # nowhere to put it: parented to the window, the label was drawn on its top-left corner
         from PyQt6.QtWidgets import QLabel
 
-        label = QLabel(self)
+        label = QLabel(cast("Any", self))
         label.setObjectName("certusZoomStatus")
         label.setMinimumWidth(88)
         label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
@@ -67,7 +90,7 @@ class CertusZoomMixin:
             label.setText(self._zoom_feedback_text(current))
         if announce and factor is not None:
             try:
-                show_toast(self, self._zoom_feedback_text(factor), "info", duration_ms=1200)
+                show_toast(cast("Any", self), self._zoom_feedback_text(factor), "info", duration_ms=1200)
             except RuntimeError, AttributeError, TypeError, ValueError:
                 pass
 
@@ -84,7 +107,7 @@ class CertusZoomMixin:
             value = qs.value(self._qs_key("uiZoom"), 1.0)
             self._zoom_factor = max(0.85, min(1.30, float(value)))
             base_pt = getattr(CertusTheme, "FONT_SIZE_BASE", 10)
-            app = QApplication.instance()
+            app: Any = QApplication.instance()
             if app is not None:
                 app.setFont(QFont("Segoe UI", max(9, round(base_pt * self._zoom_factor))))
         except AttributeError, RuntimeError, TypeError, ValueError:
@@ -97,7 +120,7 @@ class CertusZoomMixin:
         factor = max(0.85, min(1.30, float(factor)))
         self._zoom_factor = factor
         base_pt = getattr(CertusTheme, "FONT_SIZE_BASE", 10)
-        app = QApplication.instance()
+        app: Any = QApplication.instance()
         if app is not None:
             app.setFont(QFont("Segoe UI", max(9, round(base_pt * factor))))
         self.setStyleSheet(get_standard_stylesheet())
@@ -121,7 +144,7 @@ class CertusZoomMixin:
         self._update_zoom_status(factor, announce=True)
 
 
-class CertusCommandPaletteMixin:
+class CertusCommandPaletteMixin(_BaseCoreHost):
     """Manages the command palette, help menus, and action discovery."""
 
     def register_command(self, action: Any) -> None:
@@ -415,11 +438,11 @@ class CertusCommandPaletteMixin:
                     id=cmd_id,
                     title=title,
                     subtitle=subtitle,
-                    shortcut=shortcut,
+                    shortcut=shortcut or "",
                     category=category,
                     icon_name=icon,
                     keywords=tuple(keywords),
-                    callback=(lambda fn=bound: fn()),
+                    callback=functools.partial(bound),
                 )
             )
         return out
@@ -430,7 +453,7 @@ class CertusCommandPaletteMixin:
             new_mode = "dark" if mode == "light" else "light"
             save_theme_config(new_mode)
             CertusTheme.configure(new_mode)
-            app = QApplication.instance()
+            app: Any = QApplication.instance()
             if app is not None:
                 CertusTheme.apply_to_app(app, new_mode == "dark")
             update_global_plot_config(new_mode == "dark")
@@ -484,7 +507,7 @@ class CertusCommandPaletteMixin:
             def _menu_action(label: str, seq: str | None, slot) -> None:
                 act = help_menu.addAction(label)
                 if seq:
-                    claim_shortcut_for_action(act, seq, self)
+                    claim_shortcut_for_action(act, seq, cast("Any", self))
                 act.triggered.connect(slot)
 
             _menu_action("Command palette…", "Ctrl+K", self.open_command_palette)
@@ -519,7 +542,7 @@ class CertusCommandPaletteMixin:
 
             label = app_label or getattr(self, "APP_TITLE", None) or getattr(self, "APP_NAME", "CERTUS")
             QMessageBox.about(
-                self,
+                cast("Any", self),
                 f"About {label}",
                 f"<b>{label}</b><br>CERTUS 2026 - Optical Suite<br><br>"
                 "<code>Ctrl+K</code> &middot; Command palette<br>"
@@ -554,7 +577,7 @@ class CertusCommandPaletteMixin:
             return 0
 
 
-class CertusPremiumExportMixin:
+class CertusPremiumExportMixin(_BaseCoreHost):
     """Manages high-quality PDF/Excel exports and metadata tracking."""
 
     def _default_report_context(self) -> Any:
@@ -570,7 +593,7 @@ class CertusPremiumExportMixin:
             author="",
         )
 
-    def _default_run_manifest(self) -> None:
+    def _default_run_manifest(self) -> Any:
         return None
 
     def set_validation_status(self, status: str) -> None:
@@ -659,7 +682,7 @@ class CertusPremiumExportMixin:
         return self.export_premium_pdf(self._build_report_sections())
 
 
-class CertusEmptyStateMixin:
+class CertusEmptyStateMixin(_BaseCoreHost):
     """Provides automatic empty state injections for data tables."""
 
     _EMPTY_STATE_HINTS: ClassVar[dict[str, tuple[str, str, str, str | None]]] = {
@@ -751,7 +774,7 @@ class CertusEmptyStateMixin:
         try:
             from certus.ui.certus_ui_widgets_utils import name_tab_scroll_buttons
 
-            name_tab_scroll_buttons(self)
+            name_tab_scroll_buttons(cast("Any", self))
         except RuntimeError, AttributeError:
             pass
 
@@ -804,7 +827,7 @@ class CertusRecentsMixin:
 
             items = [short_label(p, max_length=80) for p in paths]
             label_to_path = dict(zip(items, paths, strict=False))
-            choice, ok = QInputDialog.getItem(self, "Open recent configuration", "Pick a recent file:", items, 0, False)
+            choice, ok = QInputDialog.getItem(cast("Any", self), "Open recent configuration", "Pick a recent file:", items, 0, False)
             if ok and choice and choice in label_to_path:
                 if hasattr(self, "load_config"):
                     self.load_config(label_to_path[choice])
@@ -828,7 +851,7 @@ class CertusDialogMixin:
         try:
             from PyQt6.QtWidgets import QMessageBox
 
-            msg = QMessageBox(self)
+            msg = QMessageBox(cast("Any", self))
             msg.setIcon(QMessageBox.Icon.Warning)
             msg.setWindowTitle(title)
             msg.setText(message)

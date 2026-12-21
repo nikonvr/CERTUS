@@ -187,8 +187,6 @@ files = [
 exclude = [
   "certus[/\\\\]ui[/\\\\]certus_metal_base_app\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_metal_single_gui\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_plot\\.py$",
-  "certus[/\\\\]ui[/\\\\]mixins[/\\\\]certus_base_core_mixins\\.py$",
 ]
 namespace_packages = true
 explicit_package_bases = true

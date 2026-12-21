@@ -815,7 +815,6 @@ class CertusREExcelMixin(_REHost):
         """Show non-modal summary dialog after RE file load."""
 
         import html
-
         dlg = QDialog(cast("Any", self))
         dlg.setWindowTitle("RE Load Summary")
         dlg.setMinimumSize(920, 640)
@@ -939,7 +938,6 @@ class CertusREExcelMixin(_REHost):
 
             self_any: Any = self
             self_any._re_last_substrate_source_path = None
-
             self_any._re_last_substrate_sheet = None
 
             sheet_map = _re_resolve_re_workbook_sheets(list(wb.sheetnames))

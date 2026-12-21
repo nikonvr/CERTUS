@@ -297,6 +297,41 @@ class CertusREResultsDialog(QDialog):
                 if item:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
+        self._populate_spline_rows(results, n)
+
+        self._populate_rmse_and_ranking_rows(
+            results, n, _n_spline_param_rows, _n_rmse_rows, _n_rank_row, n_runs,
+            re_rmse_initial, re_rmse_phase1, re_rmse_final,
+        )
+
+        self._append_sigma_column(results)
+
+        layout.addWidget(self.tbl)
+
+        layout.addLayout(self._build_button_row())
+
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+
+        self.setMinimumSize(640, 420)
+
+        if announce_in_log:
+            self.main_app.log(
+                "RE: results display; modal opening of 'RE Results' window "
+                "(QWOT table, DeltaQWOT, DeltaRe splines, RMSE milestones, exports).",
+                "INFO",
+            )
+
+        self.show()
+
+        self.raise_()
+
+        self.activateWindow()
+
+        self.exec()
+
+    def _populate_spline_rows(self, results: list, n: int) -> None:
         _knot_default = re_knots_wavelengths(RE_SPLINE_NODE2_DEFAULT_NM)
 
         _knot_display = np.asarray(results[0].get("re_knots_nm", _knot_default), dtype=float)
@@ -379,6 +414,11 @@ class CertusREResultsDialog(QDialog):
                 if item:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
+    def _populate_rmse_and_ranking_rows(
+        self, results: list, n: int, _n_spline_param_rows: int, _n_rmse_rows: int,
+        _n_rank_row: int, n_runs: int, re_rmse_initial: float | None,
+        re_rmse_phase1: float | None, re_rmse_final: float | None,
+    ) -> None:
         if _n_rmse_rows:
 
             def _fmt_rmse_cell(v: float) -> str:
@@ -469,33 +509,6 @@ class CertusREResultsDialog(QDialog):
 
                 if item:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        self._append_sigma_column(results)
-
-        layout.addWidget(self.tbl)
-
-        layout.addLayout(self._build_button_row())
-
-        self.setWindowModality(Qt.WindowModality.ApplicationModal)
-
-        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-
-        self.setMinimumSize(640, 420)
-
-        if announce_in_log:
-            self.main_app.log(
-                "RE: results display; modal opening of 'RE Results' window "
-                "(QWOT table, DeltaQWOT, DeltaRe splines, RMSE milestones, exports).",
-                "INFO",
-            )
-
-        self.show()
-
-        self.raise_()
-
-        self.activateWindow()
-
-        self.exec()
 
     def _append_sigma_column(self, results: list) -> None:
         """A last column with one sigma per layer of the retained run (certus_re port, see certus_re_uncertainty), from

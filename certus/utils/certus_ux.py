@@ -284,6 +284,370 @@ QSlider::handle:horizontal:focus {{
 """
 
 
+def _button_overrides_css(
+    primary: str, primary_label: str, primary_hover: str, primary_pressed: str,
+    primary_soft: str, primary_stronger: str, danger: str, danger_label: str,
+    danger_hover: str, danger_pressed: str, success: str, success_hover: str,
+    success_pressed: str, secondary: str, border: str, surface_hover: str,
+    text_main: str, text_sub: str, r_sm: int, r_md: int,
+    sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Primary button (opt-in) ------------------------------------------- */
+QPushButton#{OBJ.PRIMARY_BUTTON} {{
+    background-color: {primary};
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:hover {{
+    background-color: {primary_hover};
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:pressed {{
+    background-color: {primary_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Danger button (opt-in) -------------------------------------------- */
+QPushButton#{OBJ.DANGER_BUTTON} {{
+    background-color: {danger};
+    color: {danger_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:hover {{
+    background-color: {danger_hover};
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:pressed {{
+    background-color: {danger_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Success button (opt-in) ------------------------------------------- */
+QPushButton#{OBJ.SUCCESS_BUTTON} {{
+    background-color: {success};
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:hover {{
+    background-color: {success_hover};
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:pressed {{
+    background-color: {success_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Featured button (opt-in) ------------------------------------------ */
+QPushButton#{OBJ.FEATURED_BUTTON} {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {primary}, stop:1 #2563eb);
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm + 2}px {sp_lg * 1.5}px;
+    font-weight: 700;
+    min-height: 32px;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2563eb, stop:1 {secondary});
+    border: 1px solid #bfdbfe;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:pressed {{
+    background: {secondary};
+    padding-top: {sp_sm + 3}px;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Ghost button (opt-in) --------------------------------------------- */
+QPushButton#{OBJ.GHOST_BUTTON} {{
+    background-color: transparent;
+    color: {text_main};
+    border: 1px solid transparent;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_md}px;
+}}
+QPushButton#{OBJ.GHOST_BUTTON}:hover {{
+    background-color: {primary_soft};
+    color: {primary};
+}}
+QPushButton#{OBJ.GHOST_BUTTON}:pressed {{
+    background-color: {primary_stronger};
+}}
+
+/* -- Icon button (square, minimal) ------------------------------------- */
+QPushButton#{OBJ.ICON_BUTTON} {{
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: {r_sm}px;
+    padding: {sp_sm - 2}px;
+    min-width: 28px;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.ICON_BUTTON}:hover {{
+    background-color: {surface_hover};
+    border-color: {border};
+}}"""
+
+
+def _controls_overrides_css(
+    primary: str, primary_soft: str, danger: str, border: str, surface: str,
+    surface_hover: str, text_sub: str, font_xs: int | float, font_sm: int | float,
+    r_sm: int, r_md: int, sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Subtle text (captions, hints, timestamps) ------------------------- */
+QLabel#{OBJ.SUBTLE_TEXT} {{
+    color: {text_sub};
+    font-size: {font_sm}pt;
+}}
+
+/* -- Keyboard key indicator (Ctrl+K, Esc, ...) ------------------------- */
+QLabel#{OBJ.KBD} {{
+    background-color: {surface_hover};
+    color: {text_sub};
+    border: 1px solid {border};
+    border-radius: {r_sm}px;
+    padding: 1px 6px;
+    font-family: {Typography.FAMILY_MONO};
+    font-size: {font_xs}pt;
+    font-weight: 600;
+}}
+
+/* -- Divider --------------------------------------------------------- */
+QFrame#{OBJ.DIVIDER} {{
+    background-color: {border};
+    border: none;
+    max-height: 1px;
+    min-height: 1px;
+}}
+
+/* -- Search input (Command palette, filter bars) ----------------------- */
+QLineEdit#{OBJ.SEARCH_INPUT} {{
+    background-color: {surface};
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_md}px {sp_sm}px {sp_lg * 2}px;
+    font-size: 11pt;
+    min-height: 34px;
+}}
+QLineEdit#{OBJ.SEARCH_INPUT}:focus {{
+    border-color: {primary};
+}}
+
+/* -- Modern scrollbars ------------------------------------------------- */
+QScrollBar:vertical {{
+    background: transparent;
+    width: 10px;
+    margin: 0;
+    border: none;
+}}
+QScrollBar::handle:vertical {{
+    background: {border};
+    border-radius: 4px;
+    min-height: 32px;
+}}
+QScrollBar::handle:vertical:hover {{
+    background: {text_sub};
+}}
+QScrollBar::handle:vertical:pressed {{
+    background: {primary};
+}}
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {{
+    height: 0px;
+    background: transparent;
+    border: none;
+}}
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 10px;
+    margin: 0;
+    border: none;
+}}
+QScrollBar::handle:horizontal {{
+    background: {border};
+    border-radius: 4px;
+    min-width: 32px;
+}}
+QScrollBar::handle:horizontal:hover {{
+    background: {text_sub};
+}}
+QScrollBar::handle:horizontal:pressed {{
+    background: {primary};
+}}
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {{
+    width: 0px;
+    background: transparent;
+    border: none;
+}}
+
+/* -- Table headers ----------------------------------------------------- */
+QHeaderView::section {{
+    background-color: {surface_hover};
+    color: {text_sub};
+    border: none;
+    border-right: 1px solid {border};
+    border-bottom: 1px solid {border};
+    padding: {sp_sm}px {sp_md}px;
+    font-weight: 600;
+    font-size: {font_sm}pt;
+}}
+QHeaderView::section:hover {{
+    background-color: {primary_soft};
+    color: {primary};
+}}
+
+/* -- Combo chevron (needs themed PNG/SVG ideally; we rely on default)  */
+QComboBox {{
+    padding-right: {sp_lg}px;
+}}
+
+/* -- Dock / splitter handle ------------------------------------------- */
+QSplitter::handle {{
+    background-color: transparent;
+}}
+QSplitter::handle:hover {{
+    background-color: {primary_soft};
+}}
+QSplitter::handle:horizontal {{
+    width: 6px;
+}}
+QSplitter::handle:vertical {{
+    height: 6px;
+}}
+
+/* -- Error emphasis (QLineEdit[error="true"]) ------------------------- */
+QLineEdit[error="true"],
+QSpinBox[error="true"],
+QDoubleSpinBox[error="true"] {{
+    border: 1px solid {danger};
+}}"""
+
+
+def _forms_and_tabs_overrides_css(
+    primary: str, border: str, surface: str, surface_hover: str,
+    text_main: str, text_sub: str, font_base: int | float,
+    r_sm: int, r_md: int, sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Input Fields (Unified, modern layout) ---------------------------- */
+QLineEdit,
+QComboBox,
+QSpinBox,
+QDoubleSpinBox,
+QTextEdit,
+QPlainTextEdit {{
+    background-color: {surface};
+    color: {text_main};
+    border: 1px solid {border};
+    border-radius: {r_sm}px;
+    padding: 5px 8px;
+    font-family: {Typography.FAMILY_UI};
+    font-size: {font_base}pt;
+}}
+
+/* -- Modern Tabs (Flat clean design) ---------------------------------- */
+QTabWidget::pane {{
+    border: 1px solid {border};
+    background-color: {surface};
+    border-radius: {r_md}px;
+    top: -1px;
+}}
+QTabBar::tab {{
+    background: transparent;
+    color: {text_sub};
+    border: 1px solid transparent;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 500;
+    font-size: 9.5pt;
+    border-bottom: 2px solid transparent;
+    margin-right: 4px;
+}}
+QTabBar::tab:hover {{
+    color: {primary};
+    background: {surface_hover};
+    border-radius: {r_sm}px;
+}}
+QTabBar::tab:selected {{
+    color: {primary};
+    border-bottom: 2px solid {primary};
+    font-weight: 600;
+}}
+
+/* -- Group boxes (Modern clean panels) --------------------------------- */
+QGroupBox {{
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+    margin-top: 20px;
+    padding-top: {sp_md}px;
+    font-weight: 600;
+    color: {text_main};
+}}
+QGroupBox::title {{
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 0 {sp_sm}px;
+    left: {sp_md}px;
+}}
+
+/* -- Table views ------------------------------------------------------- */
+QTableView {{
+    background-color: {surface};
+    gridline-color: {border};
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+}}
+QTableCornerButton::section {{
+    background-color: {surface_hover};
+    border: none;
+}}
+
+/* -- Checkboxes and Radio Buttons ------------------------------------- */
+QCheckBox, QRadioButton {{
+    spacing: 8px;
+    font-size: 9.5pt;
+    color: {text_main};
+}}
+QCheckBox::indicator, QRadioButton::indicator {{
+    width: 16px;
+    height: 16px;
+    border: 1px solid {border};
+    background-color: {surface};
+}}
+QCheckBox::indicator {{
+    border-radius: 4px;
+}}
+QRadioButton::indicator {{
+    border-radius: 9px;
+}}
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
+    border-color: {primary};
+    background-color: {surface_hover};
+}}"""
+
+
 def build_premium_overrides(_theme: str | None = None) -> str:
     """Build the premium QSS overrides string.
 
@@ -434,348 +798,26 @@ QPushButton:disabled {{
     border-color: {border};
 }}
 
-/* -- Primary button (opt-in) ------------------------------------------- */
-QPushButton#{OBJ.PRIMARY_BUTTON} {{
-    background-color: {primary};
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:hover {{
-    background-color: {primary_hover};
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:pressed {{
-    background-color: {primary_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
+{_button_overrides_css(
+    primary, primary_label, primary_hover, primary_pressed,
+    primary_soft, primary_stronger, danger, danger_label,
+    danger_hover, danger_pressed, success, success_hover,
+    success_pressed, secondary, border, surface_hover,
+    text_main, text_sub, r_sm, r_md,
+    sp_sm, sp_md, sp_lg,
+)}
 
-/* -- Danger button (opt-in) -------------------------------------------- */
-QPushButton#{OBJ.DANGER_BUTTON} {{
-    background-color: {danger};
-    color: {danger_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:hover {{
-    background-color: {danger_hover};
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:pressed {{
-    background-color: {danger_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
+{_controls_overrides_css(
+    primary, primary_soft, danger, border, surface,
+    surface_hover, text_sub, font_xs, font_sm,
+    r_sm, r_md, sp_sm, sp_md, sp_lg,
+)}
 
-/* -- Success button (opt-in) ------------------------------------------- */
-QPushButton#{OBJ.SUCCESS_BUTTON} {{
-    background-color: {success};
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:hover {{
-    background-color: {success_hover};
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:pressed {{
-    background-color: {success_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Featured button (opt-in) ------------------------------------------ */
-QPushButton#{OBJ.FEATURED_BUTTON} {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {primary}, stop:1 #2563eb);
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm + 2}px {sp_lg * 1.5}px;
-    font-weight: 700;
-    min-height: 32px;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2563eb, stop:1 {secondary});
-    border: 1px solid #bfdbfe;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:pressed {{
-    background: {secondary};
-    padding-top: {sp_sm + 3}px;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Ghost button (opt-in) --------------------------------------------- */
-QPushButton#{OBJ.GHOST_BUTTON} {{
-    background-color: transparent;
-    color: {text_main};
-    border: 1px solid transparent;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_md}px;
-}}
-QPushButton#{OBJ.GHOST_BUTTON}:hover {{
-    background-color: {primary_soft};
-    color: {primary};
-}}
-QPushButton#{OBJ.GHOST_BUTTON}:pressed {{
-    background-color: {primary_stronger};
-}}
-
-/* -- Icon button (square, minimal) ------------------------------------- */
-QPushButton#{OBJ.ICON_BUTTON} {{
-    background-color: transparent;
-    border: 1px solid transparent;
-    border-radius: {r_sm}px;
-    padding: {sp_sm - 2}px;
-    min-width: 28px;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.ICON_BUTTON}:hover {{
-    background-color: {surface_hover};
-    border-color: {border};
-}}
-
-/* -- Subtle text (captions, hints, timestamps) ------------------------- */
-QLabel#{OBJ.SUBTLE_TEXT} {{
-    color: {text_sub};
-    font-size: {font_sm}pt;
-}}
-
-/* -- Keyboard key indicator (Ctrl+K, Esc, ...) ------------------------- */
-QLabel#{OBJ.KBD} {{
-    background-color: {surface_hover};
-    color: {text_sub};
-    border: 1px solid {border};
-    border-radius: {r_sm}px;
-    padding: 1px 6px;
-    font-family: {Typography.FAMILY_MONO};
-    font-size: {font_xs}pt;
-    font-weight: 600;
-}}
-
-/* -- Divider --------------------------------------------------------- */
-QFrame#{OBJ.DIVIDER} {{
-    background-color: {border};
-    border: none;
-    max-height: 1px;
-    min-height: 1px;
-}}
-
-/* -- Search input (Command palette, filter bars) ----------------------- */
-QLineEdit#{OBJ.SEARCH_INPUT} {{
-    background-color: {surface};
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_md}px {sp_sm}px {sp_lg * 2}px;
-    font-size: 11pt;
-    min-height: 34px;
-}}
-QLineEdit#{OBJ.SEARCH_INPUT}:focus {{
-    border-color: {primary};
-}}
-
-/* -- Modern scrollbars ------------------------------------------------- */
-QScrollBar:vertical {{
-    background: transparent;
-    width: 10px;
-    margin: 0;
-    border: none;
-}}
-QScrollBar::handle:vertical {{
-    background: {border};
-    border-radius: 4px;
-    min-height: 32px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: {text_sub};
-}}
-QScrollBar::handle:vertical:pressed {{
-    background: {primary};
-}}
-QScrollBar::add-line:vertical,
-QScrollBar::sub-line:vertical {{
-    height: 0px;
-    background: transparent;
-    border: none;
-}}
-QScrollBar:horizontal {{
-    background: transparent;
-    height: 10px;
-    margin: 0;
-    border: none;
-}}
-QScrollBar::handle:horizontal {{
-    background: {border};
-    border-radius: 4px;
-    min-width: 32px;
-}}
-QScrollBar::handle:horizontal:hover {{
-    background: {text_sub};
-}}
-QScrollBar::handle:horizontal:pressed {{
-    background: {primary};
-}}
-QScrollBar::add-line:horizontal,
-QScrollBar::sub-line:horizontal {{
-    width: 0px;
-    background: transparent;
-    border: none;
-}}
-
-/* -- Table headers ----------------------------------------------------- */
-QHeaderView::section {{
-    background-color: {surface_hover};
-    color: {text_sub};
-    border: none;
-    border-right: 1px solid {border};
-    border-bottom: 1px solid {border};
-    padding: {sp_sm}px {sp_md}px;
-    font-weight: 600;
-    font-size: {font_sm}pt;
-}}
-QHeaderView::section:hover {{
-    background-color: {primary_soft};
-    color: {primary};
-}}
-
-/* -- Combo chevron (needs themed PNG/SVG ideally; we rely on default)  */
-QComboBox {{
-    padding-right: {sp_lg}px;
-}}
-
-/* -- Dock / splitter handle ------------------------------------------- */
-QSplitter::handle {{
-    background-color: transparent;
-}}
-QSplitter::handle:hover {{
-    background-color: {primary_soft};
-}}
-QSplitter::handle:horizontal {{
-    width: 6px;
-}}
-QSplitter::handle:vertical {{
-    height: 6px;
-}}
-
-/* -- Error emphasis (QLineEdit[error="true"]) ------------------------- */
-QLineEdit[error="true"],
-QSpinBox[error="true"],
-QDoubleSpinBox[error="true"] {{
-    border: 1px solid {danger};
-}}
-
-/* -- Input Fields (Unified, modern layout) ---------------------------- */
-QLineEdit,
-QComboBox,
-QSpinBox,
-QDoubleSpinBox,
-QTextEdit,
-QPlainTextEdit {{
-    background-color: {surface};
-    color: {text_main};
-    border: 1px solid {border};
-    border-radius: {r_sm}px;
-    padding: 5px 8px;
-    font-family: {Typography.FAMILY_UI};
-    font-size: {font_base}pt;
-}}
-
-/* -- Modern Tabs (Flat clean design) ---------------------------------- */
-QTabWidget::pane {{
-    border: 1px solid {border};
-    background-color: {surface};
-    border-radius: {r_md}px;
-    top: -1px;
-}}
-QTabBar::tab {{
-    background: transparent;
-    color: {text_sub};
-    border: 1px solid transparent;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 500;
-    font-size: 9.5pt;
-    border-bottom: 2px solid transparent;
-    margin-right: 4px;
-}}
-QTabBar::tab:hover {{
-    color: {primary};
-    background: {surface_hover};
-    border-radius: {r_sm}px;
-}}
-QTabBar::tab:selected {{
-    color: {primary};
-    border-bottom: 2px solid {primary};
-    font-weight: 600;
-}}
-
-/* -- Group boxes (Modern clean panels) --------------------------------- */
-QGroupBox {{
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-    margin-top: 20px;
-    padding-top: {sp_md}px;
-    font-weight: 600;
-    color: {text_main};
-}}
-QGroupBox::title {{
-    subcontrol-origin: margin;
-    subcontrol-position: top left;
-    padding: 0 {sp_sm}px;
-    left: {sp_md}px;
-}}
-
-/* -- Table views ------------------------------------------------------- */
-QTableView {{
-    background-color: {surface};
-    gridline-color: {border};
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-}}
-QTableCornerButton::section {{
-    background-color: {surface_hover};
-    border: none;
-}}
-
-/* -- Checkboxes and Radio Buttons ------------------------------------- */
-QCheckBox, QRadioButton {{
-    spacing: 8px;
-    font-size: 9.5pt;
-    color: {text_main};
-}}
-QCheckBox::indicator, QRadioButton::indicator {{
-    width: 16px;
-    height: 16px;
-    border: 1px solid {border};
-    background-color: {surface};
-}}
-QCheckBox::indicator {{
-    border-radius: 4px;
-}}
-QRadioButton::indicator {{
-    border-radius: 9px;
-}}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{
-    border-color: {primary};
-    background-color: {surface_hover};
-}}
+{_forms_and_tabs_overrides_css(
+    primary, border, surface, surface_hover,
+    text_main, text_sub, font_base,
+    r_sm, r_md, sp_sm, sp_md, sp_lg,
+)}
 /* -- Step 3.7 — the two rules below carried an SVG data-URL, and they NEVER displayed
  * anything. Measured at the pixel on 2026-09-06: a checked box rendered as a flat fill
  * of the primary colour, without a single pixel of tick, so the checked state rested on

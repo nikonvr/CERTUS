@@ -1,0 +1,5 @@
+{
+  "failed_load_resets_use_exact_ep": {"exact_after_failed":false,"exact_after_valid":true,"modal_warning_count":0,"ok1":true,"ok2":false},
+  "header_warning_headless_suppresses_modal": {"modal_warnings":[],"ok":true},
+  "header_warning_interactive_shows_modal": {"modal_warnings":[["RE  column header interpretation","The file was loaded, but some settings were **inferred automatically**. Please verify they match your intent:\n\n Spectral column 1 ( 1500 ): No R/T header or reflection/transmission keyword at the start of the label: the column is interpreted as **reflectance (R)**.\n\n Spectral column 1 ( 1500 ): No explicit rear-face marker (noBK, 1f, sans arriere, plate, 2f, back...): model **with** incoherent rear face on substrate (**default behaviour**)."]],"ok":true}
+}

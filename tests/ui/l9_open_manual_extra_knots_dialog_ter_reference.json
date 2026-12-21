@@ -1,0 +1,4 @@
+{
+  "auto_add_one_sets_runtime_metrics": {"after_metrics_calls":[["240.5","0.0125"]],"auto_add_calls":[[4,"0.0"]],"open_metrics_count":1},
+  "recall_best_updates_last_result": {"after_metrics_calls":[["312.25","0.0042"]],"last_result_d_nm":"312.25","last_result_has_sentinel":false,"last_result_keys":["d_nm","lam_nm","rmse","sigma_knots","substrate_n_offset","t_theo"],"last_result_rmse":"0.0042","plot_calls":["recall_best"]}
+}

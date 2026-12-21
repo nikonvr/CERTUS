@@ -136,84 +136,7 @@ class SmartInitPreviewManager:
         self.L_hi_g = float(self.grids["L_hi"])
         self._relax_si_mono = self.cfg.n_mono_band_nm is not None
 
-        if self.sk.size == SPLINE_PWL_K_NODES:
-            # Check if multiple points are above 1.01 (101%) in t_exp
-            t_exp_arr = np.asarray(payload.t_exp, dtype=np.float64).ravel()
-            is_above_101 = np.sum(t_exp_arr > 1.01) >= 2
-            if is_above_101:
-                self.sk, self.n_phys, self.L_nodes, d_total = _project_sio2_preset_to_sigma_knots(self.sk)
-                self.effective_d_best_nm = float(d_total)
-                self.open_preset_name = "sio2"
-            else:
-                self.sk, self.n_phys, self.L_nodes, d_total = _project_nb2o5_preset_to_sigma_knots(self.sk)
-                self.effective_d_best_nm = float(d_total)
-                self.open_preset_name = "nb2o5"
-        else:
-            self.effective_d_best_nm = float(payload.d_best_nm)
-            self.open_preset_name = "none"
-
-        if getattr(self.cfg, "rmse_fit_lambda_nm", None) is not None:
-            sig_f_g = np.asarray(self.grids["sig_f"], dtype=np.float64).ravel()
-            if int(sig_f_g.size) >= 2:
-                self.sk_win = build_smart_manual_sigma_knots_from_preview_grid(sig_f_g, n_uniform_in_sigma2=11)
-                self.n_phys, self.L_nodes = interp_n_L_pwlnk_to_sigmas(self.sk, self.n_phys, self.L_nodes, self.sk_win)
-                self.sk = self.sk_win
-                self.k_n = int(self.sk.size)
-
-        self.parent_worker.smart_preview_sk_arr = np.asarray(self.sk, dtype=np.float64).ravel().copy()
-        self.parent_worker.smart_preview_n_phys = np.asarray(self.n_phys, dtype=np.float64).ravel().copy()
-        self.parent_worker.smart_preview_L_nodes = np.asarray(self.L_nodes, dtype=np.float64).ravel().copy()
-        self.parent_worker._si_mesh_sk_snap = self.parent_worker.smart_preview_sk_arr.copy()
-        self._d0 = self.effective_d_best_nm
-
-        if self._d0 is None or not np.isfinite(float(self._d0)):
-            self.preview_d_nm = float(0.5 * (float(self.cfg.d_lo) + float(self.cfg.d_hi)))
-        else:
-            self.preview_d_nm = float(self._d0)
-
-        logger.info(
-            "Smart Init dialog mesh prepared | sigma_knots_count=%d | rmse_fit_window_nm=%s | preset_applied_on_open=%s | preview_d=%.6f",
-            int(np.asarray(self.parent_worker.smart_preview_sk_arr, dtype=np.float64).size),
-            str(getattr(self.cfg, "rmse_fit_lambda_nm", None)),
-            str(self.open_preset_name),
-            float(self.preview_d_nm),
-        )
-
-        if str(self.open_preset_name) in ("nb2o5", "sio2"):
-            logger.info(
-                "Smart Init dialog seed transformation | incoming_payload_d_best_nm=%.6f | preset_d_total_nm=%.6f | "
-                "preset_replaces_incoming_d_for_dialog_preview | preset=%s",
-                float(payload.d_best_nm),
-                float(self.preview_d_nm),
-                str(self.open_preset_name),
-            )
-        else:
-            logger.info(
-                "Smart Init dialog initial seed | incoming_d_best_nm=%.6f | effective_preview_d_nm=%.6f | preset=%s",
-                float(payload.d_best_nm),
-                float(self.preview_d_nm),
-                str(self.open_preset_name),
-            )
-
-        _, rm0 = rmse_at_spline_stage_x0_init(
-            self.cfg,
-            self.sk,
-            self.n_phys,
-            self.L_nodes,
-            self.preview_d_nm,
-            relax_n_mono=self._relax_si_mono,
-        )
-
-        best_rmse = float(rm0)
-        best_n = self.n_phys.copy()
-        best_L = self.L_nodes.copy()
-        current_rmse = float(rm0)
-
-        logger.info(
-            "Smart Init dialog RMSE-at-seed | dialog_d_nm=%.6f | initial_rmse=%.8f",
-            float(self.preview_d_nm),
-            float(current_rmse),
-        )
+        best_rmse, best_n, best_L, current_rmse = self._prepare_seed_and_initial_rmse(payload)
 
         self.dlg = QDialog(self.parent_worker)
         logger.info("Smart Init dialog QDialog created")
@@ -323,6 +246,120 @@ class SmartInitPreviewManager:
         grid_lay.addWidget(QLabel("<b>k</b>"), 0, 9)
         grid_lay.addWidget(QLabel("<b>auto</b>"), 0, 10)
 
+        self._populate_knot_slider_rows(grid_lay)
+
+        # Thickness slider card
+        card_d = CertusCard("Layer Thickness Slider")
+        card_d.body.setContentsMargins(6, 4, 6, 6)
+        right_lay.addWidget(card_d)
+
+        h_d = QHBoxLayout()
+        h_d.addWidget(QLabel("d (nm):"))
+        self.sl_d = QSlider(Qt.Orientation.Horizontal)
+        self.scale_d = 100.0
+        self.sl_d.setRange(int(float(self.cfg.d_lo) * self.scale_d), int(float(self.cfg.d_hi) * self.scale_d))
+        self.sl_d.setValue(round(self.preview_d_nm * self.scale_d))
+        h_d.addWidget(self.sl_d)
+
+        self.lbl_d = QLabel(f"{self.preview_d_nm:.2f} nm")
+        self.lbl_d.setFixedWidth(65)
+        h_d.addWidget(self.lbl_d)
+
+        def _d_changed() -> None:
+            val = float(self.sl_d.value()) / self.scale_d
+            self.preview_d_nm = val
+            self.state.preview_d_nm = val
+            self.lbl_d.setText(f"{val:.2f} nm")
+            self.recalculate()
+
+        self.sl_d.valueChanged.connect(_d_changed)
+        card_d.body.addLayout(h_d)
+
+        self._build_advanced_tools_card(right_lay)
+
+        splitter.addWidget(right_widget)
+        splitter.setSizes([600, 350])
+
+        # Actions Card
+        card_actions = CertusCard("Execution Actions")
+        card_actions.body.setContentsMargins(6, 4, 6, 6)
+        right_lay.addWidget(card_actions)
+        
+        actions_vlay = QVBoxLayout()
+        actions_vlay.setSpacing(4)
+
+        self.chk_si_deep = QCheckBox("Run pglobal deep search")
+        self.chk_si_deep.setChecked(
+            bool(certus_settings(_QS_SPLINE_ORG, _QS_SPLINE_APP).value(_QS_SMART_INIT_DEEP, True, type=bool))
+        )
+        actions_vlay.addWidget(self.chk_si_deep)
+
+        self.chk_si_two_phase = QCheckBox("Enable two-phase pglobal (K=14)")
+        self.chk_si_two_phase.setChecked(
+            bool(certus_settings(_QS_SPLINE_ORG, _QS_SPLINE_APP).value(_QS_SMART_INIT_TWO_PHASE, False, type=bool))
+        )
+        actions_vlay.addWidget(self.chk_si_two_phase)
+
+        h_actions = QHBoxLayout()
+        h_actions.setSpacing(6)
+
+        self._on_keep_called = [False]
+        btn_keep = create_styled_button("Continue", CertusTheme.PRIMARY)
+        btn_keep.setToolTip("Validates and transmits this initial configuration to the global optimization engine.")
+        btn_keep.clicked.connect(self.on_keep)
+        h_actions.addWidget(btn_keep)
+
+        btn_cancel = create_styled_button("Cancel", CertusTheme.DANGER)
+        btn_cancel.setToolTip("Cancels and closes this window without applying changes.")
+        btn_cancel.clicked.connect(self.dlg.reject)
+        h_actions.addWidget(btn_cancel)
+
+        actions_vlay.addLayout(h_actions)
+        card_actions.body.addLayout(actions_vlay)
+
+        # References to the GUI objects
+        self.curve_exp = curve_exp
+        self.curve_theo = curve_theo
+        self.knot_markers = knot_markers
+        self.pw = pw
+        self.curve_n = curve_n
+        self.curve_pk = curve_pk
+        self.aux_dlg = aux_dlg
+        self.main_vb = main_vb
+        self.p_extra = p_extra
+
+        # Main lambda grid
+        self.lam_grid = np.asarray(payload.lam_nm, dtype=np.float64).ravel()
+        self.t_exp = np.asarray(payload.t_exp, dtype=np.float64).ravel()
+        self.t_is_ratio = payload.t_is_ratio
+
+        self.state = _SmartInitState(
+            sk=self.sk,
+            n_phys=self.n_phys,
+            L_nodes=self.L_nodes,
+            preview_d_nm=self.preview_d_nm,
+            best_rmse=best_rmse,
+            best_n=best_n,
+            best_L=best_L,
+            current_rmse=current_rmse,
+            current_t_th=payload.t_theo.copy(),
+            k_n=self.k_n,
+        )
+
+        self.cb_x_main.currentIndexChanged.connect(self.replot_x_axis)
+
+        # Plot EXP data initially
+        self.plot_exp_data()
+
+        # Update initial graphs
+        self.recalculate(is_initial=True)
+
+        self.scroll_area.setWidget(self.scroll_container)
+        dlg_layout = QVBoxLayout(self.dlg)
+        dlg_layout.setContentsMargins(0, 0, 0, 0)
+        dlg_layout.addWidget(self.scroll_area)
+
+    def _populate_knot_slider_rows(self, grid_lay: QGridLayout) -> None:
         # Scale slider integers to floats
         self.scale_n = 1000.0  # 1.0 -> 3.0
         self.scale_L = 1000.0  # L_lo -> L_hi
@@ -438,33 +475,7 @@ class SmartInitPreviewManager:
             sl_n.valueChanged.connect(_make_n_changed())
             sl_L.valueChanged.connect(_make_L_changed())
 
-        # Thickness slider card
-        card_d = CertusCard("Layer Thickness Slider")
-        card_d.body.setContentsMargins(6, 4, 6, 6)
-        right_lay.addWidget(card_d)
-
-        h_d = QHBoxLayout()
-        h_d.addWidget(QLabel("d (nm):"))
-        self.sl_d = QSlider(Qt.Orientation.Horizontal)
-        self.scale_d = 100.0
-        self.sl_d.setRange(int(float(self.cfg.d_lo) * self.scale_d), int(float(self.cfg.d_hi) * self.scale_d))
-        self.sl_d.setValue(round(self.preview_d_nm * self.scale_d))
-        h_d.addWidget(self.sl_d)
-
-        self.lbl_d = QLabel(f"{self.preview_d_nm:.2f} nm")
-        self.lbl_d.setFixedWidth(65)
-        h_d.addWidget(self.lbl_d)
-
-        def _d_changed() -> None:
-            val = float(self.sl_d.value()) / self.scale_d
-            self.preview_d_nm = val
-            self.state.preview_d_nm = val
-            self.lbl_d.setText(f"{val:.2f} nm")
-            self.recalculate()
-
-        self.sl_d.valueChanged.connect(_d_changed)
-        card_d.body.addLayout(h_d)
-
+    def _build_advanced_tools_card(self, right_lay: QVBoxLayout) -> None:
         # Advanced tools card
         card_tools = CertusCard("Advanced Initialization Tools")
         card_tools.body.setContentsMargins(6, 4, 6, 6)
@@ -566,87 +577,86 @@ class SmartInitPreviewManager:
         h_recall.addWidget(self.btn_recall)
         card_tools.body.addLayout(h_recall)
 
-        splitter.addWidget(right_widget)
-        splitter.setSizes([600, 350])
+    def _prepare_seed_and_initial_rmse(self, payload: Any) -> tuple[float, np.ndarray, np.ndarray, float]:
+        if self.sk.size == SPLINE_PWL_K_NODES:
+            # Check if multiple points are above 1.01 (101%) in t_exp
+            t_exp_arr = np.asarray(payload.t_exp, dtype=np.float64).ravel()
+            is_above_101 = np.sum(t_exp_arr > 1.01) >= 2
+            if is_above_101:
+                self.sk, self.n_phys, self.L_nodes, d_total = _project_sio2_preset_to_sigma_knots(self.sk)
+                self.effective_d_best_nm = float(d_total)
+                self.open_preset_name = "sio2"
+            else:
+                self.sk, self.n_phys, self.L_nodes, d_total = _project_nb2o5_preset_to_sigma_knots(self.sk)
+                self.effective_d_best_nm = float(d_total)
+                self.open_preset_name = "nb2o5"
+        else:
+            self.effective_d_best_nm = float(payload.d_best_nm)
+            self.open_preset_name = "none"
 
-        # Actions Card
-        card_actions = CertusCard("Execution Actions")
-        card_actions.body.setContentsMargins(6, 4, 6, 6)
-        right_lay.addWidget(card_actions)
-        
-        actions_vlay = QVBoxLayout()
-        actions_vlay.setSpacing(4)
+        if getattr(self.cfg, "rmse_fit_lambda_nm", None) is not None:
+            sig_f_g = np.asarray(self.grids["sig_f"], dtype=np.float64).ravel()
+            if int(sig_f_g.size) >= 2:
+                self.sk_win = build_smart_manual_sigma_knots_from_preview_grid(sig_f_g, n_uniform_in_sigma2=11)
+                self.n_phys, self.L_nodes = interp_n_L_pwlnk_to_sigmas(self.sk, self.n_phys, self.L_nodes, self.sk_win)
+                self.sk = self.sk_win
+                self.k_n = int(self.sk.size)
 
-        self.chk_si_deep = QCheckBox("Run pglobal deep search")
-        self.chk_si_deep.setChecked(
-            bool(certus_settings(_QS_SPLINE_ORG, _QS_SPLINE_APP).value(_QS_SMART_INIT_DEEP, True, type=bool))
-        )
-        actions_vlay.addWidget(self.chk_si_deep)
+        self.parent_worker.smart_preview_sk_arr = np.asarray(self.sk, dtype=np.float64).ravel().copy()
+        self.parent_worker.smart_preview_n_phys = np.asarray(self.n_phys, dtype=np.float64).ravel().copy()
+        self.parent_worker.smart_preview_L_nodes = np.asarray(self.L_nodes, dtype=np.float64).ravel().copy()
+        self.parent_worker._si_mesh_sk_snap = self.parent_worker.smart_preview_sk_arr.copy()
+        self._d0 = self.effective_d_best_nm
 
-        self.chk_si_two_phase = QCheckBox("Enable two-phase pglobal (K=14)")
-        self.chk_si_two_phase.setChecked(
-            bool(certus_settings(_QS_SPLINE_ORG, _QS_SPLINE_APP).value(_QS_SMART_INIT_TWO_PHASE, False, type=bool))
-        )
-        actions_vlay.addWidget(self.chk_si_two_phase)
+        if self._d0 is None or not np.isfinite(float(self._d0)):
+            self.preview_d_nm = float(0.5 * (float(self.cfg.d_lo) + float(self.cfg.d_hi)))
+        else:
+            self.preview_d_nm = float(self._d0)
 
-        h_actions = QHBoxLayout()
-        h_actions.setSpacing(6)
-
-        self._on_keep_called = [False]
-        btn_keep = create_styled_button("Continue", CertusTheme.PRIMARY)
-        btn_keep.setToolTip("Validates and transmits this initial configuration to the global optimization engine.")
-        btn_keep.clicked.connect(self.on_keep)
-        h_actions.addWidget(btn_keep)
-
-        btn_cancel = create_styled_button("Cancel", CertusTheme.DANGER)
-        btn_cancel.setToolTip("Cancels and closes this window without applying changes.")
-        btn_cancel.clicked.connect(self.dlg.reject)
-        h_actions.addWidget(btn_cancel)
-
-        actions_vlay.addLayout(h_actions)
-        card_actions.body.addLayout(actions_vlay)
-
-        # References to the GUI objects
-        self.curve_exp = curve_exp
-        self.curve_theo = curve_theo
-        self.knot_markers = knot_markers
-        self.pw = pw
-        self.curve_n = curve_n
-        self.curve_pk = curve_pk
-        self.aux_dlg = aux_dlg
-        self.main_vb = main_vb
-        self.p_extra = p_extra
-
-        # Main lambda grid
-        self.lam_grid = np.asarray(payload.lam_nm, dtype=np.float64).ravel()
-        self.t_exp = np.asarray(payload.t_exp, dtype=np.float64).ravel()
-        self.t_is_ratio = payload.t_is_ratio
-
-        self.state = _SmartInitState(
-            sk=self.sk,
-            n_phys=self.n_phys,
-            L_nodes=self.L_nodes,
-            preview_d_nm=self.preview_d_nm,
-            best_rmse=best_rmse,
-            best_n=best_n,
-            best_L=best_L,
-            current_rmse=current_rmse,
-            current_t_th=payload.t_theo.copy(),
-            k_n=self.k_n,
+        logger.info(
+            "Smart Init dialog mesh prepared | sigma_knots_count=%d | rmse_fit_window_nm=%s | preset_applied_on_open=%s | preview_d=%.6f",
+            int(np.asarray(self.parent_worker.smart_preview_sk_arr, dtype=np.float64).size),
+            str(getattr(self.cfg, "rmse_fit_lambda_nm", None)),
+            str(self.open_preset_name),
+            float(self.preview_d_nm),
         )
 
-        self.cb_x_main.currentIndexChanged.connect(self.replot_x_axis)
+        if str(self.open_preset_name) in ("nb2o5", "sio2"):
+            logger.info(
+                "Smart Init dialog seed transformation | incoming_payload_d_best_nm=%.6f | preset_d_total_nm=%.6f | "
+                "preset_replaces_incoming_d_for_dialog_preview | preset=%s",
+                float(payload.d_best_nm),
+                float(self.preview_d_nm),
+                str(self.open_preset_name),
+            )
+        else:
+            logger.info(
+                "Smart Init dialog initial seed | incoming_d_best_nm=%.6f | effective_preview_d_nm=%.6f | preset=%s",
+                float(payload.d_best_nm),
+                float(self.preview_d_nm),
+                str(self.open_preset_name),
+            )
 
-        # Plot EXP data initially
-        self.plot_exp_data()
+        _, rm0 = rmse_at_spline_stage_x0_init(
+            self.cfg,
+            self.sk,
+            self.n_phys,
+            self.L_nodes,
+            self.preview_d_nm,
+            relax_n_mono=self._relax_si_mono,
+        )
 
-        # Update initial graphs
-        self.recalculate(is_initial=True)
+        best_rmse = float(rm0)
+        best_n = self.n_phys.copy()
+        best_L = self.L_nodes.copy()
+        current_rmse = float(rm0)
 
-        self.scroll_area.setWidget(self.scroll_container)
-        dlg_layout = QVBoxLayout(self.dlg)
-        dlg_layout.setContentsMargins(0, 0, 0, 0)
-        dlg_layout.addWidget(self.scroll_area)
+        logger.info(
+            "Smart Init dialog RMSE-at-seed | dialog_d_nm=%.6f | initial_rmse=%.8f",
+            float(self.preview_d_nm),
+            float(current_rmse),
+        )
+        return best_rmse, best_n, best_L, current_rmse
 
     def plot_exp_data(self) -> None:
         try:

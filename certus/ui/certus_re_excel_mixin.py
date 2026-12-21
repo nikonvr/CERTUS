@@ -37,6 +37,12 @@ from certus.ui.certus_qt_widgets import (
     QVBoxLayout,
     QWidget,
 )
+from certus.ui.certus_re_excel_load_helpers import (
+    handle_re_header_warnings,
+    init_re_fit_window,
+    populate_re_targets_and_table,
+    read_re_workbook_sheets,
+)
 from certus.ui.certus_re_snapshot import retained_report_for, write_front_stack
 from certus.ui.certus_ui import (
     ExcelTableWidget,
@@ -940,105 +946,23 @@ class CertusREExcelMixin(_REHost):
             self_any._re_last_substrate_source_path = None
             self_any._re_last_substrate_sheet = None
 
-            sheet_map = _re_resolve_re_workbook_sheets(list(wb.sheetnames))
-
-            not_found = [s for s in _RE_CANONICAL_SHEETS if s not in sheet_map]
-
-            duplicated = len(sheet_map) == 3 and len(set(sheet_map.values())) < 3
-
-            if (not_found or duplicated) and len(wb.sheetnames) == 3:
-                self.log(
-                    "RE: sheet titles do not map cleanly to measurement/design/index; "
-                    "trying content-based assignment (3 sheets).",
-                    "WARNING",
-                )
-
-                auto_map = self._re_automap_three_sheet_workbook(wb)
-
-                if len(auto_map) == 3:
-                    sheet_map = auto_map
-
-                    not_found = []
-
-            if not_found:
-                avail = ", ".join(repr(s) for s in wb.sheetnames)
-
-                self.log(
-                    f"RE file missing sheet(s): {', '.join(not_found)}  sheets present: {avail}",
-                    "ERROR",
-                )
-
+            _parsed = read_re_workbook_sheets(self, wb)
+            if _parsed is None:
                 return False
-
-            lambda_ref = substrate_name = qwot_list = None
-
-            wls_idx = n1_arr = _k1 = n2_arr = _k2 = None
-
-            wls_meas = spectra_columns = re_header_warnings = None
-
-            parse_err: ValueError | None = None
-
-            for _attempt in range(2):
-                ws_meas = wb[sheet_map["measurement"]]
-
-                ws_des = wb[sheet_map["design"]]
-
-                ws_idx = wb[sheet_map["index"]]
-
-                try:
-                    _t = time.perf_counter()
-
-                    lambda_ref, substrate_name, qwot_list = self._parse_re_design(ws_des)
-
-                    self.log(
-                        f"RE: design sheet read ({len(qwot_list)} QWOT) in {time.perf_counter() - _t:.2f}s",
-                        "INFO",
-                    )
-
-                    _t = time.perf_counter()
-
-                    wls_idx, n1_arr, _k1, n2_arr, _k2 = self._parse_re_index(ws_idx)
-
-                    self.log(
-                        f"RE: index sheet read ({len(wls_idx)} points) in {time.perf_counter() - _t:.2f}s",
-                        "INFO",
-                    )
-
-                    _t = time.perf_counter()
-
-                    wls_meas, spectra_columns, re_header_warnings = self._parse_re_measurement(ws_meas)
-
-                    self.log(
-                        f"RE: measurement sheet read ({len(wls_meas)} lambda, "
-                        f"{len(spectra_columns)} channels) in "
-                        f"{time.perf_counter() - _t:.2f}s",
-                        "INFO",
-                    )
-
-                    parse_err = None
-
-                    break
-
-                except ValueError as e:
-                    parse_err = e
-
-                    if _attempt == 0 and len(wb.sheetnames) == 3:
-                        auto_map = self._re_automap_three_sheet_workbook(wb)
-
-                        if auto_map and auto_map != sheet_map:
-                            self.log(
-                                f"RE: parse error ({e}); retrying with content-based sheet assignment.",
-                                "WARNING",
-                            )
-
-                            sheet_map = auto_map
-
-                            continue
-
-                    raise
-
-            if parse_err is not None:
-                raise parse_err
+            (
+                sheet_map,
+                lambda_ref,
+                substrate_name,
+                qwot_list,
+                wls_idx,
+                n1_arr,
+                _k1,
+                n2_arr,
+                _k2,
+                wls_meas,
+                spectra_columns,
+                re_header_warnings,
+            ) = _parsed
 
             assert lambda_ref is not None
             assert qwot_list is not None
@@ -1049,34 +973,7 @@ class CertusREExcelMixin(_REHost):
                 re_header_warnings is not None
             )
 
-            if re_header_warnings:
-                try:
-                    self.set_validation_status("OK")
-                    for _w in re_header_warnings:
-                        self.add_validation_warning(f"RE header inference: {_w}")
-                except NUMERICAL_FAULT_EXCEPTIONS as exc:
-                    self.logger.warning("RE validation status/warnings update skipped: %s", exc)
-
-                if os.environ.get("CERTUS_RE_HEADLESS") == "1":
-                    logging.warning(
-                        "RE header warnings (headless): %s",
-                        " | ".join(re_header_warnings),
-                    )
-
-                else:
-                    from PyQt6.QtWidgets import QMessageBox
-
-                    QMessageBox.warning(
-                        cast("Any", self),
-                        "RE  column header interpretation",
-                        "The file was loaded, but some settings were **inferred automatically**. "
-                        "Please verify they match your intent:\n\n " + "\n\n ".join(re_header_warnings),
-                    )
-            else:
-                try:
-                    self.set_validation_status("OK")
-                except NUMERICAL_FAULT_EXCEPTIONS as exc:
-                    self.logger.warning("RE validation status update skipped: %s", exc)
+            handle_re_header_warnings(self, re_header_warnings)
 
             col_desc = ", ".join(
                 f"{s.raw_header}->{s.target_type} ={s.angle_deg} pol={s.pol} "
@@ -1176,145 +1073,13 @@ class CertusREExcelMixin(_REHost):
 
             self._update_target_table_headers()
 
-            #  Build ObliqueTarget list (stored internally, not in widget)
-
-            windows = re_target_windows(wls_meas)  # local, sorted half-widths (L6-m5)
-
-            self._re_targets = []
-
-            self._re_target_col_groups = []
-
-            for spec, vals in spectra_columns:
-                group = []
-
-                for (lo, hi), val in zip(windows, vals, strict=False):
-                    if np.isnan(val):
-                        continue
-
-                    t = ObliqueTarget(
-                        angle=float(spec.angle_deg),
-                        pol=spec.pol,
-                        target_type=spec.target_type,
-                        lmin=max(1.0, lo),
-                        lmax=hi,
-                        tmin=float(val),
-                        tmax=float(val),
-                        w=1.0,
-                        on=True,
-                        include_backside=spec.include_backside,
-                    )
-
-                    self._re_targets.append(t)
-
-                    group.append(t)
-
-                self._re_target_col_groups.append(group)
-
-            #  Populate target table: ONE display row per spectral column
-
-            self.target_table.blockSignals(True)
-
-            self.target_table.setRowCount(0)
-
-            self.target_table.blockSignals(False)
-
-            for i_col, (spec, _) in enumerate(spectra_columns):
-                self.add_target()
-
-                r = self.target_table.rowCount() - 1
-
-                for col, value in [
-                    (1, float(spec.angle_deg)),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setValue(value)
-
-                for col, text in [
-                    (2, spec.pol),
-                    (3, spec.target_type),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setCurrentText(text)
-
-                for col, value in [
-                    (4, float(wls_meas[0])),
-                    (5, float(wls_meas[-1])),
-                    (6, 1.0),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setValue(value)
-
-                cw = self.target_table.cellWidget(r, 0)
-
-                if cw:
-                    chk = cw.findChild(QCheckBox)
-
-                    if chk:
-                        chk.setChecked(True)
-
-                        # Disconnect existing slot to prevent duplicate signals/default UI behavior breaking our override
-
-                        try:
-                            chk.stateChanged.disconnect()
-
-                        except (TypeError, RuntimeError):
-                            pass
-
-                        import functools
-                        chk.stateChanged.connect(functools.partial(self._on_target_group_toggled, self._re_target_col_groups[i_col], chk))
-
-                tip = f"{spec.raw_header}\nBackside (inconsistent plate): {'yes' if spec.include_backside else 'no'}"
-
-                for c in range(1, 7):
-                    w = self.target_table.cellWidget(r, c)
-
-                    if w:
-                        w.setToolTip(tip)
-
-            n_pts = sum(int(np.sum(~np.isnan(v))) for _, v in spectra_columns)
-
-            ch_summ = ", ".join(f"{int(np.sum(~np.isnan(v)))} pts ({s.raw_header})" for s, v in spectra_columns)
-
-            self.log(
-                f"RE: {n_pts} measurement points stored ({ch_summ}). 1 display row per channel.",
-                "INFO",
-            )
+            populate_re_targets_and_table(self, wls_meas, spectra_columns)
 
             self._re_loaded = True
 
             self._re_workbook_path = str(Path(path).resolve())
 
-            if (
-                self._re_meas_lambda_min_nm is not None
-                and self._re_meas_lambda_max_nm is not None
-                and hasattr(self, "re_fit_lambda_min_spin")
-                and hasattr(self, "re_fit_lambda_max_spin")
-            ):
-                self.re_fit_lambda_min_spin.blockSignals(True)
-
-                self.re_fit_lambda_max_spin.blockSignals(True)
-
-                try:
-                    self.re_fit_lambda_min_spin.setValue(float(self._re_meas_lambda_min_nm))
-
-                    self.re_fit_lambda_max_spin.setValue(float(self._re_meas_lambda_max_nm))
-
-                finally:
-                    self.re_fit_lambda_min_spin.blockSignals(False)
-
-                    self.re_fit_lambda_max_spin.blockSignals(False)
-
-                self.log(
-                    "RE: fit lambda window initialized from workbook measurement range "
-                    f"[{float(self._re_meas_lambda_min_nm):.1f}, {float(self._re_meas_lambda_max_nm):.1f}] nm.",
-                    "INFO",
-                )
+            init_re_fit_window(self)
 
             self._apply_re_excel_readout_from_file(lambda_ref, spectra_columns)
 

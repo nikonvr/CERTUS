@@ -8,7 +8,9 @@
   },
   "L2": {
     "titre": "Couleurs en dur vers CertusTheme",
-    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py", "tests/unit/test_*colo*.py"]
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py", "tests/unit/test_*colo*.py"],
+    "deny": ["certus/ui/certus_theme.py"],
+    "tests_modifiables": ["tests/ui/test_ux_design_system.py"]
   },
   "L3": {
     "titre": "Accessibilite",

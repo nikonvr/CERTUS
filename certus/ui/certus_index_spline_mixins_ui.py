@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from threading import Event
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -36,13 +36,18 @@ from certus.ui.certus_ui import (
 from certus.utils.certus_index_utils import _get_substrate_n_array_spline
 from certus.utils.errors import describe_error
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
+
 # The logger of the whole window: the same object as `logger` of certus_index_spline_common (one name, one logger).
 logger = logging.getLogger("CERTUS_INDEX_SPLINE")
 
 class _ConfigBuilderMixin:
     """Mixin extracting _build_opt_config logic."""
 
-class _MeshOptimizationMixin:
+class _MeshOptimizationMixin(_IndexSplineHost):
     """Mixin extracting _build_basic_step4_mesh_optimizer logic."""
 
     def _build_basic_step4_mesh_optimizer(self, parent_layout: QVBoxLayout, style: str) -> None:
@@ -51,7 +56,7 @@ class _MeshOptimizationMixin:
 
         if self.df is None:
             if notify:
-                QMessageBox.warning(self, "Data", "Load a file first.")
+                QMessageBox.warning(cast("Any", self), "Data", "Load a file first.")
 
             return None
 
@@ -72,7 +77,7 @@ class _MeshOptimizationMixin:
 
         except NUMERICAL_FAULT_EXCEPTIONS as e:
             if notify:
-                QMessageBox.critical(self, "Substrate", describe_error(e))
+                QMessageBox.critical(cast("Any", self), "Substrate", describe_error(e))
 
             return None
 
@@ -86,7 +91,7 @@ class _MeshOptimizationMixin:
 
         if not use_t and not use_r:
             if notify:
-                QMessageBox.warning(self, "Fit", "Enable at least T or R according to available columns.")
+                QMessageBox.warning(cast("Any", self), "Fit", "Enable at least T or R according to available columns.")
 
             return None
 
@@ -174,11 +179,11 @@ class _MeshOptimizationMixin:
             pglobal_max_time=None,
             pglobal_local_search_budget=None,
             pglobal_random_seed=(
-                int(getattr(self, "sp_corr_seed", None).value())
-                if hasattr(self, "sp_corr_seed") and int(getattr(self, "sp_corr_seed", None).value()) != 0
+                int(cast("Any", getattr(self, "sp_corr_seed", None)).value())
+                if hasattr(self, "sp_corr_seed") and int(cast("Any", getattr(self, "sp_corr_seed", None)).value()) != 0
                 else (
-                    int(getattr(self, "sp_corr_boot_seed", None).value())
-                    if hasattr(self, "sp_corr_boot_seed") and int(getattr(self, "sp_corr_boot_seed", None).value()) != 0
+                    int(cast("Any", getattr(self, "sp_corr_boot_seed", None)).value())
+                    if hasattr(self, "sp_corr_boot_seed") and int(cast("Any", getattr(self, "sp_corr_boot_seed", None)).value()) != 0
                     else None
                 )
             ),
@@ -193,10 +198,10 @@ class _MeshOptimizationMixin:
             corridor_profile_d_mode=str(self.cb_corr_mode.currentData() or "abs_delta_adaptive")
             if hasattr(self, "cb_corr_mode")
             else "abs_delta_adaptive",
-            corridor_profile_d_rmse_alpha=float(getattr(self, "sp_corr_alpha", None).value())
+            corridor_profile_d_rmse_alpha=float(cast("Any", getattr(self, "sp_corr_alpha", None)).value())
             if hasattr(self, "sp_corr_alpha")
             else 1.05,
-            corridor_profile_d_rmse_abs_tolerance=float(getattr(self, "sp_corr_rmse_delta", None).value())
+            corridor_profile_d_rmse_abs_tolerance=float(cast("Any", getattr(self, "sp_corr_rmse_delta", None)).value())
             if hasattr(self, "sp_corr_rmse_delta")
             else float(__import__("certus.ui.certus_index_spline_common", fromlist=["_DEFAULT_CORRIDOR_RMSE_DELTA"])._DEFAULT_CORRIDOR_RMSE_DELTA),
             corridor_scientific_nominal_enabled=(
@@ -221,10 +226,10 @@ class _MeshOptimizationMixin:
                 getattr(self, "_corridor_adaptive_rmse_min", _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN)
                 or _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN
             ),
-            corridor_profile_d_step_nm=float(getattr(self, "sp_corr_step", None).value())
+            corridor_profile_d_step_nm=float(cast("Any", getattr(self, "sp_corr_step", None)).value())
             if hasattr(self, "sp_corr_step")
             else 1.0,
-            corridor_profile_d_max_span_nm=float(getattr(self, "sp_corr_span", None).value())
+            corridor_profile_d_max_span_nm=float(cast("Any", getattr(self, "sp_corr_span", None)).value())
             if hasattr(self, "sp_corr_span")
             else 15.0,
             corridor_profile_d_polish_maxfun=(
@@ -234,7 +239,7 @@ class _MeshOptimizationMixin:
             )
             if hasattr(self, "sp_corr_prof_maxfun")
             else None,
-            corridor_profile_d_lr_conf_level=float(getattr(self, "sp_corr_conf", None).value())
+            corridor_profile_d_lr_conf_level=float(cast("Any", getattr(self, "sp_corr_conf", None)).value())
             if hasattr(self, "sp_corr_conf")
             else 0.95,
             corridor_profile_d_sigma_t=(
@@ -251,16 +256,16 @@ class _MeshOptimizationMixin:
             )
             if hasattr(self, "sp_corr_sigma")
             else None,
-            corridor_profile_d_n_starts=int(getattr(self, "sp_corr_starts", None).value())
+            corridor_profile_d_n_starts=int(cast("Any", getattr(self, "sp_corr_starts", None)).value())
             if hasattr(self, "sp_corr_starts")
             else 1,
-            corridor_profile_d_jitter_n=float(getattr(self, "sp_corr_jn", None).value())
+            corridor_profile_d_jitter_n=float(cast("Any", getattr(self, "sp_corr_jn", None)).value())
             if hasattr(self, "sp_corr_jn")
             else 0.02,
-            corridor_profile_d_jitter_L=float(getattr(self, "sp_corr_jL", None).value())
+            corridor_profile_d_jitter_L=float(cast("Any", getattr(self, "sp_corr_jL", None)).value())
             if hasattr(self, "sp_corr_jL")
             else 0.15,
-            corridor_profile_d_rng_seed=int(getattr(self, "sp_corr_seed", None).value())
+            corridor_profile_d_rng_seed=int(cast("Any", getattr(self, "sp_corr_seed", None)).value())
             if hasattr(self, "sp_corr_seed")
             else 0,
             corridor_profile_d_sigma_hetero=bool(
@@ -268,32 +273,32 @@ class _MeshOptimizationMixin:
             )
             if hasattr(self, "chk_corr_sigma_hetero")
             else False,
-            corridor_profile_d_sigma_hetero_scale=float(getattr(self, "sp_corr_hetero_scale", None).value())
+            corridor_profile_d_sigma_hetero_scale=float(cast("Any", getattr(self, "sp_corr_hetero_scale", None)).value())
             if hasattr(self, "sp_corr_hetero_scale")
             else 1.0,
             corridor_reg_sensitivity_enabled=bool(
                 getattr(self, "chk_corr_reg_sens", None) and self.chk_corr_reg_sens.isChecked()
             ),
-            corridor_reg_sensitivity_points=int(getattr(self, "sp_corr_reg_pts", None).value())
+            corridor_reg_sensitivity_points=int(cast("Any", getattr(self, "sp_corr_reg_pts", None)).value())
             if hasattr(self, "sp_corr_reg_pts")
             else 5,
-            corridor_reg_sensitivity_decades=int(getattr(self, "sp_corr_reg_dec", None).value())
+            corridor_reg_sensitivity_decades=int(cast("Any", getattr(self, "sp_corr_reg_dec", None)).value())
             if hasattr(self, "sp_corr_reg_dec")
             else 2,
             corridor_bootstrap_enabled=bool(getattr(self, "chk_corr_boot", None) and self.chk_corr_boot.isChecked()),
-            corridor_bootstrap_n=int(getattr(self, "sp_corr_boot_n", None).value())
+            corridor_bootstrap_n=int(cast("Any", getattr(self, "sp_corr_boot_n", None)).value())
             if hasattr(self, "sp_corr_boot_n")
             else 40,
-            corridor_bootstrap_seed=int(getattr(self, "sp_corr_boot_seed", None).value())
+            corridor_bootstrap_seed=int(cast("Any", getattr(self, "sp_corr_boot_seed", None)).value())
             if hasattr(self, "sp_corr_boot_seed")
             else 0,
-            corridor_bootstrap_percentile=float(getattr(self, "sp_corr_boot_p", None).value())
+            corridor_bootstrap_percentile=float(cast("Any", getattr(self, "sp_corr_boot_p", None)).value())
             if hasattr(self, "sp_corr_boot_p")
             else 0.95,
-            corridor_bootstrap_mode=str(getattr(self, "cb_corr_boot_mode", None).currentData() or "parametric")
+            corridor_bootstrap_mode=str(cast("Any", getattr(self, "cb_corr_boot_mode", None)).currentData() or "parametric")
             if hasattr(self, "cb_corr_boot_mode")
             else "parametric",
-            corridor_bootstrap_block_len=int(getattr(self, "sp_corr_boot_block", None).value())
+            corridor_bootstrap_block_len=int(cast("Any", getattr(self, "sp_corr_boot_block", None)).value())
             if hasattr(self, "sp_corr_boot_block")
             else 1,
             corridor_bootstrap_quick_refit=bool(
@@ -301,10 +306,10 @@ class _MeshOptimizationMixin:
             )
             if hasattr(self, "chk_corr_boot_refit")
             else False,
-            corridor_bootstrap_quick_refit_maxfun=int(getattr(self, "sp_corr_boot_maxfun", None).value())
+            corridor_bootstrap_quick_refit_maxfun=int(cast("Any", getattr(self, "sp_corr_boot_maxfun", None)).value())
             if hasattr(self, "sp_corr_boot_maxfun")
             else 4000,
-            corridor_bootstrap_n_workers=int(getattr(self, "sp_corr_boot_workers", None).value())
+            corridor_bootstrap_n_workers=int(cast("Any", getattr(self, "sp_corr_boot_workers", None)).value())
             if hasattr(self, "sp_corr_boot_workers")
             else 1,
             spline_min_delta_lambda_over_lambda_mean=float(_mesh_mdl),
@@ -316,7 +321,7 @@ class _MeshOptimizationMixin:
             if n_ok < SPLINE_MIN_RMSE_FIT_OBJECTIVE_POINTS:
                 if notify:
                     QMessageBox.warning(
-                        self,
+                        cast("Any", self),
                         "RMSE window",
                         f"Too few spectral points in the band ({n_ok} < {SPLINE_MIN_RMSE_FIT_OBJECTIVE_POINTS}). "
                         "Widen the window or disable the limit.",
@@ -364,7 +369,7 @@ class _MeshOptimizationMixin:
             rmse_fit_lambda_nm = (min(rl0, rl1), max(rl0, rl1))
         return rmse_fit_lambda_nm
 
-class _SmartInitDialogMixin:
+class _SmartInitDialogMixin(_IndexSplineHost):
     """Mixin extracting _show_smart_init_preview_dialog logic."""
 
     def _open_live_nk_monitor(self, next_to=None) -> None:
@@ -375,7 +380,7 @@ class _SmartInitDialogMixin:
 
         monitor = getattr(self, "_live_nk_monitor", None)
         if monitor is None or not hasattr(monitor, "update_indices"):
-            monitor = LiveIndexMonitor(self)
+            monitor = LiveIndexMonitor(cast("Any", self))
             self._live_nk_monitor = monitor
         monitor.show()
         if next_to is not None:
@@ -535,15 +540,16 @@ class _SmartInitDialogMixin:
         return pw, curve_exp, curve_theo, knot_markers
 
     def _on_progress(self, v: int, msg: str) -> None:
+        self_any: Any = self
         raw = int(v)
         if raw < 0:
             if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
                 if msg:
                     self._manual_knots_dialog.append_runtime_log(msg)
             return
-        if raw < self._prog_ui_last:
+        if raw < self_any._prog_ui_last:
             return
-        self._prog_ui_last = raw
+        self_any._prog_ui_last = raw
 
         st = msg
         # Surface a 0.1 nm thickness hint in live status without replacing
@@ -587,8 +593,8 @@ class _SmartInitDialogMixin:
             if msg:
                 self._manual_knots_dialog.append_runtime_log(msg)
 
-        if self.logger and (raw <= 800 or raw >= 9800 or raw >= self._log_prog_last + 700 or self._log_prog_last < 0):
-            self._log_prog_last = raw
+        if self.logger and (raw <= 800 or raw >= 9800 or raw >= self_any._log_prog_last + 700 or self_any._log_prog_last < 0):
+            self_any._log_prog_last = raw
 
     def _display_result_prefer_best_live(self, result: dict) -> dict:
         """
@@ -651,7 +657,7 @@ class _SmartInitDialogMixin:
 
         """Called from the worker (QThread) after n_init/L_init logs; UI must run on the GUI thread."""
 
-        app = QApplication.instance()
+        app: Any = QApplication.instance()
 
         logger.info(
             "Smart Init hook enter | payload_type=%s | app_present=%s | gui_thread=%s | current_is_gui=%s",

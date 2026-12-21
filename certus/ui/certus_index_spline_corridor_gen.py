@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -16,8 +16,13 @@ from certus.spline.certus_corridor_utils import (
 )
 from certus.ui.certus_index_spline_corridor_ui import CertusTheme, notify
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorGenMixin:
+
+class _CorridorGenMixin(_IndexSplineHost):
     """Mixin containing corridor generation, application and table refresh methods."""
 
     def _build_manual_corridor_payload(
@@ -197,7 +202,7 @@ class _CorridorGenMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(partial-grid) | aborted: no RMSE(d) grid in memory")
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "No RMSE(d) grid is available yet.",
             )
@@ -224,7 +229,7 @@ class _CorridorGenMixin:
                     tuple(int(v) for v in k_curves.shape) if k_curves.ndim >= 1 else (),
                 )
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "RMSE(d) grid is still updating. Please retry in a moment.",
             )
@@ -239,7 +244,7 @@ class _CorridorGenMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(partial-grid) | aborted: empty finite RMSE(d) grid")
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "No valid finite RMSE(d) points are available.",
             )
@@ -255,7 +260,7 @@ class _CorridorGenMixin:
         )
         if (not np.isfinite(half)) or half <= 0.0:
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "Invalid Corridor Deltad: please set a positive finite value.",
             )
@@ -269,7 +274,7 @@ class _CorridorGenMixin:
         d_hi = float(min(d_hi, d_max))
         if not (np.isfinite(d_lo) and np.isfinite(d_hi) and d_hi > d_lo):
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "Partial interval is outside available RMSE(d) points.",
             )
@@ -301,7 +306,7 @@ class _CorridorGenMixin:
                     float(d_hi),
                 )
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (partial grid)",
                 "Unable to generate n/k corridor from the selected partial grid interval.",
             )
@@ -314,7 +319,7 @@ class _CorridorGenMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(auto-smart) | aborted: no RMSE(d) grid in memory")
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "No RMSE(d) grid is available yet.",
             )
@@ -341,7 +346,7 @@ class _CorridorGenMixin:
                     tuple(int(v) for v in k_curves.shape) if k_curves.ndim >= 1 else (),
                 )
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "RMSE(d) grid is still updating. Please retry in a moment.",
             )
@@ -381,7 +386,7 @@ class _CorridorGenMixin:
         d_s = d_s[m]
         if d_s.size == 0:
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "No valid finite RMSE(d) points are available.",
             )
@@ -391,7 +396,7 @@ class _CorridorGenMixin:
 
         if not (np.isfinite(d_lo) and np.isfinite(d_hi) and d_hi > d_lo):
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "Auto smart interval unavailable for current grid (no smart/robust interval found).",
             )
@@ -401,7 +406,7 @@ class _CorridorGenMixin:
         d_hi = float(min(d_hi, d_max))
         if not (np.isfinite(d_lo) and np.isfinite(d_hi) and d_hi > d_lo):
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "Auto smart interval is outside available RMSE(d) points.",
             )
@@ -433,7 +438,7 @@ class _CorridorGenMixin:
                     float(d_hi),
                 )
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (auto smart)",
                 "Unable to generate n/k corridor from auto smart interval.",
             )
@@ -456,7 +461,7 @@ class _CorridorGenMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(manual) | aborted: no corridor profile source/display")
 
-            notify(self, "Generate corridor", "No corridor profile is available yet.")
+            notify(cast("Any", self), "Generate corridor", "No corridor profile is available yet.")
 
             return
 
@@ -468,7 +473,7 @@ class _CorridorGenMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(manual) | aborted: invalid RMSE(d) profile or best index")
 
-            notify(self, "Generate corridor", "No valid RMSE(d) profile is available.")
+            notify(cast("Any", self), "Generate corridor", "No valid RMSE(d) profile is available.")
 
             return
 
@@ -510,4 +515,4 @@ class _CorridorGenMixin:
                     float(d_hi),
                 )
 
-            QMessageBox.warning(self, "Generate corridor", "Unable to rebuild a manual corridor from this interval.")
+            QMessageBox.warning(cast("Any", self), "Generate corridor", "Unable to rebuild a manual corridor from this interval.")

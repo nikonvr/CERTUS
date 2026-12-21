@@ -1,6 +1,7 @@
 import logging
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -101,7 +102,13 @@ def _keep_until_finished(window, thread: QThread, worker) -> None:
         _THREADS_STILL_RUNNING.remove(entry)
 
 
-class CertusIndexWorkerMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_index_ui_state import _IndexHost
+else:
+    _IndexHost = object
+
+
+class CertusIndexWorkerMixin(_IndexHost):
     #: The warm-up writes its state to the INDEX status label (CertusAppEngineMixin).
     WARMUP_STATUS_LABEL = "lbl_status"
 
@@ -250,7 +257,7 @@ class CertusIndexWorkerMixin:
                     sub_thickness_nm = thickness_mm * 1e6
                     self.logger.info(
                         f"[SILICON] Self-absorbent substrate: thickness={thickness_mm:.3f} mm "
-                        f"| k_sub(max)={k_sub_interp.max():.4g}"
+                        f"| k_sub(max)={cast("Any", k_sub_interp).max():.4g}"
                     )
                 else:
                     self.logger.info("[SILICON] Thickness = 0 -> transparent substrate (k=0 everywhere).")
@@ -566,26 +573,26 @@ class CertusIndexWorkerMixin:
 
                 pass
 
-        if hasattr(self, "_thread2") and self._thread2 is not None:
+        if hasattr(self, "_thread2") and cast("Any", self)._thread2 is not None:
             try:
-                if self._thread2.isRunning():
-                    if hasattr(self, "_worker2") and self._worker2:
-                        self._worker2.stop()
+                if cast("Any", self)._thread2.isRunning():
+                    if hasattr(self, "_worker2") and cast("Any", self)._worker2:
+                        cast("Any", self)._worker2.stop()
 
-                    self._thread2.quit()
+                    cast("Any", self)._thread2.quit()
 
-                    if not self._thread2.wait(2000):
+                    if not cast("Any", self)._thread2.wait(2000):
                         self.logger.critical(
                             "Thread2 did not stop within 2s in _cleanup_worker - skipping terminate() to avoid unsafe thread kill."
                         )
-                        _keep_until_finished(self, self._thread2, getattr(self, "_worker2", None))
+                        _keep_until_finished(self, cast("Any", self)._thread2, getattr(self, "_worker2", None))
 
             except RuntimeError:
                 self._core_logger.debug("Silenced exception in %s", __name__, exc_info=True)
 
-        self._worker = None
+        cast("Any", self)._worker = None
 
-        self._thread = None
+        cast("Any", self)._thread = None
 
         self._worker2 = None
 
@@ -597,9 +604,9 @@ class CertusIndexWorkerMixin:
 
         self.btn_stop.setEnabled(False)
 
-        self._worker = None
+        cast("Any", self)._worker = None
 
-        self._thread = None
+        cast("Any", self)._thread = None
 
         self._worker2 = None
 
@@ -620,11 +627,11 @@ class CertusIndexWorkerMixin:
 
         # Always update if phase changes, otherwise check 2.0s interval
 
-        phase_changed = self._last_phase_name != phase
+        phase_changed = cast("Any", self)._last_phase_name != phase
 
         self._last_phase_name = phase
 
-        if not phase_changed and (now - self._last_progress_ui_update < 2.0):
+        if not phase_changed and (now - cast("Any", self)._last_progress_ui_update < 2.0):
             return
 
         self._last_progress_ui_update = now
@@ -725,7 +732,7 @@ class CertusIndexWorkerMixin:
                 if val is not None:
                     rmse_val = np.sqrt(val)
 
-                    if rmse_val < self._best_rmse_display:
+                    if rmse_val < cast("Any", self)._best_rmse_display:
                         self._best_rmse_display = rmse_val
 
                     self.lbl_status.setText(f"{phase} (Best RMSE: {self._best_rmse_display:.4f})")
@@ -794,11 +801,11 @@ class CertusIndexWorkerMixin:
             rmse_str = str(extra_info) if extra_info else ""
 
         if is_numeric_msg and rmse_val > 0:
-            self._total_iterations += 1
+            cast("Any", self)._total_iterations += 1
 
             # --- UX-3: update convergence chart ---
             if hasattr(self, "_conv_iterations"):
-                self._conv_iterations.append(self._total_iterations)
+                self._conv_iterations.append(cast("Any", self)._total_iterations)
                 self._conv_rmse_current.append(rmse_val)
                 self._conv_rmse_best.append(self._best_rmse_display)
                 xs = self._conv_iterations
@@ -861,7 +868,7 @@ class CertusIndexWorkerMixin:
                 self.logger.warning(f"Thread cleanup warning: {e}")
 
             finally:
-                self._thread = None
+                cast("Any", self)._thread = None
 
         if hasattr(self, "_thread2") and self._thread2 is not None:
             try:
@@ -880,11 +887,11 @@ class CertusIndexWorkerMixin:
             finally:
                 self._thread2 = None
 
-        self._worker = None
+        cast("Any", self)._worker = None
 
         self._worker2 = None
 
-        self._thread = None
+        cast("Any", self)._thread = None
 
         self._thread2 = None
 
@@ -1013,7 +1020,7 @@ class CertusIndexWorkerMixin:
                         k_smooth, params_k = fit_k_global_8p(wls, k_cal, valid_mask=valid_mask)
 
                         if params_k is not None:
-                            res.k_8p_params = params_k
+                            cast("Any", res).k_8p_params = params_k
 
                         # 3. Update dataframe with perfectly smooth n & newly re-optimized k
 
@@ -1086,7 +1093,7 @@ class CertusIndexWorkerMixin:
 
         # Request validation before launching the IR phase which is cumbersome
 
-        msg_box = QMessageBox(self)
+        msg_box = QMessageBox(cast("Any", self))
 
         msg_box.setIcon(QMessageBox.Icon.Question)
 
@@ -1105,7 +1112,8 @@ class CertusIndexWorkerMixin:
 
         msg_box.setDefaultButton(yes_btn)
 
-        QTimer.singleShot(5000, yes_btn.click)
+        if yes_btn is not None:
+            QTimer.singleShot(5000, yes_btn.click)
 
         reply = msg_box.exec()
 
@@ -1137,36 +1145,38 @@ class CertusIndexWorkerMixin:
 
         self._best_rmse_display = 1e12
 
-        self._total_iterations = 0
+        cast("Any", self)._total_iterations = 0
 
-        self._worker2 = IRGlobalModelWorker(tlu_res.config, tlu_res, logger=self.logger)
+        worker2: Any = IRGlobalModelWorker(tlu_res.config, tlu_res, logger=self.logger)
 
         # Removed live visualization logic
 
         # Re-connect to standard UI handlers
 
-        self._worker2.finished.connect(self._on_finished)
+        worker2.finished.connect(self._on_finished)
 
-        self._worker2.error.connect(self._on_error)
+        worker2.error.connect(self._on_error)
 
-        self._worker2.progress.connect(self._on_progress)
+        worker2.progress.connect(self._on_progress)
 
-        self._worker2.evals_update.connect(self._on_evals_update)
+        worker2.evals_update.connect(self._on_evals_update)
 
-        self._worker2.curve_update.connect(self._on_curve_update)
+        worker2.curve_update.connect(self._on_curve_update)
 
-        self._thread2 = QThread()
+        thread2: Any = QThread()
 
-        self._worker2.moveToThread(self._thread2)
+        worker2.moveToThread(thread2)
 
-        self._thread2.started.connect(self._worker2.run)
+        thread2.started.connect(worker2.run)
 
-        self._worker2.finished.connect(self._thread2.quit)
+        worker2.finished.connect(thread2.quit)
 
-        self._worker2.finished.connect(self._worker2.deleteLater)
+        worker2.finished.connect(worker2.deleteLater)
 
-        self._thread2.finished.connect(self._thread2.deleteLater)
+        thread2.finished.connect(thread2.deleteLater)
 
-        self._thread2.finished.connect(self._on_thread_finished)
+        thread2.finished.connect(self._on_thread_finished)
 
-        self._thread2.start()
+        thread2.start()
+        cast("Any", self)._worker2 = worker2
+        cast("Any", self)._thread2 = thread2

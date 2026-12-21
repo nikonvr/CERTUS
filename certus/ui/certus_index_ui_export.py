@@ -3,6 +3,7 @@ import os
 import traceback
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -45,8 +46,13 @@ from certus_physics import (
     epsilon_to_nk,
 )
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_ui_state import _IndexHost
+else:
+    _IndexHost = object
 
-class CertusIndexExportMixin:
+
+class CertusIndexExportMixin(_IndexHost):
     def _make_index_tlu_live_ctx(self, c: OptimizationConfig) -> dict | None:
         """lambda / n_sub grid identical to OptimizationWorker.run (TLU) for live, like Metal Bilayer."""
 
@@ -211,11 +217,11 @@ class CertusIndexExportMixin:
 
         self.plot_nk.add_tracked_curve(c_n, "n (Live)")
 
-        if not hasattr(self, "_vb_k") or self._vb_k is None:
+        if getattr(self, "_vb_k", None) is None:
             from certus.ui.certus_index_ui_utils import KLogAxisItem
             pi = self.plot_nk.plotItem
 
-            self._vb_k = pg.ViewBox()
+            cast("Any", self)._vb_k = pg.ViewBox()
 
             pi.scene().addItem(self._vb_k)
 
@@ -746,7 +752,9 @@ class CertusIndexExportMixin:
 
             text = "\n".join(lines)
 
-            QApplication.clipboard().setText(text)
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(text)
 
             self.lbl_status.setText("n,k table copied!")
 
@@ -773,7 +781,9 @@ class CertusIndexExportMixin:
 
             text = "\n".join(lines)
 
-            QApplication.clipboard().setText(text)
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(text)
 
             self.lbl_status.setText("Model parameters copied!")
 
@@ -833,7 +843,9 @@ class CertusIndexExportMixin:
 
             text = "\n".join(lines)
 
-            QApplication.clipboard().setText(text)
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(text)
 
             self.lbl_status.setText(" Equations copied to clipboard")
 
@@ -1023,7 +1035,7 @@ class CertusIndexExportMixin:
             # --- 3. Add Beam Analysis Section (if available) ---
 
             if hasattr(self, "last_beam_results") and self.last_beam_results:
-                beam_table = []
+                beam_table: list[Any] = []
 
                 # Sort by MSE
 
@@ -1123,7 +1135,7 @@ class CertusIndexExportMixin:
             if hasattr(self, "plot_delta_n"):
                 figures.append(self.plot_delta_n)
 
-            if generate_html_report(html_path, "CERTUS-INDEX Report", sections, figures):
+            if generate_html_report(html_path, "CERTUS-INDEX Report", cast("Any", sections), figures):
                 self.logger.info("[INDEX.EXPORT] html saved | path=%s", html_path)
 
         except NUMERICAL_FAULT_EXCEPTIONS as e:

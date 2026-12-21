@@ -89,7 +89,7 @@ def layer_ranges(indices) -> str:
 
 
 class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
-    strategy_selected = pyqtSignal(int, object)
+    strategy_selected = pyqtSignal(int, object)  # type: ignore[call-arg]
 
     def closeEvent(self, event) -> None:
         logging.getLogger("CERTUS").debug(
@@ -129,7 +129,9 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
 
         self.setWindowTitle("Dual-Objective Strategies Comparison (+ SEEL Colors)")
 
-        screen = QApplication.primaryScreen().availableGeometry()
+        screen_obj = QApplication.primaryScreen()
+        assert screen_obj is not None
+        screen = screen_obj.availableGeometry()
 
         w_win = min(1800, int(screen.width() * 0.95))
 
@@ -153,7 +155,7 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
 
         svg_path = get_resource_path("certus.svg")
 
-        if Path(svg_path).exists() and QSvgWidget:
+        if Path(svg_path).exists() and QSvgWidget is not None:
             mini_logo = QSvgWidget(svg_path)
 
             mini_logo.setFixedSize(180, 40)
@@ -732,7 +734,7 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
             else:
                 self.table.setItem(row, target_col, QTableWidgetItem("N/A"))
 
-    def update_data(self, strategies_results: list[dict[str, Any]]) -> float | None:
+    def update_data(self, strategies_results: list[dict[str, Any]]) -> Any:
         """
 
         Update the strategies table with new results.
@@ -1269,7 +1271,7 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
                 db_instance=db_instance,
             )
             logging.getLogger("ThinFilm").info(f"✓ Strategy #{strat_id} exported as LPR to {filename}")
-        except (NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
+        except (*NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
             logging.getLogger("ThinFilm").error(f"✗ Error exporting strategy as LPR: {e}")
 
     def import_lpr_for_reoptimization(self) -> Any:
@@ -1294,7 +1296,7 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
                 f"TGW={config.machine_profile.tgw}, cal={config.calibration_min_nm:.0f}-{config.calibration_max_nm:.0f} nm)"
             )
             return config
-        except (NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
+        except (*NUMERICAL_FAULT_EXCEPTIONS, OSError, ValueError) as e:
             logging.getLogger("ThinFilm").error(f"✗ Error importing LPR: {e}")
             return None
 

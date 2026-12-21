@@ -2,7 +2,7 @@ import functools
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -158,7 +158,7 @@ class CertusScientificPlot(pg.PlotWidget):
         self._install_crosshair_overlay()
         self._apply_sensible_empty_range()
 
-        self._tracked_curves = []
+        self._tracked_curves: list[Any] = []
         self._certus_crosshair_label_fn: Callable[[float, Any, float], str] | None = None
         self._certus_crosshair_vertical_only: bool = False
         self._certus_mouse_moved_hook: Callable[[Any, Any, float, float, Any], None] | None = None
@@ -185,9 +185,10 @@ class CertusScientificPlot(pg.PlotWidget):
         self.customContextMenuRequested.connect(self._show_context_export_menu)
         self._has_auto_ranged_on_show_x = False
         self._has_auto_ranged_on_show_y = False
-        self.setXRange = self._custom_setXRange
-        self.setYRange = self._custom_setYRange
-        self.setRange = self._custom_setRange
+        self_any: Any = self
+        self_any.setXRange = self._custom_setXRange
+        self_any.setYRange = self._custom_setYRange
+        self_any.setRange = self._custom_setRange
 
     @property
     def _has_auto_ranged_on_show(self) -> bool:
@@ -373,7 +374,9 @@ class CertusScientificPlot(pg.PlotWidget):
         ok = bool(df is not None and not df.empty)
         if ok:
             tsv = self._to_publication_tsv(df)
-            QApplication.clipboard().setText(tsv)
+            cb = QApplication.clipboard()
+            if cb is not None:
+                cb.setText(tsv)
         if not show_message:
             return
         parent = self.window() or None
@@ -713,22 +716,22 @@ class CertusScientificPlot(pg.PlotWidget):
             f"QToolButton {{ padding: 4px; border-radius: 3px; }} "
             f"QToolButton:hover {{ background-color: {CertusTheme.BORDER}; }}"
         )
-        act_reset = toolbar.addAction(" Reset")
+        act_reset: Any = toolbar.addAction(" Reset")
         act_reset.triggered.connect(self.plotItem.autoRange)
-        act_detach = toolbar.addAction(" Detach")
+        act_detach: Any = toolbar.addAction(" Detach")
         act_detach.setToolTip("Large resizable window (Ctrl+Shift+D)")
         act_detach.triggered.connect(functools.partial(self._trigger_detach_host, parent_widget))
         toolbar.addSeparator()
 
-        act_copy_data = toolbar.addAction(" Copy data")
+        act_copy_data: Any = toolbar.addAction(" Copy data")
         act_copy_data.setToolTip("Copy all displayed plot data to clipboard (Excel TSV)")
         act_copy_data.triggered.connect(self._on_copy_excel_shortcut)
 
-        act_copy_pub = toolbar.addAction(" Pub copy")
+        act_copy_pub: Any = toolbar.addAction(" Pub copy")
         act_copy_pub.setToolTip("Copy publication-ready TSV (fixed decimals)")
         act_copy_pub.triggered.connect(self._on_copy_publication_shortcut)
 
-        act_csv_quick = toolbar.addAction(" CSV")
+        act_csv_quick: Any = toolbar.addAction(" CSV")
         act_csv_quick.setToolTip("Export all displayed plot data to CSV")
         act_csv_quick.triggered.connect(self._export_csv)
 
@@ -742,15 +745,15 @@ class CertusScientificPlot(pg.PlotWidget):
         export_btn.setToolTip("Export the plot or its data: PNG, SVG, CSV or TSV.")
         export_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(export_btn)
-        act_png = menu.addAction(" PNG")
+        act_png: Any = menu.addAction(" PNG")
         act_png.triggered.connect(self._export_png)
-        act_svg = menu.addAction(" SVG")
+        act_svg: Any = menu.addAction(" SVG")
         act_svg.triggered.connect(self._export_svg)
-        act_csv = menu.addAction(" CSV")
+        act_csv: Any = menu.addAction(" CSV")
         act_csv.triggered.connect(self._export_csv)
-        act_tsv = menu.addAction(" TSV")
+        act_tsv: Any = menu.addAction(" TSV")
         act_tsv.triggered.connect(self._export_tsv)
-        act_tsv_pub = menu.addAction(" TSV (Publication)")
+        act_tsv_pub: Any = menu.addAction(" TSV (Publication)")
         act_tsv_pub.triggered.connect(self._export_tsv_publication)
 
         act_copy = menu.addAction(CERTUS_UI_STRINGS["copy_excel_tsv"])
@@ -989,7 +992,7 @@ def clone_plot_widget(original: Any, title_override: str | None = None) -> Certu
     Preserves curves, scatter points, colors, symbols, and labels.
     """
     if original is None:
-        return None
+        return cast("Any", None)
     plot_item = getattr(original, "plotItem", None)
     title = title_override or ""
     if not title and plot_item and hasattr(plot_item, "titleLabel"):

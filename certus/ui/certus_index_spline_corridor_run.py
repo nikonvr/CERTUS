@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -21,8 +22,13 @@ from certus.ui.certus_index_spline_corridor_ui import CertusTheme, GenericWorker
 from certus.ui.certus_index_spline_lazy_app import CertusIndexSplineApp
 from certus.utils.certus_progress_tracker import StepState, build_progress_snapshot
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorRunMixin:
+
+class _CorridorRunMixin(_IndexSplineHost):
     """The life cycle of a corridor run. A slice of the window: `_CorridorControlMixin` and `CertusIndexSplineCorridorUIMixin` inherit it; what it reads on the window is declared in certus_index_spline_corridor_host.py."""
 
     def _start_deferred_corridor_worker(self, result: dict) -> bool:
@@ -155,7 +161,7 @@ class _CorridorRunMixin:
                     type(result).__name__,
                 )
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Polish profond",
                 "L-BFGS-B polish from grid minimum did not return a valid result "
                 "(interruption or numerical failure). The nominal was not modified.",
@@ -171,7 +177,8 @@ class _CorridorRunMixin:
         # they were computed by the corridor worker and are stored in _last_result.
         # Safety: _display_result_prefer_best_live (called below) will NOT strip them
         # because _best_live_result is None during deep polish (no live callbacks).
-        prev = self._last_result if isinstance(self._last_result, dict) else {}
+        self_any: Any = self
+        prev = self_any._last_result if isinstance(self_any._last_result, dict) else {}
         _lam_result = np.asarray(result.get("lam_nm", []), dtype=np.float64).ravel()
         _lam_prev = np.asarray(prev.get("lam_nm", []), dtype=np.float64).ravel()
         _lam_ok = _lam_result.size > 0 and _lam_result.size == _lam_prev.size
@@ -409,7 +416,7 @@ class _CorridorRunMixin:
         """Schedule a strict refinement chain after corridor improvement."""
         if not isinstance(seed, dict):
             return False
-        self._corridor_auto_refine_plan = {
+        self._corridor_auto_refine_plan: Any = {
             "stage": "deep",
             "rerun_corridor": bool(rerun_corridor),
             "origin": str(origin or "corridor"),
@@ -492,7 +499,7 @@ class _CorridorRunMixin:
         seed = self._manual_postprocess_seed_result()
         if not isinstance(seed, dict):
             notify(
-                self,
+                cast("Any", self),
                 "Corridors",
                 "Run an optimization first to have a base result.",
             )
@@ -504,7 +511,7 @@ class _CorridorRunMixin:
             )
         if not self._start_deferred_corridor_worker(seed):
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Corridors",
                 "Unable to start manual corridor calculation from the current result.",
             )
@@ -733,14 +740,14 @@ class _CorridorRunMixin:
     def _start_curve_minimum_deep_refit(self, seed: dict) -> bool:
         """Launches ``quick_pwlnk_refit_result_dict`` (L-BFGS-B on d + nodes) from the grid minimum seed."""
         if self._worker is not None and self._worker.isRunning():
-            notify(self, "Optimization", "A calculation is already in progress.")
+            notify(cast("Any", self), "Optimization", "A calculation is already in progress.")
             return False
         cfg = self._last_run_cfg
         if cfg is None:
             cfg = self._build_opt_config(notify=False)
         if cfg is None:
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Optimization",
                 "No optimization configuration available (run a fit first).",
             )

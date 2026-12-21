@@ -4,7 +4,7 @@ import logging
 import time
 import traceback
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -71,7 +71,13 @@ calc_spectrum_front = calc_spectrum_front_wrapper
 calc_spectrum_full_exact = calc_spectrum_full_exact_wrapper
 
 
-class CertusREWorkersMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_re_state_mixin import _REHost
+else:
+    _REHost = object
+
+
+class CertusREWorkersMixin(_REHost):
     """CertusREWorkersMixin for CERTUS_RE."""
 
     def _on_schedule_eval_signal(self, *_args) -> None:
@@ -592,7 +598,7 @@ class CertusREWorkersMixin:
         if not self._is_valid_rmse_value(rmse):
             return
 
-        self._apply_re_workflow_rmse_if_better(float(rmse))
+        self._apply_re_workflow_rmse_if_better(float(cast("Any", rmse)))
 
         if "ep" in data:
             self.ep_current = data["ep"]
@@ -662,15 +668,16 @@ class CertusREWorkersMixin:
 
         _a2b_done = data.get("re_qwot_alpha_phase2b")
 
+        self_any: Any = self
         if _a2b_done is not None:
             try:
-                self._re_rmse_qwot_alpha_ref = float(_a2b_done)
+                self_any._re_rmse_qwot_alpha_ref = float(_a2b_done)
 
             except TypeError, ValueError:
-                self._re_rmse_qwot_alpha_ref = None
+                self_any._re_rmse_qwot_alpha_ref = None
 
         else:
-            self._re_rmse_qwot_alpha_ref = None
+            self_any._re_rmse_qwot_alpha_ref = None
 
         ri = data.get("re_rmse_initial")
 
@@ -801,36 +808,36 @@ class CertusREWorkersMixin:
             _sfx = format_re_spline_knots_log(_knots_log, self._re_spline_dH, self._re_spline_dL)
 
             if best.get("re_sub_cauchy_a0") is not None:
-                self._re_sub_cauchy_a0 = float(best["re_sub_cauchy_a0"])
+                self_any._re_sub_cauchy_a0 = float(best["re_sub_cauchy_a0"])
 
-                self._re_sub_cauchy_a1 = float(best["re_sub_cauchy_a1"])
+                self_any._re_sub_cauchy_a1 = float(best["re_sub_cauchy_a1"])
 
-                self._re_sub_cauchy_a2 = float(best["re_sub_cauchy_a2"])
+                self_any._re_sub_cauchy_a2 = float(best["re_sub_cauchy_a2"])
 
                 _sfx += (
                     f" | sub_Cauchy a0,a1,a2="
-                    f"{self._re_sub_cauchy_a0:.5f},{self._re_sub_cauchy_a1:.5f},{self._re_sub_cauchy_a2:.5f}"
+                    f"{self_any._re_sub_cauchy_a0:.5f},{self_any._re_sub_cauchy_a1:.5f},{self_any._re_sub_cauchy_a2:.5f}"
                 )
 
             else:
-                self._re_sub_cauchy_a0 = None
+                self_any._re_sub_cauchy_a0 = None
 
-                self._re_sub_cauchy_a1 = None
+                self_any._re_sub_cauchy_a1 = None
 
-                self._re_sub_cauchy_a2 = None
+                self_any._re_sub_cauchy_a2 = None
 
         else:
-            self._re_spline_dH = None
+            self_any._re_spline_dH = None
 
-            self._re_spline_dL = None
+            self_any._re_spline_dL = None
 
-            self._re_spline_lam2_nm = None
+            self_any._re_spline_lam2_nm = None
 
-            self._re_sub_cauchy_a0 = None
+            self_any._re_sub_cauchy_a0 = None
 
-            self._re_sub_cauchy_a1 = None
+            self_any._re_sub_cauchy_a1 = None
 
-            self._re_sub_cauchy_a2 = None
+            self_any._re_sub_cauchy_a2 = None
 
             a_best = float(best.get("a", 0.0))
 
@@ -1049,18 +1056,17 @@ class CertusREWorkersMixin:
         mats = self._get_materials()
 
         try:
-            self._re_initial_ep = init_thickness(stack, self.l0_spin.value(), mats).copy()
+            self._re_initial_ep = cast("Any", init_thickness(stack, self.l0_spin.value(), mats)).copy()
 
         except NUMERICAL_FAULT_EXCEPTIONS:
             self._re_initial_ep = None
 
         self._re_initial_stack = list(stack)
 
-        self._re_sub_cauchy_a0 = None
-
-        self._re_sub_cauchy_a1 = None
-
-        self._re_sub_cauchy_a2 = None
+        self_any: Any = self
+        self_any._re_sub_cauchy_a0 = None
+        self_any._re_sub_cauchy_a1 = None
+        self_any._re_sub_cauchy_a2 = None
 
         if self._re_initial_ep is None:
             return None

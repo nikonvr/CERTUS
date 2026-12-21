@@ -2,7 +2,7 @@
 
 import functools
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 import pyqtgraph as pg
@@ -15,8 +15,24 @@ from certus.ui.certus_theme import CertusTheme
 from certus.ui.certus_ui_widgets_utils import DetachedPlotWindow
 from certus_physics.structures import Target
 
+if TYPE_CHECKING:
+    class _PlotHost(Protocol):
+        detached_plot_windows: dict[str, Any]
+        last_result: Any
+        oblique_mode: bool
+        spectrum_plot: Any
+        target_table: Any
+        plot_tabs: Any
+        front_table: Any
+        front_container: Any
 
-class CertusAppPlotMixin:
+        def _get_oblique_tgts(self) -> list[Any]: ...
+        def log(self, msg: str, lvl: str = ...) -> None: ...
+else:
+    _PlotHost = object
+
+
+class CertusAppPlotMixin(_PlotHost):
     """The plots and targets of a CERTUS window: spectrum auto-scale, target scatter, live curves and the detach / reattach of a plot or a table (moved out of certus_base_app.py, S5.3)."""
 
     def open_detached_certus_plot(self, source_plot: QWidget, *, title: str | None = None) -> None:
@@ -58,7 +74,7 @@ class CertusAppPlotMixin:
             else:
                 logging.warning("open_detached_certus_plot: %s", e)
 
-    def _auto_scale_spectrum_y(self, Ts: np.ndarray = None, include_targets: bool = True) -> None:
+    def _auto_scale_spectrum_y(self, Ts: np.ndarray | None = None, include_targets: bool = True) -> None:
         """
 
         Automatically adjusts X and Y axes to include
@@ -188,37 +204,39 @@ class CertusAppPlotMixin:
     def _clean_live_curves(self) -> None:
         """Cleans live curves"""
 
+        self_any: Any = self
+
         # Clean curves in normal mode
 
-        if hasattr(self, "_live_curve") and self._live_curve is not None:
+        if hasattr(self_any, "_live_curve") and self_any._live_curve is not None:
             try:
-                self.spectrum_plot.removeItem(self._live_curve)
+                self_any.spectrum_plot.removeItem(self_any._live_curve)
 
             except (AttributeError, RuntimeError) as e:
                 logging.debug(f"Could not remove live curve: {e}")
 
-            self._live_curve = None
+            self_any._live_curve = None
 
         # Clean curves in oblique mode
 
-        if hasattr(self, "_live_curves"):
-            for _, curve in list(self._live_curves.items()):
+        if hasattr(self_any, "_live_curves"):
+            for _, curve in list(self_any._live_curves.items()):
                 try:
-                    self.spectrum_plot.removeItem(curve)
+                    self_any.spectrum_plot.removeItem(curve)
 
                 except (AttributeError, RuntimeError) as e:
                     logging.debug(f"Could not remove oblique curve: {e}")
 
-            self._live_curves = {}
+            self_any._live_curves = {}
 
-        if hasattr(self, "_live_points") and self._live_points is not None:
+        if hasattr(self_any, "_live_points") and self_any._live_points is not None:
             try:
-                self.spectrum_plot.removeItem(self._live_points)
+                self_any.spectrum_plot.removeItem(self_any._live_points)
 
             except (AttributeError, RuntimeError) as e:
                 logging.debug(f"Could not remove live points: {e}")
 
-            self._live_points = None
+            self_any._live_points = None
 
     def _get_plot_targets(self, plot_name: str, primary_widget) -> list:
         """Returns list of widgets to update (primary + detached)"""
@@ -271,10 +289,11 @@ class CertusAppPlotMixin:
     def _rebuild_target_scatter(self, wls: np.ndarray, oblique_mode: bool = False) -> None:
         """Rebuilds target points on plot"""
 
-        if self.target_scatter:
-            self.spectrum_plot.removeItem(self.target_scatter)
+        self_any: Any = self
+        if self_any.target_scatter:
+            self_any.spectrum_plot.removeItem(self_any.target_scatter)
 
-            self.target_scatter = None
+            self_any.target_scatter = None
 
         if len(wls) == 0:
             return
@@ -379,11 +398,11 @@ class CertusAppPlotMixin:
                         )
 
         if scatter_pts:
-            self.target_scatter = pg.ScatterPlotItem()
+            self_any.target_scatter = pg.ScatterPlotItem()
 
-            self.target_scatter.addPoints(scatter_pts)
+            self_any.target_scatter.addPoints(scatter_pts)
 
-            self.spectrum_plot.addItem(self.target_scatter)
+            self_any.spectrum_plot.addItem(self_any.target_scatter)
 
     def _update_spectrum_y_scale(self) -> None:
         """Updates Y scale based on option"""
@@ -477,42 +496,44 @@ class CertusAppPlotMixin:
 
         from certus.workers.certus_spectral_workers import DetachedTableWindow
 
-        if not self.detached_window:
-            self.detached_window = DetachedTableWindow(self.front_table, self)
+        self_any: Any = self
+        if not self_any.detached_window:
+            self_any.detached_window = DetachedTableWindow(self_any.front_table, self_any)
 
-            self.detached_window.finished.connect(self.reattach_front_table)
+            self_any.detached_window.finished.connect(self_any.reattach_front_table)
 
-            self.detached_window.show()
+            self_any.detached_window.show()
 
-            self.placeholder_label = QLabel("Table Detached")
+            self_any.placeholder_label = QLabel("Table Detached")
 
-            self.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self_any.placeholder_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-            self.placeholder_label.setStyleSheet(
+            self_any.placeholder_label.setStyleSheet(
                 f"background: {CertusTheme.SURFACE}; color: {CertusTheme.TEXT_DISABLED};"
             )
 
-            self.front_container.layout().insertWidget(1, self.placeholder_label)
+            self_any.front_container.layout().insertWidget(1, self_any.placeholder_label)
 
         else:
-            self.detached_window.show()
+            self_any.detached_window.show()
 
-            self.detached_window.raise_()
+            self_any.detached_window.raise_()
 
     def reattach_front_table(self) -> None:
         """Reattaches layer table"""
 
-        if self.detached_window:
-            self.front_container.layout().insertWidget(1, self.front_table)
+        self_any: Any = self
+        if self_any.detached_window:
+            self_any.front_container.layout().insertWidget(1, self_any.front_table)
 
-            if hasattr(self, "placeholder_label"):
-                self.placeholder_label.deleteLater()
+            if hasattr(self_any, "placeholder_label"):
+                self_any.placeholder_label.deleteLater()
 
-                del self.placeholder_label
+                del self_any.placeholder_label
 
-            self.detached_window.deleteLater()
+            self_any.detached_window.deleteLater()
 
-            self.detached_window = None
+            self_any.detached_window = None
 
     def reattach_plot(self, plot_name: str) -> None:
         """Reattaches detached plot"""

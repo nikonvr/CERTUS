@@ -1,26 +1,40 @@
 """The run state of a CERTUS window: busy / idle, errors, the running workers and the confirmation before closing (moved out of certus_base_app.py, S5.3)."""
 
 import logging
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from PyQt6.QtCore import QThread
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS
 from certus.ui.certus_ui_utils import open_dropped_file, show_toast
 
+if TYPE_CHECKING:
+    from PyQt6.QtWidgets import QWidget
 
-class CertusAppRunStateMixin:
+    class _RunStateHost(Protocol):
+        _busy_count: int
+        worker_manager: Any
+
+        def log(self, msg: str, lvl: str = ...) -> None: ...
+        def confirm_destructive(self, *args: Any, **kwargs: Any) -> bool: ...
+else:
+    _RunStateHost = object
+
+
+class CertusAppRunStateMixin(_RunStateHost):
     """The run state of a CERTUS window: busy / idle, errors, the running workers and the confirmation before closing (moved out of certus_base_app.py, S5.3)."""
 
     def _set_busy(self, b: bool) -> None:
         """Sets busy state with reference counting."""
 
+        self_state: Any = self
         if b:
-            self._busy_count += 1
+            self_state._busy_count += 1
 
         else:
-            self._busy_count = max(0, self._busy_count - 1)
+            self_state._busy_count = max(0, self_state._busy_count - 1)
 
-        busy_now = self._busy_count > 0
+        busy_now = self_state._busy_count > 0
 
         self._is_busy = busy_now
 
@@ -45,7 +59,8 @@ class CertusAppRunStateMixin:
     def _force_idle(self) -> None:
         """Force-reset busy counter and UI state to idle."""
 
-        self._busy_count = 0
+        self_state: Any = self
+        self_state._busy_count = 0
 
         self._is_busy = False
 
@@ -134,6 +149,7 @@ class CertusAppRunStateMixin:
                     running += 1
             except RuntimeError, AttributeError:  # wrapper outlived the C++ object
                 continue
+        name: str
         for name in self._COMPUTATION_THREADS:
             thread = getattr(self, name, None)
             try:
@@ -193,6 +209,6 @@ class CertusAppRunStateMixin:
         loader = next((getattr(self, n) for n in names if callable(getattr(self, n, None))), None)
         if loader is None:
             kind = path.suffix.lower() or "such"
-            show_toast(self, f"Cannot open {path.name}: this window does not read {kind} files", "error")
+            show_toast(cast("QWidget", self), f"Cannot open {path.name}: this window does not read {kind} files", "error")
             return
-        open_dropped_file(self, file_path, loader)
+        open_dropped_file(cast("QWidget", self), file_path, loader)

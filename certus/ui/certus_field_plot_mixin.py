@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, cast
+
 from certus.ui.certus_field_services import FieldPlotData, FieldStackService
 from certus.ui.certus_plot import clone_plot_widget
 from certus.ui.certus_ui_utils import show_toast
 from certus.ui.certus_ui_widgets_utils import DetachedPlotWindow
 
+if TYPE_CHECKING:
+    from certus.ui.certus_field_common import _FieldHost
+else:
+    _FieldHost = object
 
-class CertusFieldPlotMixin:
+
+class CertusFieldPlotMixin(_FieldHost):
     """CertusFieldPlotMixin."""
 
     def _update_index_profile_plot(self):
@@ -70,7 +77,7 @@ class CertusFieldPlotMixin:
         idx = self.tab_widget.currentIndex()
         if idx == 0:
             # Overview is composite; nothing to detach as a single plot
-            show_toast(self, "Overview cannot be detached. Select an individual tab.", "info")
+            show_toast(cast("Any", self), "Overview cannot be detached. Select an individual tab.", "info")
             return
         elif idx == 1:
             plot_name = "field_profile"
@@ -152,7 +159,7 @@ class CertusFieldPlotMixin:
         
         # Update field profile plots
         for target in self._get_plot_targets("field_profile", self.plot_widget):
-            target.update_nominal_plot(payload, clear_first=clear_first, initial_data=self._initial_field_data)
+            target.update_nominal_plot(payload, clear_first=clear_first, initial_data=cast("Any", self)._initial_field_data)
             
         # Update index profile and spectral plots
         self._update_index_profile_plot()
@@ -212,15 +219,16 @@ class CertusFieldPlotMixin:
 
         now = __import__("time").monotonic()
         last_ts = getattr(self, "_last_field_plot_refresh_ts", 0.0)
+        self_any: Any = self
         if now - last_ts < 0.12:
-            self._pending_field_plot_data = plot_data
-            self._pending_field_plot_msg = msg
+            self_any._pending_field_plot_data = plot_data
+            self_any._pending_field_plot_msg = msg
             return
-        self._last_field_plot_refresh_ts = now
-        self._pending_field_plot_data = None
-        self._pending_field_plot_msg = None
+        self_any._last_field_plot_refresh_ts = now
+        self_any._pending_field_plot_data = None
+        self_any._pending_field_plot_msg = None
 
         # _get_plot_targets covers: plot_widget, plot_widget_ov, detached window
         for target in self._get_plot_targets("field_profile", self.plot_widget):
-            target.update_nominal_plot(plot_data, initial_data=self._initial_field_data)
+            target.update_nominal_plot(plot_data, initial_data=cast("Any", self)._initial_field_data)
         self._set_last_plot_data(plot_data)

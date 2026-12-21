@@ -99,7 +99,7 @@ class CertusStatusPill(QLabel):
         self._level = level
         self._apply()
 
-    def setText(self, text: str) -> None:
+    def setText(self, text: str | None) -> None:
         super().setText(text)
 
     def _apply(self) -> None:
@@ -110,7 +110,7 @@ class CertusStatusPill(QLabel):
         )
 
 class CertusThemeToggle(QPushButton):
-    theme_changed = pyqtSignal(str)
+    theme_changed = pyqtSignal(str)  # type: ignore[call-arg]
 
     def __init__(self, parent=None) -> None:
 
@@ -224,7 +224,8 @@ def name_tab_scroll_buttons(root: QWidget) -> None:
     """
     every = [root] if isinstance(root, QTabWidget) else []
     for tabs in every + root.findChildren(QTabWidget):
-        for arrow in tabs.tabBar().findChildren(QToolButton):
+        tb = tabs.tabBar()
+        for arrow in (tb.findChildren(QToolButton) if tb is not None else ()):
             name = TAB_SCROLL_NAMES.get(arrow.objectName())
             if name:
                 arrow.setToolTip(name)
@@ -290,7 +291,7 @@ class CertusLogPanel(QWidget):
 
     """
 
-    copied = pyqtSignal()
+    copied = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(
         self,
@@ -381,7 +382,7 @@ class CertusLogPanel(QWidget):
         text = self.log_text.toPlainText()
 
         if text:
-            app = QApplication.instance()
+            app: Any = QApplication.instance()
 
             if app and app.clipboard():
                 app.clipboard().setText(text)
@@ -443,7 +444,8 @@ class SortKeyItem(QTableWidgetItem):
             return super().__lt__(other)
         if mine is None or theirs is None:
             table = self.tableWidget()
-            descending = table is not None and table.horizontalHeader().sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+            hdr = table.horizontalHeader() if table is not None else None
+            descending = hdr is not None and hdr.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
             # Qt sorts a descending column by asking the opposite question, so the answer flips with the order to keep the empty cells last.
             return mine is None if descending else theirs is None
         return mine < theirs
@@ -546,7 +548,8 @@ class ExcelTableWidget(QTableWidget):
 
     def _paste(self) -> None:
 
-        clip = QApplication.clipboard().text()
+        cb = QApplication.clipboard()
+        clip = cb.text() if cb is not None else ""
 
         if not clip:
             return
@@ -586,7 +589,9 @@ class ExcelTableWidget(QTableWidget):
 
             s += "\t".join(row) + "\n"
 
-        QApplication.clipboard().setText(s)
+        cb = QApplication.clipboard()
+        if cb is not None:
+            cb.setText(s)
 
     def _delete(self) -> None:
 
@@ -616,7 +621,11 @@ class ExcelTableWidget(QTableWidget):
 
             data = []
 
-            headers = [self.horizontalHeaderItem(c).text() for c in range(cols)]
+            headers = [
+                it.text()
+                for c in range(cols)
+                if (it := self.horizontalHeaderItem(c)) is not None
+            ]
 
             for r in range(rows):
                 row_data = []
@@ -658,7 +667,7 @@ class NumericTableWidgetItem(QTableWidgetItem):
             return super().__lt__(other)
 
 class DetachedPlotWindow(QMainWindow):
-    closed_signal = pyqtSignal()
+    closed_signal = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, plot_widget, parent=None, title="Detached Plot") -> None:
 

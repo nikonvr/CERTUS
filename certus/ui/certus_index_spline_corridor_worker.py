@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from PyQt6.QtCore import QTimer
@@ -101,7 +101,8 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
             return
 
         # Continuing finalization...
-        upd = dict(self._last_result) if isinstance(self._last_result, dict) else {}
+        last_res = cast("Any", self)._last_result
+        upd = dict(last_res) if isinstance(last_res, dict) else {}
 
         for k, v in result.items():
             if str(k).startswith("profile_d") or str(k).startswith("corridor_"):
@@ -202,22 +203,22 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
         chosen_status = ""
         if cand_global_ok and cand_curve_ok:
             if rmse_curve < rmse_best_global:
-                chosen_seed = dict(curve_minimum_result)
+                chosen_seed = dict(cast("Any", curve_minimum_result))
                 chosen_origin = "corridor-profile-curve-minimum"
                 chosen_log_tag = "order C2:corridor-curve-min-promoted-over-global-opt"
                 chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted | auto-refine in progress"
             else:
-                chosen_seed = dict(best_global_result)
+                chosen_seed = dict(cast("Any", best_global_result))
                 chosen_origin = "corridor-global-optimization-best"
                 chosen_log_tag = "order C:corridor-global-opt-best-promoted"
                 chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
         elif cand_global_ok:
-            chosen_seed = dict(best_global_result)
+            chosen_seed = dict(cast("Any", best_global_result))
             chosen_origin = "corridor-global-optimization-best"
             chosen_log_tag = "order C:corridor-global-opt-best-promoted"
             chosen_status = "[INDEX_SPLINE.CORRIDORS] new corridor minimum found via global optimization | auto-refine in progress"
         elif cand_curve_ok:
-            chosen_seed = dict(curve_minimum_result)
+            chosen_seed = dict(cast("Any", curve_minimum_result))
             chosen_origin = "corridor-profile-curve-minimum"
             chosen_log_tag = "order B2:corridor-curve-min-promoted"
             chosen_status = "[INDEX_SPLINE.CORRIDORS] curve minimum promoted as nominal | auto-refine in progress"
@@ -429,7 +430,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
 
         # Auto-Best: trigger a 2nd local pass (free split n/logk knots) after the 1st warm pass.
 
-        if self._auto_best_two_stage_refine:
+        if cast("Any", self)._auto_best_two_stage_refine:
             cfg2 = self._build_opt_config()
 
             if cfg2 is not None:
@@ -759,11 +760,12 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
     def _start_corridor_rmse_grid_recalc(self) -> None:
         """Recalculate RMSE(d) on a regular grid (refit n,L with fixed d) in a thread."""
 
-        if self._worker is not None and self._worker.isRunning():
+        self_any: Any = self
+        if self_any._worker is not None and self_any._worker.isRunning():
             if self.logger:
                 self.logger.info("GUI RMSE(d) regular grid | request ignored: worker already running")
 
-            notify(self, "Calculate", "A worker is already running (wait or Stop).")
+            notify(self_any, "Calculate", "A worker is already running (wait or Stop).")
 
             return
 
@@ -776,7 +778,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
             if self.logger:
                 self.logger.warning("GUI RMSE(d) regular grid | aborted: no optimization configuration available")
 
-            QMessageBox.warning(self, "Calculate", "No optimization configuration available (run a fit first).")
+            QMessageBox.warning(self_any, "Calculate", "No optimization configuration available (run a fit first).")
 
             return
 
@@ -816,7 +818,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
                 rebuilt = None
             if isinstance(rebuilt, dict) and rebuilt.get("sigma_knots") is not None:
                 base = dict(rebuilt)
-                self._corridor_rmse_base_snapshot = dict(rebuilt)
+                self._corridor_rmse_base_snapshot: Any = dict(rebuilt)
                 if self.logger:
                     self.logger.info(
                         "GUI RMSE(d) regular grid | base snapshot auto-rebuilt (maxfun=%d, sigma_knots=%d)",
@@ -853,7 +855,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
             if self.logger:
                 self.logger.warning("GUI RMSE(d) regular grid | aborted: cannot determine center d*")
 
-            QMessageBox.warning(self, "Calculate", "Cannot determine center thickness d* for the grid.")
+            QMessageBox.warning(self_any, "Calculate", "Cannot determine center thickness d* for the grid.")
 
             return
 
@@ -873,7 +875,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
                     str(step),
                 )
 
-            QMessageBox.warning(self, "Calculate", "Invalid grid: need ?2 points and Deltad > 0.")
+            QMessageBox.warning(self_any, "Calculate", "Invalid grid: need ?2 points and Deltad > 0.")
 
             return
 

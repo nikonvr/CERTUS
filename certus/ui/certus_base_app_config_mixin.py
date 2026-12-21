@@ -3,7 +3,7 @@
 import logging
 import os
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from pydantic import ValidationError
 from PyQt6.QtCore import QSettings
@@ -15,8 +15,24 @@ from certus.utils.certus_atomic_io import atomic_open
 from certus.utils.certus_dto import IndexSplineConfigDTO
 from certus.utils.certus_qsettings import certus_settings
 
+if TYPE_CHECKING:
+    from PyQt6.QtCore import QObject
+    from PyQt6.QtWidgets import QWidget
 
-class CertusAppConfigMixin:
+    class _ConfigHost(Protocol):
+        APP_NAME: str
+        logger: Any
+
+        def restoreGeometry(self, geometry: Any) -> bool: ...
+        def restoreState(self, state: Any, version: int = ...) -> bool: ...
+        def saveGeometry(self) -> Any: ...
+        def saveState(self, version: int = ...) -> Any: ...
+        def _record_recent_config(self, filename: str) -> None: ...
+else:
+    _ConfigHost = object
+
+
+class CertusAppConfigMixin(_ConfigHost):
     """Configuration persistence of a CERTUS window: the QSettings of its tables and the save / load of its configuration file (moved out of certus_base_app.py, S5.3)."""
 
     def _qs_key(self, suffix: str) -> str:
@@ -213,7 +229,7 @@ class CertusAppConfigMixin:
                 self._session_apply(record["config"])  # left unsaved on purpose: the operator saves it where he wants
                 logging.getLogger("CERTUS").info("Session of %s resumed (saved %s)", name, record.get("saved_at"))
             clear_session(name)
-        self._session_timer = QTimer(self)
+        self._session_timer = QTimer(cast("QObject", self))
         self._session_timer.timeout.connect(self._session_autosave)
         self._session_timer.start(self.SESSION_AUTOSAVE_MS)
 
@@ -241,7 +257,7 @@ class CertusAppConfigMixin:
         """A decision, so a dialog (decision Q33): resume the configuration the window held when it was cut?"""
         when = saved_at.replace("T", " at ") if saved_at else "a previous run"
         answer = QMessageBox.question(
-            self,
+            cast("QWidget", self),
             "Resume the previous session?",
             f"This window did not close normally. Its configuration of {when} was kept.\n\n"
             "Resume it? It opens unsaved: save it where you want. No computation is resumed.",
@@ -282,7 +298,7 @@ class CertusAppConfigMixin:
 
     def _ask_about_unsaved_config(self) -> str:
         """Ask what to do with a changed configuration: "save", "discard" or "cancel"."""
-        box = QMessageBox(self)
+        box = QMessageBox(cast("QWidget", self))
         box.setIcon(QMessageBox.Icon.Question)
         box.setWindowTitle("Unsaved configuration")
         box.setText("The configuration has changed since it was last saved or loaded.")
@@ -324,7 +340,7 @@ class CertusAppConfigMixin:
         default_path = str(Path(certus_io_ui.get_certus_last_dir() or ".") / self._get_default_config_name())
 
         filename, _ = QFileDialog.getSaveFileName(
-            self,
+            cast("QWidget", self),
             "Save Configuration",
             default_path,
             self._get_config_file_filter(),
@@ -374,7 +390,7 @@ class CertusAppConfigMixin:
 
         if not filename:
             filename, _ = QFileDialog.getOpenFileName(
-                self, "Load Configuration", certus_io_ui.get_certus_last_dir(), self._get_config_file_filter()
+                cast("QWidget", self), "Load Configuration", certus_io_ui.get_certus_last_dir(), self._get_config_file_filter()
             )
 
         if filename:
@@ -407,7 +423,7 @@ class CertusAppConfigMixin:
                 if problems:
                     logging.getLogger("CERTUS").warning("Configuration refused (%s): %s", filename, "; ".join(problems))
                     QMessageBox.warning(
-                        self,
+                        cast("QWidget", self),
                         "Configuration not loaded",
                         "This configuration names what this installation does not offer; nothing was loaded:\n\n"
                         + "\n".join(f"• {p}" for p in problems),

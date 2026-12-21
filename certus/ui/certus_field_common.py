@@ -1,5 +1,84 @@
 import importlib.util
 import logging
+from typing import TYPE_CHECKING, Any, Protocol
+
+if TYPE_CHECKING:
+    class _FieldHost(Protocol):
+        APP_TITLE: str
+        btn_calc: Any
+        btn_detach_stack: Any
+        btn_mc: Any
+        btn_opt: Any
+        card_stack: Any
+        chk_global_opt: Any
+        chk_min_field: Any
+        combo_mat_H: Any
+        combo_mat_L: Any
+        combo_mat_Sub: Any
+        combo_mat_Sup: Any
+        combo_pol: Any
+        detached_plot_windows: dict[str, Any]
+        edit_alpha: Any
+        edit_angle: Any
+        edit_l0: Any
+        edit_lcalc: Any
+        edit_mc_error: Any
+        edit_mc_iter: Any
+        edit_rmax: Any
+        edit_rmin: Any
+        edit_seuil1: Any
+        edit_seuil2: Any
+        lbl_max_e2: Any
+        lbl_r: Any
+        logger: Any
+        material_list: Any
+        materials_db: Any
+        opt_panel: Any
+        pareto_history: dict[Any, Any]
+        plot_widget: Any
+        profile_plot_widget: Any
+        spectral_plot_widget: Any
+        stack_panel: Any
+        synthesis_mode: Any
+        tab_widget: Any
+        table_layers: Any
+        worker_manager: Any
+
+        def _copy_design_res_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _copy_field_res_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _copy_spectral_res_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _export_pareto_report(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _get_n_for_material(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _get_params(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _normalize_layer_material(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_mat_h_changed(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_mat_l_changed(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_table_item_changed(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _revert_to_synthesis_checkpoint(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _show_pareto_window(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _start_worker(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_index_profile_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_metrics_labels(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_spectral_response(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_thicknesses(self, *args: Any, **kwargs: Any) -> Any: ...
+        def copy_logs_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def detach_current_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def export_data(self, *args: Any, **kwargs: Any) -> Any: ...
+        def export_png(self, *args: Any, **kwargs: Any) -> Any: ...
+        def load_config(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_calc_clicked(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_import_design(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_mc_clicked(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_open_reports_clicked(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_opt_clicked(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_toggle_details(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_worker_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def open_help(self, *args: Any, **kwargs: Any) -> Any: ...
+        def save_config(self, *args: Any, **kwargs: Any) -> Any: ...
+        def smart_cleanup(self, *args: Any, **kwargs: Any) -> Any: ...
+        def toggle_detach_stack(self, *args: Any, **kwargs: Any) -> Any: ...
+else:
+    _FieldHost = object
 
 # certus_load_summary helpers reserved for future use (not yet wired in FIELD)
 import pyqtgraph.exporters
@@ -41,7 +120,7 @@ scipy_installed = importlib.util.find_spec("scipy") is not None
 
 
 class DetachedStackWindow(QMainWindow):
-    closed_signal = pyqtSignal()
+    closed_signal = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, stack_panel, parent=None):
         super().__init__(parent)
@@ -71,9 +150,9 @@ class DetachedStackWindow(QMainWindow):
 class OpticsPanelWidget(QWidget):
     """Standalone UI component for optical parameters."""
 
-    mat_h_changed = pyqtSignal(str)
-    mat_l_changed = pyqtSignal(str)
-    thickness_update_requested = pyqtSignal()
+    mat_h_changed = pyqtSignal(str)  # type: ignore[call-arg]
+    mat_l_changed = pyqtSignal(str)  # type: ignore[call-arg]
+    thickness_update_requested = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, material_list, parent=None):
         super().__init__(parent)
@@ -100,7 +179,15 @@ class OpticsPanelWidget(QWidget):
         spin.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         spin.setMaximumWidth(120)
         _orig_st = spin.setToolTip
-        spin.setToolTip = lambda t: (_orig_st(t), spin.lineEdit().setToolTip(t) if spin.lineEdit() else None)  # type: ignore[assignment]
+
+        def _set_tip(t: str) -> None:
+            _orig_st(t)
+            le = spin.lineEdit()
+            if le is not None:
+                le.setToolTip(t)
+
+        spin_any: Any = spin
+        spin_any.setToolTip = _set_tip
         return spin
 
     def _create_combo(
@@ -185,10 +272,10 @@ class OpticsPanelWidget(QWidget):
 class StackPanelWidget(QWidget):
     """Standalone UI component for the stack structure."""
 
-    table_item_changed = pyqtSignal(object)
-    import_requested = pyqtSignal()
-    structure_changed = pyqtSignal()
-    pareto_requested = pyqtSignal()
+    table_item_changed = pyqtSignal(object)  # type: ignore[call-arg]
+    import_requested = pyqtSignal()  # type: ignore[call-arg]
+    structure_changed = pyqtSignal()  # type: ignore[call-arg]
+    pareto_requested = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -389,9 +476,9 @@ class StackPanelWidget(QWidget):
 class OptimizationPanelWidget(QWidget):
     """Standalone UI component for optimization parameters."""
 
-    calc_requested = pyqtSignal()
-    opt_requested = pyqtSignal()
-    mc_requested = pyqtSignal()
+    calc_requested = pyqtSignal()  # type: ignore[call-arg]
+    opt_requested = pyqtSignal()  # type: ignore[call-arg]
+    mc_requested = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -417,7 +504,15 @@ class OptimizationPanelWidget(QWidget):
         spin.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         spin.setMaximumWidth(120)
         _orig_st = spin.setToolTip
-        spin.setToolTip = lambda t: (_orig_st(t), spin.lineEdit().setToolTip(t) if spin.lineEdit() else None)  # type: ignore[assignment]
+
+        def _set_tip(t: str) -> None:
+            _orig_st(t)
+            le = spin.lineEdit()
+            if le is not None:
+                le.setToolTip(t)
+
+        spin_any: Any = spin
+        spin_any.setToolTip = _set_tip
         return spin
 
     def _build_ui(self):

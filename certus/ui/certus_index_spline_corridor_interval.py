@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, cast
+
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QSlider, QVBoxLayout
@@ -16,8 +18,13 @@ from certus.ui.certus_index_spline_corridor_common import (
 )
 from certus.ui.certus_index_spline_corridor_ui import CertusTheme, create_styled_button, notify
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorIntervalMixin:
+
+class _CorridorIntervalMixin(_IndexSplineHost):
     """The manual and robust interval of a corridor, and its controls. A slice of the window: `_CorridorControlMixin` and `CertusIndexSplineCorridorUIMixin` inherit it; what it reads on the window is declared in certus_index_spline_corridor_host.py."""
 
     def _apply_corridor_preset_auto_robust(self) -> None:
@@ -155,7 +162,7 @@ class _CorridorIntervalMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(grid) | aborted: no RMSE(d) grid in memory")
 
-            notify(self, "Generate corridor (grid)", "No RMSE(d) grid is available yet.")
+            notify(cast("Any", self), "Generate corridor (grid)", "No RMSE(d) grid is available yet.")
 
             return
 
@@ -165,7 +172,7 @@ class _CorridorIntervalMixin:
             if self.logger:
                 self.logger.warning("GUI generate corridor(grid) | aborted: RMSE(d) grid empty")
 
-            notify(self, "Generate corridor (grid)", "No valid RMSE(d) points are available.")
+            notify(cast("Any", self), "Generate corridor (grid)", "No valid RMSE(d) points are available.")
 
             return
 
@@ -190,7 +197,7 @@ class _CorridorIntervalMixin:
                     tuple(int(v) for v in k_curves.shape) if k_curves.ndim >= 1 else (),
                 )
             notify(
-                self,
+                cast("Any", self),
                 "Generate corridor (grid)",
                 "RMSE(d) grid is still updating. Please retry in a moment.",
             )
@@ -221,7 +228,7 @@ class _CorridorIntervalMixin:
                 self.logger.warning("GUI generate corridor(grid) | failed for current RMSE(d) grid")
 
             QMessageBox.warning(
-                self,
+                cast("Any", self),
                 "Generate corridor (grid)",
                 "Unable to generate n/k corridor from the current RMSE(d) grid.",
             )

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import functools
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from PyQt6.QtCore import QLocale, QRegularExpression, Qt
 from PyQt6.QtGui import QDoubleValidator, QRegularExpressionValidator
@@ -84,8 +84,13 @@ from certus.ui.certus_strat_stack_progress_widget import CertusStratStackProgres
 from certus.ui.certus_strat_welcome_ui import WelcomeGuideWidget  # STRAT's own page, not the generic one
 from certus.ui.certus_ui import EnhancedProgressWidget
 
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
 
-class CertusStratLayoutMixin:
+
+class CertusStratLayoutMixin(_StratHost):
     def apply_default_layout(self) -> None:
         """Give the plots ~71 % of the width, unless the user has a saved layout.
 
@@ -94,7 +99,7 @@ class CertusStratLayoutMixin:
         and overwrote whatever ``_qs_restore`` had put back. The left panel only
         declares ``setMinimumWidth(280)``, so nothing required half the window.
         """
-        main_splitter = self.centralWidget()
+        main_splitter = cast("Any", self).centralWidget()
 
         if not isinstance(main_splitter, QSplitter):
             return
@@ -166,7 +171,7 @@ class CertusStratLayoutMixin:
         # Apply theme with STRAT-specific overrides
 
         apply_certus_theme(
-            self,
+            cast("Any", self),
             overrides=f"""
             {build_premium_overrides()}
 
@@ -217,7 +222,7 @@ class CertusStratLayoutMixin:
 
         self.btn_theme = CertusThemeToggle(header_widget)
 
-        header_widget.layout().addWidget(self.btn_theme)
+        cast("Any", header_widget.layout()).addWidget(self.btn_theme)
 
         left_panel_layout.addWidget(header_widget)
 
@@ -324,11 +329,11 @@ class CertusStratLayoutMixin:
 
         self.plot_stack.addWidget(self.main_plot_widget)
 
-        self.stack_progress_widget = CertusStratStackProgressWidget(self)
+        self.stack_progress_widget = CertusStratStackProgressWidget(cast("Any", self))
 
         self.plot_stack.addWidget(self.stack_progress_widget)
 
-        self.phase_b_live_widget = CertusStratGrowthWidget(self)
+        self.phase_b_live_widget = CertusStratGrowthWidget(cast("Any", self))
 
         self.plot_stack.addWidget(self.phase_b_live_widget)
 
@@ -1079,7 +1084,7 @@ class CertusStratLayoutMixin:
                 (witness.KEY, witness.LABEL),
             ],
         )
-        self.widgets[witness.KEY].setValidator(QRegularExpressionValidator(QRegularExpression(witness.ALLOWED), self))
+        self.widgets[witness.KEY].setValidator(QRegularExpressionValidator(QRegularExpression(witness.ALLOWED), cast("Any", self)))
 
         self.machine_status = QLabel("")
         self.machine_status.setWordWrap(True)
@@ -1285,7 +1290,7 @@ class CertusStratLayoutMixin:
 
         self.widgets[f"{prefix}_type_file"] = QRadioButton("Dispersive (File)")
 
-        grp = QButtonGroup(self)
+        grp = QButtonGroup(cast("Any", self))
 
         grp.addButton(self.widgets[f"{prefix}_type_custom"])
 
@@ -1365,7 +1370,9 @@ class CertusStratLayoutMixin:
         """
         if not hasattr(self, "machine_status"):
             return
-        on, off, bad = [], [], []
+        on: list[str] = []
+        off: list[str] = []
+        bad: list[str] = []
         for key, label, neutral in self._MACHINE_SOURCES:
             w = self.widgets.get(key)
             raw = (w.text() if w is not None else "").strip()

@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, Protocol
+
 import numpy as np
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS
 
+if TYPE_CHECKING:
+    class _FinalCleanupHost(Protocol):
+        ui: Any
 
-class FinalCleanupMixin:
+        def _optional_step(self, name: str) -> Any: ...
+        def _save_table_state(self) -> Any: ...
+        def _min_layer_thickness(self, mats: Any) -> Any: ...
+        def _restore_table_state(self, state: Any) -> Any: ...
+else:
+    _FinalCleanupHost = object
+
+
+class FinalCleanupMixin(_FinalCleanupHost):
     def _final_cleanup(self) -> int | None:
         """Clean the final design: each thin layer removed or raised to its floor, then a last polish.
 

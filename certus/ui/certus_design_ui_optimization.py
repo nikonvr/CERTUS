@@ -370,7 +370,7 @@ class OptimizationManager(FinalCleanupMixin):
     def _record_smart_decimation_candidate(self, current_n: int, rmse_after: float) -> None:
         """Record current design into Pareto and emit step log."""
         ep = self.ui.ep_current
-        has_sub5nm = (ep is not None) and np.any(np.asarray(ep) < self._current_min_layer_thickness(len(ep)))
+        has_sub5nm = bool((ep is not None) and np.any(np.asarray(ep) < self._current_min_layer_thickness(len(ep))))
 
         # _update_pareto_record already enforces strictly-better updates.
         self.ui._update_pareto_record(self.ui.ep_current, rmse_after)
@@ -884,10 +884,11 @@ class OptimizationManager(FinalCleanupMixin):
             x0 = np.maximum(ep[var_idx], floor[var_idx])
             bounds = [(float(floor[i]), float(max(ep[i] * 2.0, 2000.0))) for i in var_idx]
             res, cost_and_grad = lbfgsb_polish(ep, var_idx, x0, bounds, context, maxiter=150, ftol=1e-12)
+            res_any: Any = res
             c0, _ = cost_and_grad(x0)
-            if res.fun < c0:
+            if res_any.fun < c0:
                 full = ep.copy()
-                full[var_idx] = res.x
+                full[var_idx] = res_any.x
                 self.ui._update_qwot_from_ep(full)
                 self.ui._update_thickness_display()
                 self.ui.ep_current = full.copy()
@@ -1069,7 +1070,7 @@ class OptimizationManager(FinalCleanupMixin):
 
         threshold = max(0.05, min(1.0, current_rmse * multiplier))  # Adaptive threshold
 
-        rows_to_remove = []
+        rows_to_remove: list[int] = []
 
         ep_current = self.ui.ep_current if self.ui.ep_current is not None else []
 
@@ -1149,7 +1150,8 @@ class OptimizationManager(FinalCleanupMixin):
         res, _ = lbfgsb_polish(
             ep_test, var_idx, ep_test, [(0.01, 2000.0)] * len(ep_test), context, maxiter=50, ftol=1e-6
         )
-        return float(np.sqrt(max(res.fun, 0.0))) if res.fun < 1e20 else float("inf")
+        res_any: Any = res
+        return float(np.sqrt(max(res_any.fun, 0.0))) if res_any.fun < 1e20 else float("inf")
 
     def _best_prune_candidate(self, ep: np.ndarray, candidates: np.ndarray) -> tuple[int, float]:
         """The row of `candidates` whose removal leaves the filter closest to its targets, and the RMSE it leaves.
@@ -1335,10 +1337,10 @@ class OptimizationManager(FinalCleanupMixin):
         return ok, delta_abs, delta_rel, abs_thresh, rel_thresh
 
     def _start_needle_process(self, ) -> None:
-        return getattr(self.ui, 'orchestrator', self)._start_needle_process()
+        getattr(self.ui, 'orchestrator', self)._start_needle_process()
 
     def _on_needle_found(self, res) -> None:
-        return getattr(self.ui, 'orchestrator', self)._on_needle_found(res)
+        getattr(self.ui, 'orchestrator', self)._on_needle_found(res)
 
     def _handle_needle_no_candidate(self, action, res) -> Any:
         return getattr(self.ui, 'orchestrator', self)._handle_needle_no_candidate(action, res)
@@ -1347,7 +1349,7 @@ class OptimizationManager(FinalCleanupMixin):
         return getattr(self.ui, 'orchestrator', self)._handle_needle_no_candidate_below_target(action, res, current_count)
 
     def _abort_needle_after_failed_retries(self, ) -> None:
-        return getattr(self.ui, 'orchestrator', self)._abort_needle_after_failed_retries()
+        getattr(self.ui, 'orchestrator', self)._abort_needle_after_failed_retries()
 
     def _maybe_prune_needle_overshoot(self, current_count) -> bool:
         return getattr(self.ui, 'orchestrator', self)._maybe_prune_needle_overshoot(current_count)
@@ -1424,10 +1426,10 @@ class OptimizationManager(FinalCleanupMixin):
         self.ui.front_table.setCellWidget(right_idx, 3, cw_r)
 
     def _clear_needle_cycle_state(self, ) -> None:
-        return getattr(self.ui, 'orchestrator', self)._clear_needle_cycle_state()
+        getattr(self.ui, 'orchestrator', self)._clear_needle_cycle_state()
 
     def _clear_needle_search_state(self, keep_fail_count) -> None:
-        return getattr(self.ui, 'orchestrator', self)._clear_needle_search_state(keep_fail_count)
+        getattr(self.ui, 'orchestrator', self)._clear_needle_search_state(keep_fail_count)
 
     def schedule_task(self, delay_ms: int, func) -> None:
         from PyQt6.QtCore import QTimer

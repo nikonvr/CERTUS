@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, cast
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QGridLayout, QLabel, QSplitter, QVBoxLayout, QWidget
 
@@ -7,8 +9,13 @@ from certus.ui.certus_index_spline_common import _apply_fixed_log_k_axis
 from certus.ui.certus_ui import CertusScientificPlot, CertusTheme, FlashyCard, wrap_scientific_plot_with_toolbar
 from certus.utils.certus_ux import Typography
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class CertusIndexSplineLayoutExtrasMixin:
+
+class CertusIndexSplineLayoutExtrasMixin(_IndexSplineHost):
     """CertusIndexSplineLayoutExtrasMixin."""
 
     def _build_controls_basic_panel(self) -> QWidget:
@@ -51,9 +58,9 @@ class CertusIndexSplineLayoutExtrasMixin:
 
         spl = QSplitter(Qt.Orientation.Vertical)
 
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_n))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_n))
 
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_k))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_k))
 
         spl.setStretchFactor(0, 1)
 

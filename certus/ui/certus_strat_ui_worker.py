@@ -7,6 +7,7 @@ import logging
 import math
 import time
 import traceback
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -67,7 +68,13 @@ def _format_seel(result: dict) -> str:
     return f"{seel:.3f}" if math.isfinite(seel) else PLACEHOLDER
 
 
-class CertusStratWorkerMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
+
+
+class CertusStratWorkerMixin(_StratHost):
     def _request_stop(self) -> None:
         """Called by reset framework before stopping workers. Sets stop flag so worker loop exits when in a run."""
 
@@ -88,7 +95,7 @@ class CertusStratWorkerMixin:
     def _warmup_numba(self) -> None:
         self._start_numba_warmup_thread()
         # Fallback: unlock UI after 60s even if JIT is still compiling
-        self._jit_fallback_timer = QTimer(self)
+        self._jit_fallback_timer = QTimer(cast("Any", self))
         self._jit_fallback_timer.setSingleShot(True)
         self._jit_fallback_timer.timeout.connect(self._on_jit_fallback_timeout)
         self._jit_fallback_timer.start(60_000)
@@ -207,7 +214,7 @@ class CertusStratWorkerMixin:
         self.run_full_btn.setEnabled(True)
 
         try:
-            show_toast(self, ENGINE_READY_TOAST, "success")
+            show_toast(cast("Any", self), ENGINE_READY_TOAST, "success")
         except Exception:
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
 
@@ -266,13 +273,14 @@ class CertusStratWorkerMixin:
         # Purge finished or already-deleted threads to avoid accumulation.
         # Qt may delete the C++ object before Python drops the wrapper, so every
         # access must tolerate RuntimeError.
-        if hasattr(self, "_stopping_threads"):
-            self._stopping_threads = [t for t in self._stopping_threads if self._thread_is_running_safe(t)]
+        self_any: Any = self
+        if hasattr(self_any, "_stopping_threads"):
+            self_any._stopping_threads = [t for t in self_any._stopping_threads if self._thread_is_running_safe(t)]
 
         running = self._thread_is_running_safe(thread)
 
         self.logger.debug("[STRAT-UI] Register worker thread label=%s id=%s running=%s", label, id(thread), running)
-        self._active_worker_threads.append(thread)
+        self_any._active_worker_threads.append(thread)
         def _on_worker_done(*_args: object, t: QThread = thread, lbl: str = label) -> None:
             self._unregister_worker_thread(t, lbl)
 
@@ -285,8 +293,9 @@ class CertusStratWorkerMixin:
         # from a non-GUI thread crashes PyQt6 immediately.
 
         try:
-            if thread in self._active_worker_threads:
-                self._active_worker_threads.remove(thread)
+            self_any: Any = self
+            if thread in self_any._active_worker_threads:
+                self_any._active_worker_threads.remove(thread)
                 self.logger.debug("[STRAT-UI] Unregister worker thread label=%s id=%s", label, id(thread))
             if thread is not None:
                 if not hasattr(self, "_stopping_threads"):
@@ -347,12 +356,13 @@ class CertusStratWorkerMixin:
 
         # CLEANUP PREVIOUS WORKER
 
-        if hasattr(self, "worker") and self.worker is not None:
+        self_any: Any = self
+        if hasattr(self_any, "worker") and self_any.worker is not None:
             try:
-                if self.worker.isRunning():
-                    self.worker.quit()
+                if self_any.worker.isRunning():
+                    self_any.worker.quit()
 
-                    if not self.worker.wait(2000):
+                    if not self_any.worker.wait(2000):
                         self.logger.critical(
                             "Worker did not stop within 2s in run_workflow - skipping terminate() to avoid unsafe thread kill."
                         )
@@ -360,7 +370,7 @@ class CertusStratWorkerMixin:
                 # The underlying C++ object may have already been deleted.
                 pass
             finally:
-                self.worker = None
+                self_any.worker = None
 
         try:
             params = self.collect_params()
@@ -368,14 +378,14 @@ class CertusStratWorkerMixin:
         except NUMERICAL_FAULT_EXCEPTIONS as e:
             self.logger.error(f"Error collecting parameters: {e}")
 
-            self.refuse_to_run([str(e)])
+            cast("Any", self).refuse_to_run([str(e)])
 
             return
 
-        problems = self.input_problems(params) + self.material_problems()
+        problems = cast("Any", self).input_problems(params) + cast("Any", self).material_problems()
 
         if problems:
-            self.refuse_to_run(problems)
+            cast("Any", self).refuse_to_run(problems)
 
             return
 
@@ -455,7 +465,7 @@ class CertusStratWorkerMixin:
             # In case it's a dataclass or other object without model_dump
             import dataclasses
 
-            if dataclasses.is_dataclass(params):
+            if dataclasses.is_dataclass(params) and not isinstance(params, type):
                 params_dict = dataclasses.asdict(params)
             else:
                 params_dict = vars(params)
@@ -538,7 +548,7 @@ class CertusStratWorkerMixin:
             except Exception as exc:
                 self.logger.error("[STRAT-UI] Final ranking table display failed: %s", exc, exc_info=True)
                 QMessageBox.critical(
-                    self,
+                    cast("Any", self),
                     "CERTUS-STRAT Final Ranking Error",
                     f"The final ranking table could not be displayed.\n\nError code: {describe_error(exc)}",
                 )
@@ -742,10 +752,11 @@ class CertusStratWorkerMixin:
             except RuntimeError:
                 pass
 
+        self_any: Any = self
         if main_worker is not None and not self._thread_is_running_safe(main_worker):
-            self.worker = None
+            self_any.worker = None
         if render_thread is not None and not self._thread_is_running_safe(render_thread):
-            self._active_render_thread = None
-        self._active_worker_threads = [
-            t for t in getattr(self, "_active_worker_threads", []) if self._thread_is_running_safe(t)
+            self_any._active_render_thread = None
+        self_any._active_worker_threads = [
+            t for t in getattr(self_any, "_active_worker_threads", []) if self._thread_is_running_safe(t)
         ]

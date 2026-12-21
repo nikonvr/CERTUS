@@ -6,7 +6,7 @@ import os
 import time
 import traceback
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -74,7 +74,11 @@ calc_spectrum_front = calc_spectrum_front_wrapper
 calc_spectrum_full_exact = calc_spectrum_full_exact_wrapper
 
 
-class CertusREExcelMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_re_state_mixin import _REHost
+else:
+    _REHost = object
+class CertusREExcelMixin(_REHost):
     """CertusREExcelMixin for CERTUS_RE."""
 
     @staticmethod
@@ -812,16 +816,11 @@ class CertusREExcelMixin:
 
         import html
 
-        dlg = QDialog(self)
-
+        dlg = QDialog(cast("Any", self))
         dlg.setWindowTitle("RE Load Summary")
-
         dlg.setMinimumSize(920, 640)
-
         lay = QVBoxLayout(dlg)
-
         info = QLabel("Parsed metadata and assumptions (spectral raw arrays intentionally omitted).")
-
         info.setWordWrap(True)
 
         lay.addWidget(info)
@@ -847,7 +846,7 @@ class CertusREExcelMixin:
 
         btn_copy = QPushButton("Copy summary")
 
-        btn_copy.clicked.connect(functools.partial(QApplication.clipboard().setText, text))
+        btn_copy.clicked.connect(functools.partial(cast("Any", QApplication.clipboard()).setText, text))
 
         btn_close = QPushButton("Close")
 
@@ -938,9 +937,10 @@ class CertusREExcelMixin:
 
             self.log(f"RE: workbook opened in {time.perf_counter() - _t_re:.2f}s", "INFO")
 
-            self._re_last_substrate_source_path = None
+            self_any: Any = self
+            self_any._re_last_substrate_source_path = None
 
-            self._re_last_substrate_sheet = None
+            self_any._re_last_substrate_sheet = None
 
             sheet_map = _re_resolve_re_workbook_sheets(list(wb.sheetnames))
 
@@ -1069,7 +1069,7 @@ class CertusREExcelMixin:
                     from PyQt6.QtWidgets import QMessageBox
 
                     QMessageBox.warning(
-                        self,
+                        cast("Any", self),
                         "RE  column header interpretation",
                         "The file was loaded, but some settings were **inferred automatically**. "
                         "Please verify they match your intent:\n\n " + "\n\n ".join(re_header_warnings),
@@ -1102,15 +1102,14 @@ class CertusREExcelMixin:
                 self._re_meas_lambda_max_nm = float(np.max(_wls_valid))
 
             else:
-                self._re_meas_lambda_min_nm = None
-
-                self._re_meas_lambda_max_nm = None
+                self_any._re_meas_lambda_min_nm = None
+                self_any._re_meas_lambda_max_nm = None
 
             # Build TabularMaterial objects (linear interpolation, no Cauchy)
 
-            self._re_tabular_H = TabularMaterial(wls_idx, n1_arr, _k1, l0_ref=lambda_ref)
+            self._re_tabular_H = TabularMaterial(cast("Any", wls_idx), cast("Any", n1_arr), _k1, l0_ref=lambda_ref)
 
-            self._re_tabular_L = TabularMaterial(wls_idx, n2_arr, _k2, l0_ref=lambda_ref)
+            self._re_tabular_L = TabularMaterial(cast("Any", wls_idx), cast("Any", n2_arr), _k2, l0_ref=lambda_ref)
 
             n_H_ref = self._re_tabular_H.n4
 
@@ -1135,7 +1134,7 @@ class CertusREExcelMixin:
                 self.l0_spin.setValue(lambda_ref)
 
                 self._re_tabular_Sub = self._load_re_substrate(
-                    substrate_name,
+                    cast("Any", substrate_name),
                     lambda_ref,
                     re_workbook_dir=str(Path(path).resolve().parent),
                 )
@@ -1345,7 +1344,7 @@ class CertusREExcelMixin:
 
             self._update_thickness_display()
 
-            self.ep_current = np.asarray(ep_current if ep_current is not None else self.ep_current, dtype=np.float64).copy() if ep_current is not None else self.ep_current
+            self_any.ep_current = np.asarray(ep_current if ep_current is not None else self_any.ep_current, dtype=np.float64).copy() if ep_current is not None else self_any.ep_current
 
             self._use_exact_ep = True
 
@@ -1412,7 +1411,7 @@ class CertusREExcelMixin:
                 "SUCCESS",
             )
 
-            show_toast(self, f"Loaded: {Path(path).name}", "success")
+            show_toast(cast("Any", self), f"Loaded: {Path(path).name}", "success")
             self.mark_config_saved()
             return True
 
@@ -1628,7 +1627,7 @@ class CertusREExcelMixin:
 
             return
 
-        dlg = QDialog(w_parent)
+        dlg = QDialog(cast("Any", w_parent))
 
         if use_sp:
             dlg.setWindowTitle(f"Indices Re(n)  DeltaRe(H,L) splines | lambda₀={lambda_ref:.0f} nm")
@@ -1679,7 +1678,7 @@ class CertusREExcelMixin:
 
         tbl.setHorizontalHeaderLabels(headers)
 
-        tbl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        cast("Any", tbl.horizontalHeader()).setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
         tbl.setAlternatingRowColors(True)
 
@@ -1980,12 +1979,13 @@ class CertusREExcelMixin:
             return
 
         if ep is None:
-            if self.ep_current is None:
+            ep_cur = getattr(self, "ep_current", None)
+            if ep_cur is None:
                 self.log("No thicknesses to export.", "WARNING")
 
                 return
 
-            ep_use = np.asarray(self.ep_current, dtype=np.float64).flatten()
+            ep_use = np.asarray(ep_cur, dtype=np.float64).flatten()
 
         else:
             ep_use = np.asarray(ep, dtype=np.float64).flatten()
@@ -2101,7 +2101,7 @@ class CertusREExcelMixin:
         default_name = f"RE_targets_vs_theory_{run_label}_{certus_timestamp_file()}.xlsx"
 
         path, _ = QFileDialog.getSaveFileName(
-            self,
+            cast("Any", self),
             "Export RE  targets vs theoretical spectrum",
             str(Path(get_certus_last_dir() or ".") / default_name),
             "Excel (*.xlsx)",

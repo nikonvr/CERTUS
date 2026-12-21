@@ -8,7 +8,7 @@ import traceback
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -162,9 +162,9 @@ class MetalBaseApp(CertusBaseApp):
         data = normalize_metal_progress_payload(data)
         iteration = int(data["iteration"])
         mse = float(data.get("mse", 0.0))
-        rmse = float(data.get("current_rmse", np.sqrt(mse) if mse > 0 else 0.0))
+        rmse = float(cast("Any", data.get("current_rmse", np.sqrt(mse) if mse > 0 else 0.0)))
         best_cost = float(data["best_cost"])
-        best_rmse = float(data.get("best_rmse", np.sqrt(best_cost) if best_cost > 0 else 0.0))
+        best_rmse = float(cast("Any", data.get("best_rmse", np.sqrt(best_cost) if best_cost > 0 else 0.0)))
         mode = str(data["mode"]).lower()
         evals = int(data["evaluation_count"])
         elapsed_s = float(data["elapsed_s"])
@@ -227,9 +227,9 @@ class MetalBaseApp(CertusBaseApp):
 
         self.target_data = None
 
-        self.mse_data = {"iterations": [], "errors": []}
+        self.mse_data: dict[str, list[Any]] = {"iterations": [], "errors": []}
 
-        self.rmse_history = []
+        self.rmse_history: list[Any] = []
 
         self._last_target_file = None
 
@@ -452,9 +452,9 @@ class MetalBaseApp(CertusBaseApp):
         # Update extra widgets if they exist
 
         if hasattr(self, "progress_widget"):
-            self.progress_widget.style().unpolish(self.progress_widget)
+            cast("Any", self.progress_widget.style()).unpolish(self.progress_widget)
 
-            self.progress_widget.style().polish(self.progress_widget)
+            cast("Any", self.progress_widget.style()).polish(self.progress_widget)
 
     def setup_ui(self) -> None:
         """Builds a premium METAL layout with clear workflow hierarchy."""
@@ -591,7 +591,7 @@ class MetalBaseApp(CertusBaseApp):
 
         self.btn_theme = CertusThemeToggle(header)
 
-        header.layout().addWidget(self.btn_theme)
+        cast("Any", header.layout()).addWidget(self.btn_theme)
 
         layout.addWidget(header)
 
@@ -645,7 +645,7 @@ class MetalBaseApp(CertusBaseApp):
         if layout is None or _depth > 4:
             return None
         if isinstance(layout, QGridLayout) and sum(
-            1 for i in range(layout.count()) if layout.itemAt(i).widget() is not None
+            1 for i in range(layout.count()) if (it := layout.itemAt(i)) is not None and it.widget() is not None
         ) >= 2:
             return layout
         for i in range(layout.count()):
@@ -679,7 +679,7 @@ class MetalBaseApp(CertusBaseApp):
         node = self.params_widget.parentWidget()
         while node is not None:
             if isinstance(node, QScrollArea):
-                return node.viewport().width()
+                return cast("Any", node.viewport()).width()
             node = node.parentWidget()
         return self.params_widget.width()
 
@@ -784,7 +784,7 @@ class MetalBaseApp(CertusBaseApp):
         try:
             self.btn_beam = QPushButton("Beam Scan")
 
-            beam_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView)
+            beam_icon = cast("Any", self.style()).standardIcon(QStyle.StandardPixmap.SP_FileDialogDetailedView)
 
             self.btn_beam.setIcon(beam_icon)
 
@@ -1159,7 +1159,7 @@ class MetalBaseApp(CertusBaseApp):
         self.btn_beam.setEnabled(True)
         self.btn_stop.setEnabled(False)
 
-    _COMPUTATION_THREADS = ("optimization_thread", "beam_thread")
+    _COMPUTATION_THREADS = ("optimization_thread", "beam_thread")  # type: ignore[assignment]  # base CertusAppRunStateMixin infers tuple[()] for empty default
 
     def closeEvent(self, event) -> None:
         """Clean up all worker threads on close."""
@@ -1323,11 +1323,11 @@ class MetalBaseApp(CertusBaseApp):
         """Shared logic for starting metal optimization."""
         if getattr(self, "optimization_thread", None) is not None:
             try:
-                if self.optimization_thread.isRunning():
+                if cast("Any", self).optimization_thread.isRunning():
                     if getattr(self, "worker", None):
-                        self.worker.stop()
-                    self.optimization_thread.quit()
-                    if not self.optimization_thread.wait(2000):
+                        cast("Any", self).worker.stop()
+                    cast("Any", self).optimization_thread.quit()
+                    if not cast("Any", self).optimization_thread.wait(2000):
                         logging.critical(
                             "Optimization thread did not stop within 2s - skipping terminate() to avoid unsafe thread kill."
                         )
@@ -1689,7 +1689,7 @@ class MetalBaseApp(CertusBaseApp):
                 best_rmse = None
         if best_rmse is None and live_last.get("best_rmse") is not None:
             try:
-                best_rmse = float(live_last.get("best_rmse"))
+                best_rmse = float(cast("Any", live_last.get("best_rmse")))
             except Exception:
                 best_rmse = None
         if best_rmse is None:
@@ -1703,7 +1703,7 @@ class MetalBaseApp(CertusBaseApp):
                 best_mse = None
         if best_mse is None and live_last.get("best_cost") is not None:
             try:
-                best_mse = float(live_last.get("best_cost"))
+                best_mse = float(cast("Any", live_last.get("best_cost")))
             except Exception:
                 best_mse = None
         if best_mse is None:

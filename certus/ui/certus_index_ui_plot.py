@@ -1,6 +1,7 @@
 import logging
 import traceback
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -22,8 +23,13 @@ from certus.ui.certus_ui import (
 )
 from certus.utils.certus_index_utils import DataType
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_ui_state import _IndexHost
+else:
+    _IndexHost = object
 
-class CertusIndexPlotMixin:
+
+class CertusIndexPlotMixin(_IndexHost):
     def _plot_raw_and_smoothed_preview(
         self,
         *,
@@ -271,10 +277,12 @@ class CertusIndexPlotMixin:
 
             # Create or reuse secondary ViewBox
 
-            if not hasattr(self, "_vb_k") or self._vb_k is None:
-                self._vb_k = pg.ViewBox()
+            vb_k: Any = getattr(self, "_vb_k", None)
+            if vb_k is None:
+                vb_k = pg.ViewBox()
+                cast("Any", self)._vb_k = vb_k
 
-                pi.scene().addItem(self._vb_k)
+                pi.scene().addItem(vb_k)
 
                 ax_k = KLogAxisItem("right")
 
@@ -282,9 +290,9 @@ class CertusIndexPlotMixin:
 
                 pi.layout.addItem(ax_k, 2, 3)
 
-                ax_k.linkToView(self._vb_k)
+                ax_k.linkToView(vb_k)
 
-                self._vb_k.setXLink(pi)
+                vb_k.setXLink(pi)
 
                 self._ax_k = ax_k
 

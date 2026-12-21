@@ -1,6 +1,6 @@
 import functools
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pyqtgraph as pg
 from PyQt6.QtCore import Qt
@@ -45,6 +45,11 @@ from certus.ui.certus_ui import (
 )
 from certus.ui.certus_ui_widgets_factory import attach_splitter_capper
 from certus.utils.certus_ux import OBJ, Typography, build_premium_overrides
+
+if TYPE_CHECKING:
+    from certus.ui.certus_index_ui_state import _IndexHost
+else:
+    _IndexHost = object
 
 
 class ResultRecapWidget(QWidget):
@@ -96,12 +101,12 @@ class ResultRecapWidget(QWidget):
         self.setVisible(True)
 
 
-class CertusIndexLayoutMixin:
+class CertusIndexLayoutMixin(_IndexHost):
     def _apply_theme(self) -> None:
         """Apply Certus theme"""
 
         apply_certus_theme(
-            self,
+            cast("Any", self),
             overrides=f"""
             {build_premium_overrides()}
             """,
@@ -253,7 +258,7 @@ class CertusIndexLayoutMixin:
         # Note: Export button removed - auto-export is active
 
         self.plot_spectrum = CertusScientificPlot(
-            self, "Transmission / Reflection Spectrum", "T/R (%)", "Wavelength (nm)"
+            cast("Any", self), "Transmission / Reflection Spectrum", "T/R (%)", "Wavelength (nm)"
         )
 
         # Synthesis tab first: the extracted figures used to live only in the
@@ -275,15 +280,15 @@ class CertusIndexLayoutMixin:
             "✦ Synthesis",
         )
 
-        self.tabs.addTab(wrap_scientific_plot_with_toolbar(self, self.plot_spectrum), "Spectrum")
+        self.tabs.addTab(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_spectrum), "Spectrum")
 
-        self.plot_nk = CertusScientificPlot(self, "Optical Constants", "Index", "Wavelength (nm)")
+        self.plot_nk = CertusScientificPlot(cast("Any", self), "Optical Constants", "Index", "Wavelength (nm)")
 
-        self.tabs.addTab(wrap_scientific_plot_with_toolbar(self, self.plot_nk), "n, k")
+        self.tabs.addTab(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_nk), "n, k")
 
         # --- Convergence tab (UX-3: live RMSE feedback) ---
 
-        self.plot_convergence = CertusScientificPlot(self, "Convergence — RMSE vs Iteration", "RMSE", "Iteration")
+        self.plot_convergence = CertusScientificPlot(cast("Any", self), "Convergence \u2014 RMSE vs Iteration", "RMSE", "Iteration")
 
         self.plot_convergence.setBackground(None)
 
@@ -308,7 +313,7 @@ class CertusIndexLayoutMixin:
         self._conv_rmse_current: list[float] = []
         self._conv_rmse_best: list[float] = []
 
-        self.tabs.addTab(wrap_scientific_plot_with_toolbar(self, self.plot_convergence), "Convergence ↘")
+        self.tabs.addTab(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_convergence), "Convergence ↘")
 
         # Final equations tab
 
@@ -533,7 +538,9 @@ class CertusIndexLayoutMixin:
 
         self.table_params.setFixedWidth(280)
 
-        self.table_params.verticalHeader().setVisible(False)
+        v_hdr = self.table_params.verticalHeader()
+        if v_hdr is not None:
+            v_hdr.setVisible(False)
 
         self.table_params.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
 
@@ -638,7 +645,7 @@ class CertusIndexLayoutMixin:
 
         self.rb_standard.setChecked(True)
 
-        self.substrate_mode_group = QButtonGroup(self)
+        self.substrate_mode_group = QButtonGroup(cast("Any", self))
 
         self.substrate_mode_group.addButton(self.rb_standard, 0)
 

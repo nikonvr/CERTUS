@@ -52,7 +52,9 @@ class DepositDatabaseDialog(QDialog):
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
+        v_hdr = self.table.verticalHeader()
+        if v_hdr is not None:
+            v_hdr.setVisible(False)
         for row, entry in enumerate(self._entries):
             measured = (entry["voies"][0].get("debut") or "")[:10] if entry.get("voies") else ""
             cells = (entry["echantillon"], attribute(entry, "materiau"), attribute(entry, "substrat"),
@@ -60,8 +62,9 @@ class DepositDatabaseDialog(QDialog):
             for column, text in enumerate(cells):
                 self.table.setItem(row, column, QTableWidgetItem(text))
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setStretchLastSection(True)
+        if header is not None:
+            header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+            header.setStretchLastSection(True)
         self.table.itemSelectionChanged.connect(self._selection_changed)
         self.table.cellDoubleClicked.connect(self._double_clicked)
         layout.addWidget(self.table)
@@ -75,9 +78,10 @@ class DepositDatabaseDialog(QDialog):
         layout.addWidget(self.chk_pair)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Open | QDialogButtonBox.StandardButton.Cancel)
         self.load_button = buttons.button(QDialogButtonBox.StandardButton.Open)
-        self.load_button.setText("Load")
-        self.load_button.setToolTip("Load the measurement of the selected layer.")
-        self.load_button.setEnabled(False)
+        if self.load_button is not None:
+            self.load_button.setText("Load")
+            self.load_button.setToolTip("Load the measurement of the selected layer.")
+            self.load_button.setEnabled(False)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -85,13 +89,18 @@ class DepositDatabaseDialog(QDialog):
     def _apply_filter(self, text: str) -> None:
         words = text.lower().split()
         for row in range(self.table.rowCount()):
-            line = " ".join(self.table.item(row, column).text().lower() for column in range(self.table.columnCount()))
+            line = " ".join(
+                it.text().lower()
+                for column in range(self.table.columnCount())
+                if (it := self.table.item(row, column)) is not None
+            )
             self.table.setRowHidden(row, not all(word in line for word in words))
         self._selection_changed()
 
     def _selection_changed(self) -> None:
         entry = self.selected_entry()
-        self.load_button.setEnabled(entry is not None)
+        if self.load_button is not None:
+            self.load_button.setEnabled(entry is not None)
         partner = None if entry is None else paired_entry(entry, self._entries)
         self.chk_pair.setEnabled(partner is not None)
         self.chk_pair.setText(
@@ -104,7 +113,8 @@ class DepositDatabaseDialog(QDialog):
 
     def selected_entry(self) -> dict[str, Any] | None:
         """The deposit of the selected row, None when no visible row is selected."""
-        rows = {index.row() for index in self.table.selectionModel().selectedRows()}
+        sel_model = self.table.selectionModel()
+        rows = {index.row() for index in sel_model.selectedRows()} if sel_model is not None else set()
         if len(rows) != 1:
             return None
         row = rows.pop()

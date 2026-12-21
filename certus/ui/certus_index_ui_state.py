@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 _QS_INDEX_ORG = "CERTUS"
 _QS_INDEX_APP = "INDEX"
@@ -20,6 +21,105 @@ from certus.ui.certus_config_table import ConfigField, apply_table, collect_tabl
 from certus.ui.certus_ui_utils import notify
 from certus.utils.certus_index_utils import DataType, normalize_index_config
 from certus.utils.certus_qsettings import certus_settings
+
+if TYPE_CHECKING:
+    class _IndexHost(Protocol):
+        _absorbing_sub_widget: Any
+        _beam_worker: Any
+        _conv_curve_best: Any
+        _conv_curve_current: Any
+        _conv_iterations: Any
+        _conv_rmse_best: Any
+        _conv_rmse_current: Any
+        _core_logger: Any
+        _executor: Any
+        _log_timer_id: Any
+        _thread2: Any
+        _vb_k: Any
+        _worker2: Any
+        btn_copy_nk: Any
+        btn_copy_params: Any
+        btn_run: Any
+        btn_stop: Any
+        cb_sub: Any
+        chk_absorbing_sub: Any
+        chk_exclude: Any
+        chk_high_precision: Any
+        chk_normalized: Any
+        chk_oh_band: Any
+        data_type: Any
+        detached_plot_windows: Any
+        exclude_region: Any
+        latest_results: Any
+        lbl_data_type: Any
+        lbl_dice: Any
+        lbl_file: Any
+        lbl_frosted_info: Any
+        lbl_ksub_file: Any
+        lbl_status: Any
+        log_text: Any
+        logger: Any
+        mse_data: Any
+        plot_nk: Any
+        plot_spectrum: Any
+        progress_widget: Any
+        rb_frosted_glass: Any
+        recap_widget: Any
+        sb_dmax: Any
+        sb_dmin: Any
+        sb_ex_max: Any
+        sb_ex_min: Any
+        sb_lmax: Any
+        sb_lmin: Any
+        sb_sub_thickness_mm: Any
+        sb_weight_R: Any
+        sb_weight_T: Any
+        source_file_path: Any
+        table_params: Any
+        table_res: Any
+        tabs: Any
+        target_data: Any
+        toggle_details_btn: Any
+
+        def _apply_index_live_plot_payload(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _cleanup_worker(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _copy_eq_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _copy_nk_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _copy_params_to_clipboard(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _display_results(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _index_tlu_live_payload_from_params(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _make_index_tlu_live_ctx(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_absorbing_sub_toggled(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_substrate_changed(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _on_substrate_mode_changed(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _persist_index_weight_settings(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _plot_raw_and_smoothed_preview(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _redraw_target_preview(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _reset_optimization_progress_state(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _start_numba_warmup_thread(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _toggle_exclude(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _toggle_oh_band(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_nk_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_plot_exclusion(self, *args: Any, **kwargs: Any) -> Any: ...
+        def _update_spectrum_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def add_validation_warning(self, *args: Any, **kwargs: Any) -> Any: ...
+        def confirm_close_during_run(self, *args: Any, **kwargs: Any) -> Any: ...
+        def detach_current_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def export_results(self, *args: Any, **kwargs: Any) -> Any: ...
+        def killTimer(self, *args: Any, **kwargs: Any) -> Any: ...
+        def load_config(self, *args: Any, **kwargs: Any) -> Any: ...
+        def load_file(self, *args: Any, **kwargs: Any) -> Any: ...
+        def load_from_deposit_database(self, *args: Any, **kwargs: Any) -> Any: ...
+        def on_toggle_details(self, *args: Any, **kwargs: Any) -> Any: ...
+        def reattach_plot(self, *args: Any, **kwargs: Any) -> Any: ...
+        def run_optimization(self, *args: Any, **kwargs: Any) -> Any: ...
+        def save_config(self, *args: Any, **kwargs: Any) -> Any: ...
+        def setCentralWidget(self, *args: Any, **kwargs: Any) -> Any: ...
+        def setStatusBar(self, *args: Any, **kwargs: Any) -> Any: ...
+        def set_validation_status(self, *args: Any, **kwargs: Any) -> Any: ...
+        def stop_optimization(self, *args: Any, **kwargs: Any) -> Any: ...
+else:
+    _IndexHost = object
 
 
 def _weights_apply(cfg) -> bool:
@@ -54,7 +154,7 @@ INDEX_CONFIG_OUTSIDE_TABLE = {
 }
 
 
-class CertusIndexStateMixin:
+class CertusIndexStateMixin(_IndexHost):
     def _load_defaults(self) -> None:
         """Load default values for CERTUS-INDEX"""
         self._ir_analytic_polish = False
@@ -65,7 +165,7 @@ class CertusIndexStateMixin:
 
         self.target_data = None
 
-        self.latest_results = None
+        cast("Any", self).latest_results = None
 
         # Reset data type and substrate mode
 
@@ -73,9 +173,9 @@ class CertusIndexStateMixin:
 
         self.substrate_mode = substrateMode.STANDARD
 
-        self.exclude_region = None
+        cast("Any", self).exclude_region = None
 
-        self._vb_k = None
+        cast("Any", self)._vb_k = None
 
         # Reset UI elements to defaults
 
@@ -124,7 +224,7 @@ class CertusIndexStateMixin:
 
         # Reset convergence tracking
 
-        self.mse_data = {"iterations": [], "errors": []}
+        cast("Any", self).mse_data = {"iterations": [], "errors": []}
 
         self.optimization_running = False
 
@@ -237,7 +337,7 @@ class CertusIndexStateMixin:
         if hasattr(self, "status_label"):
             self.status_label.setText(f" Saved: {Path(filename).name}")
 
-        notify(self, "Saved", f"Configuration saved to {Path(filename).name}")
+        notify(cast("Any", self), "Saved", f"Configuration saved to {Path(filename).name}")
 
     def _post_load_config(self, filename: str, config: dict) -> None:
 

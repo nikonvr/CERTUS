@@ -26,7 +26,6 @@ from certus.utils.certus_strat_service import (
 from certus.utils.errors import describe_error
 from certus.workers.certus_strat_workers import PlotRenderWorker
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_strat_mixins_ui import _StratHost
 else:

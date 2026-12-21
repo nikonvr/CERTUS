@@ -45,7 +45,6 @@ from certus.utils.certus_data import (
 from certus.utils.certus_services import IndexFitService
 from certus.utils.certus_strat_service import extract_best_rmse
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_strat_mixins_ui import _StratHost
 else:

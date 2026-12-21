@@ -84,7 +84,6 @@ from certus.ui.certus_strat_stack_progress_widget import CertusStratStackProgres
 from certus.ui.certus_strat_welcome_ui import WelcomeGuideWidget  # STRAT's own page, not the generic one
 from certus.ui.certus_ui import EnhancedProgressWidget
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_strat_mixins_ui import _StratHost
 else:

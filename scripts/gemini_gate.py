@@ -132,6 +132,9 @@ def _is_control(path: str) -> bool:
 
 
 def _allowed(path: str, lot: dict[str, Any]) -> bool:
+    # `deny` wins over `allow`: a lot may open a folder and still keep one file of it shut.
+    if any(fnmatch.fnmatchcase(path, pat) for pat in lot.get("deny", ())):
+        return False
     return any(fnmatch.fnmatchcase(path, pat) for pat in lot.get("allow", ()))
 
 

@@ -789,7 +789,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
             # can miss solver mesh fields needed by RMSE(d) fixed-d refits.
             base_fallback_src = ""
             for src_name, cand in (
-                ("corridor_rmse_base_snapshot", self_any._corridor_rmse_base_snapshot),
+                ("corridor_rmse_base_snapshot", self._corridor_rmse_base_snapshot),
                 ("last_worker_result", self._last_worker_result),
                 ("last_result", self._last_result),
                 ("best_live_result", self._best_live_result),
@@ -818,7 +818,7 @@ class _CorridorWorkerMixin(_CorridorTabMixin):
                 rebuilt = None
             if isinstance(rebuilt, dict) and rebuilt.get("sigma_knots") is not None:
                 base = dict(rebuilt)
-                self._corridor_rmse_base_snapshot = dict(rebuilt)
+                self._corridor_rmse_base_snapshot: Any = dict(rebuilt)
                 if self.logger:
                     self.logger.info(
                         "GUI RMSE(d) regular grid | base snapshot auto-rebuilt (maxfun=%d, sigma_knots=%d)",

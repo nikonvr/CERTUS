@@ -513,7 +513,7 @@ class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
         def _on_dialog_finished(_result_code: int) -> None:
             dlg_ref = getattr(self, "_manual_knots_dialog", None)
             if dlg_ref is dlg:
-                cast("Any", self)._manual_knots_dialog = None
+                self._manual_knots_dialog: Any = None
             if self.logger:
                 self.logger.info("INDEX_SPLINE GUI: manual knots dialog closed")
 
@@ -568,7 +568,7 @@ class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
         dlg.stop_requested.connect(self._on_stop)
         dlg.delta_preview_requested.connect(_on_delta_preview)
         dlg.finished.connect(_on_dialog_finished)
-        cast("Any", self)._manual_knots_dialog = dlg
+        self._manual_knots_dialog = dlg
         dlg.clear_runtime_log()
         seed_d, seed_rmse = _runtime_metrics_from_result_dict(result)
         # Initialize per-K best tracking with the current solution at dialog open

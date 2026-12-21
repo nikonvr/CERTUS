@@ -179,6 +179,15 @@ def test_type_ignores_above_the_lot_ceiling_are_refused(repo: Path) -> None:
     assert _codes(repo) == ["type-ignore"]
 
 
+def test_the_pyqt_signal_convention_is_not_counted_against_the_ceiling(repo: Path) -> None:
+    """`pyqtSignal(...)  # type: ignore[call-arg]` is how certus/ already silences the PyQt6 stubs (63 sites)."""
+    body = "".join(f"s{i} = pyqtSignal(int)  # type: ignore[call-arg]\n" for i in range(4))
+    _commit(repo, "L1: signals", {"certus/ui/w.py": body})
+    assert _codes(repo) == []
+    _commit(repo, "L1: two more", {"certus/ui/v.py": "a: int = 'a'  # type: ignore[assignment]\nb: int = 'b'  # type: ignore[assignment]\n"})
+    assert _codes(repo) == ["type-ignore"]
+
+
 def test_a_subject_without_the_lot_prefix_is_refused(repo: Path) -> None:
     _commit(repo, "chore(top5): many things", {"certus/ui/w.py": "def f(x: int) -> int:\n    return x\n"})
     assert _codes(repo) == ["sujet"]

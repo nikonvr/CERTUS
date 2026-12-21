@@ -17,6 +17,60 @@ log = logging.getLogger("CERTUS")
 _LOG_PREFIX = "INDEX_SPLINE [CORRIDOR EXPLORE]"
 
 
+def _seed_gate_values(fit: dict[str, Any]) -> tuple[bool, Any, Any]:
+    """(has_seed_gate, rmse_seed_before_refit, rmse_refit_attempted) of a fit."""
+    rmse_seed_fit = fit.get("rmse_seed_before_refit")
+    rmse_refit_fit = fit.get("rmse_refit_attempted")
+    has_seed_gate = (
+        rmse_seed_fit is not None
+        and rmse_refit_fit is not None
+        and np.isfinite(float(rmse_seed_fit))
+        and np.isfinite(float(rmse_refit_fit))
+    )
+    return has_seed_gate, rmse_seed_fit, rmse_refit_fit
+
+
+def _walk_seed_gate(
+    *,
+    fit: dict[str, Any],
+    dir_lbl: str,
+    nsteps: int,
+    eval_count: int,
+    kept_count: int,
+    deltas: list[float],
+    maxfun_prof: int,
+    auto_escalated: bool,
+) -> tuple[int, int, int, bool]:
+    """Count the seed-gate outcome of a fit; double maxfun once if the gate saturates early.
+
+    ``deltas`` is appended in place. Returns (eval_count, kept_count, maxfun_prof, auto_escalated).
+    """
+    has_seed_gate, rmse_seed_fit, rmse_refit_fit = _seed_gate_values(fit)
+    if has_seed_gate:
+        eval_count += 1
+        if bool(fit.get("seed_kept_over_refit", False)):
+            kept_count += 1
+        deltas.append(float(rmse_refit_fit) - float(rmse_seed_fit))  # type: ignore[arg-type]
+
+    # P0.3 FIX: Auto-escalation if seed-gate saturating (>50% kept on first 3 evals)
+    if eval_count >= 3 and nsteps <= 5:
+        _kept_rate = float(kept_count) / float(eval_count)
+        if _kept_rate > 0.5 and not auto_escalated:
+            auto_escalated = True
+            _old_maxfun = maxfun_prof
+            maxfun_prof = int(maxfun_prof * 2.0)
+            log.warning(
+                "%s Walk %s: seed-gate saturation detected (%.0f%% kept). "
+                "Auto-escalating maxfun %d -> %d. Consider increasing polish budget or enabling refit_pure_spectral.",
+                _LOG_PREFIX,
+                dir_lbl,
+                100.0 * _kept_rate,
+                _old_maxfun,
+                maxfun_prof,
+            )
+    return eval_count, kept_count, maxfun_prof, auto_escalated
+
+
 def _walk_admissible(
     *,
     use_lr: bool,
@@ -51,10 +105,8 @@ def _walk_log_point(
     chi_v: float,
     chi2_min: float,
     rmse_opt: float,
-    has_seed_gate: bool,
-    rmse_seed_fit: Any,
-    rmse_refit_fit: Any,
 ) -> None:
+    has_seed_gate, rmse_seed_fit, rmse_refit_fit = _seed_gate_values(fit)
     if use_lr:
         log.info(
             "%s Walk %s: d=%.6f nm | chi2=%.8f | Deltachi2=%+.8f | RMSE=%.8f | nit=%d nfev=%d",

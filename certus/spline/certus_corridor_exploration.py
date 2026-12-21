@@ -48,6 +48,7 @@ from certus.spline.certus_corridor_walk_steps import (
     _walk_adapt_step,
     _walk_admissible,
     _walk_log_point,
+    _walk_seed_gate,
     _walk_spike_check,
     _walk_stop,
 )
@@ -220,36 +221,16 @@ def _corridor_profile_walk_side(
             break
 
         rm = float(fit["rmse"])
-        rmse_seed_fit = fit.get("rmse_seed_before_refit")
-        rmse_refit_fit = fit.get("rmse_refit_attempted")
-        has_seed_gate = (
-            rmse_seed_fit is not None
-            and rmse_refit_fit is not None
-            and np.isfinite(float(rmse_seed_fit))
-            and np.isfinite(float(rmse_refit_fit))
+        seed_gate_eval_count, seed_gate_kept_count, maxfun_prof, _auto_escalated = _walk_seed_gate(
+            fit=fit,
+            dir_lbl=dir_lbl,
+            nsteps=nsteps,
+            eval_count=seed_gate_eval_count,
+            kept_count=seed_gate_kept_count,
+            deltas=seed_gate_delta_refit_minus_seed,
+            maxfun_prof=maxfun_prof,
+            auto_escalated=_auto_escalated,
         )
-        if has_seed_gate:
-            seed_gate_eval_count += 1
-            if bool(fit.get("seed_kept_over_refit", False)):
-                seed_gate_kept_count += 1
-            seed_gate_delta_refit_minus_seed.append(float(rmse_refit_fit) - float(rmse_seed_fit))  # type: ignore[arg-type]
-
-        # P0.3 FIX: Auto-escalation if seed-gate saturating (>50% kept on first 3 evals)
-        if seed_gate_eval_count >= 3 and nsteps <= 5:
-            _kept_rate = float(seed_gate_kept_count) / float(seed_gate_eval_count)
-            if _kept_rate > 0.5 and not _auto_escalated:
-                _auto_escalated = True
-                _old_maxfun = maxfun_prof
-                maxfun_prof = int(maxfun_prof * 2.0)
-                log.warning(
-                    "%s Walk %s: seed-gate saturation detected (%.0f%% kept). "
-                    "Auto-escalating maxfun %d -> %d. Consider increasing polish budget or enabling refit_pure_spectral.",
-                    _LOG_PREFIX,
-                    dir_lbl,
-                    100.0 * _kept_rate,
-                    _old_maxfun,
-                    maxfun_prof,
-                )
 
         ok, y_v, chi_v = _walk_admissible(
             use_lr=use_lr,
@@ -269,9 +250,6 @@ def _corridor_profile_walk_side(
             chi_v=chi_v,
             chi2_min=chi2_min,
             rmse_opt=rmse_opt,
-            has_seed_gate=has_seed_gate,
-            rmse_seed_fit=rmse_seed_fit,
-            rmse_refit_fit=rmse_refit_fit,
         )
 
         fit_first = fit

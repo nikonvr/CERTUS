@@ -4,6 +4,7 @@ import json  # used by the configuration loading (_resolve_config_target_file); 
 import logging
 import os
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -267,7 +268,7 @@ class CertusMetalSingleApp(MetalBaseApp):
 
             self.logger.info(f"Loaded Data: {data.shape[1]} columns. Points: {len(data)}")
 
-        except (ValueError, NUMERICAL_FAULT_EXCEPTIONS) as e:
+        except (ValueError, *NUMERICAL_FAULT_EXCEPTIONS) as e:
             self.logger.error(f"Error parsing data: {e}")
 
             QMessageBox.warning(self, "Data Error", f"Could not parse data columns: {self.describe_error(e)}")
@@ -301,20 +302,20 @@ class CertusMetalSingleApp(MetalBaseApp):
 
         except FileNotFoundError:
             show_error(self, "file_not_found", path=filepath)
-            self.target_data = None
+            cast("Any", self).target_data = None
         except PermissionError:
             show_error(self, "file_permission", path=filepath)
-            self.target_data = None
+            cast("Any", self).target_data = None
         except pd.errors.EmptyDataError:
             show_error(self, "file_empty", path=filepath)
-            self.target_data = None
+            cast("Any", self).target_data = None
         except ValueError as e:
             title, details, suggestion = get_error_message("file_format", path=filepath)
             QMessageBox.critical(self, title, f"{details}\n\nCause: {self.describe_error(e)}\n\nWhat to do: {suggestion}")
-            self.target_data = None
+            cast("Any", self).target_data = None
         except NUMERICAL_FAULT_EXCEPTIONS as e:
             show_error(self, "generic_error", details=str(e))
-            self.target_data = None
+            cast("Any", self).target_data = None
         return False
 
     def _resolve_target_filepath(self, filepath):
@@ -504,7 +505,7 @@ class CertusMetalSingleApp(MetalBaseApp):
     def _build_single_optimization_params(self) -> dict:
         """Build validated optimization parameters for the SINGLE workflow."""
 
-        params: dict[str, float | int | str | np.ndarray] = {}
+        params: dict[str, Any] = {}
 
         raw_knots = int(self.widgets["num_knots"].text())
         if raw_knots > 5:
@@ -674,7 +675,7 @@ class CertusMetalSingleApp(MetalBaseApp):
 
         # Thread-safe params access via cache
 
-        p = self._last_worker_params
+        p: Any = self._last_worker_params
 
         if p is None:
             return
@@ -695,16 +696,17 @@ class CertusMetalSingleApp(MetalBaseApp):
 
         self.widgets["live_MSE"].setText(f"{rmse_val:.4e}")
 
-        if not hasattr(self, "rmse_data") or not isinstance(self.rmse_data, dict):
-            self.rmse_data = {"iterations": [], "rmse": []}
+        self_any: Any = self
+        if not hasattr(self, "rmse_data") or not isinstance(self_any.rmse_data, dict):
+            self_any.rmse_data = {"iterations": [], "rmse": []}
         else:
-            self.rmse_data.setdefault("iterations", [])
-            self.rmse_data.setdefault("rmse", [])
-            self.rmse_data.pop("errors", None)
+            self_any.rmse_data.setdefault("iterations", [])
+            self_any.rmse_data.setdefault("rmse", [])
+            self_any.rmse_data.pop("errors", None)
 
-        iteration = int(data.get("iteration", len(self.rmse_data["iterations"])))
-        if final and self.rmse_data["iterations"] and iteration <= self.rmse_data["iterations"][-1]:
-            iteration = self.rmse_data["iterations"][-1] + 1
+        iteration = int(data.get("iteration", len(self_any.rmse_data["iterations"])))
+        if final and self_any.rmse_data["iterations"] and iteration <= self_any.rmse_data["iterations"][-1]:
+            iteration = self_any.rmse_data["iterations"][-1] + 1
 
         self.rmse_data["iterations"].append(iteration)
         self.rmse_data["rmse"].append(rmse_val)
@@ -947,7 +949,7 @@ class CertusMetalSingleApp(MetalBaseApp):
             self.status_label.setText(f"Reports saved — {base_name}")
 
     def _build_export_spectra_dataframe(self, xk) -> pd.DataFrame:
-        p = self._last_worker_params
+        p: Any = self._last_worker_params
         l_array = p["target_lambda"]
         target_r = p["target_r"]
         num_knots = p["num_knots"]
@@ -1010,7 +1012,7 @@ class CertusMetalSingleApp(MetalBaseApp):
         try:
             p = {k: v.text() for k, v in self.widgets.items() if isinstance(v, QLineEdit)}
 
-            params = {k: float(v) for k, v in p.items() if k not in ["excel_filename"]}
+            params: dict[str, Any] = {k: float(v) for k, v in p.items() if k not in ["excel_filename"]}
 
             params["num_knots"] = int(p["num_knots"])
 

@@ -7,7 +7,6 @@ cluttering the main application logic.
 """
 
 import functools
-import functools
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, cast
 
 from PyQt6.QtCore import Qt

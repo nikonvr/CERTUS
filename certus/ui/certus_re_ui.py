@@ -297,87 +297,7 @@ class CertusREResultsDialog(QDialog):
                 if item:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        _knot_default = re_knots_wavelengths(RE_SPLINE_NODE2_DEFAULT_NM)
-
-        _knot_display = np.asarray(results[0].get("re_knots_nm", _knot_default), dtype=float)
-
-        _nk = RE_SPLINE_N_KNOTS
-
-        for k in range(_nk):
-            row_idx = n + k
-
-            wl_k = float(_knot_display[k]) if k < len(_knot_display) else float(_knot_default[k])
-
-            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
-
-            label_item = QTableWidgetItem(f"DeltaRe(H) @ {wl_k:.0f} nm")
-
-            label_item.setForeground(QColor("#60a5fa"))
-
-            self.tbl.setItem(row_idx, 1, label_item)
-
-            self.tbl.setItem(row_idx, 2, QTableWidgetItem("0"))
-
-            for j, r in enumerate(results):
-                dh = r.get("re_dH_knots", [0.0] * _nk)
-
-                val = float(dh[k]) if k < len(dh) else 0.0
-
-                col_fin = 3 + 2 * j
-
-                col_d = 4 + 2 * j
-
-                val_item = QTableWidgetItem(f"{val:+.5f}")
-
-                val_item.setForeground(QColor("#60a5fa"))
-
-                self.tbl.setItem(row_idx, col_fin, val_item)
-
-                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
-
-            for col in range(self.n_cols):
-                item = self.tbl.item(row_idx, col)
-
-                if item:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        for k in range(_nk):
-            row_idx = n + _nk + k
-
-            wl_k = float(_knot_display[k]) if k < len(_knot_display) else float(_knot_default[k])
-
-            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
-
-            label_item = QTableWidgetItem(f"DeltaRe(L) @ {wl_k:.0f} nm")
-
-            label_item.setForeground(QColor("#34d399"))
-
-            self.tbl.setItem(row_idx, 1, label_item)
-
-            self.tbl.setItem(row_idx, 2, QTableWidgetItem("0"))
-
-            for j, r in enumerate(results):
-                dl = r.get("re_dL_knots", [0.0] * _nk)
-
-                val = float(dl[k]) if k < len(dl) else 0.0
-
-                col_fin = 3 + 2 * j
-
-                col_d = 4 + 2 * j
-
-                val_item = QTableWidgetItem(f"{val:+.5f}")
-
-                val_item.setForeground(QColor("#34d399"))
-
-                self.tbl.setItem(row_idx, col_fin, val_item)
-
-                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
-
-            for col in range(self.n_cols):
-                item = self.tbl.item(row_idx, col)
-
-                if item:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._populate_spline_rows(results, n)
 
         if _n_rmse_rows:
 
@@ -496,6 +416,89 @@ class CertusREResultsDialog(QDialog):
         self.activateWindow()
 
         self.exec()
+
+    def _populate_spline_rows(self, results: list, n: int) -> None:
+        _knot_default = re_knots_wavelengths(RE_SPLINE_NODE2_DEFAULT_NM)
+
+        _knot_display = np.asarray(results[0].get("re_knots_nm", _knot_default), dtype=float)
+
+        _nk = RE_SPLINE_N_KNOTS
+
+        for k in range(_nk):
+            row_idx = n + k
+
+            wl_k = float(_knot_display[k]) if k < len(_knot_display) else float(_knot_default[k])
+
+            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
+
+            label_item = QTableWidgetItem(f"DeltaRe(H) @ {wl_k:.0f} nm")
+
+            label_item.setForeground(QColor("#60a5fa"))
+
+            self.tbl.setItem(row_idx, 1, label_item)
+
+            self.tbl.setItem(row_idx, 2, QTableWidgetItem("0"))
+
+            for j, r in enumerate(results):
+                dh = r.get("re_dH_knots", [0.0] * _nk)
+
+                val = float(dh[k]) if k < len(dh) else 0.0
+
+                col_fin = 3 + 2 * j
+
+                col_d = 4 + 2 * j
+
+                val_item = QTableWidgetItem(f"{val:+.5f}")
+
+                val_item.setForeground(QColor("#60a5fa"))
+
+                self.tbl.setItem(row_idx, col_fin, val_item)
+
+                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
+
+            for col in range(self.n_cols):
+                item = self.tbl.item(row_idx, col)
+
+                if item:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        for k in range(_nk):
+            row_idx = n + _nk + k
+
+            wl_k = float(_knot_display[k]) if k < len(_knot_display) else float(_knot_default[k])
+
+            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
+
+            label_item = QTableWidgetItem(f"DeltaRe(L) @ {wl_k:.0f} nm")
+
+            label_item.setForeground(QColor("#34d399"))
+
+            self.tbl.setItem(row_idx, 1, label_item)
+
+            self.tbl.setItem(row_idx, 2, QTableWidgetItem("0"))
+
+            for j, r in enumerate(results):
+                dl = r.get("re_dL_knots", [0.0] * _nk)
+
+                val = float(dl[k]) if k < len(dl) else 0.0
+
+                col_fin = 3 + 2 * j
+
+                col_d = 4 + 2 * j
+
+                val_item = QTableWidgetItem(f"{val:+.5f}")
+
+                val_item.setForeground(QColor("#34d399"))
+
+                self.tbl.setItem(row_idx, col_fin, val_item)
+
+                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
+
+            for col in range(self.n_cols):
+                item = self.tbl.item(row_idx, col)
+
+                if item:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
 
     def _append_sigma_column(self, results: list) -> None:
         """A last column with one sigma per layer of the retained run (certus_re port, see certus_re_uncertainty), from

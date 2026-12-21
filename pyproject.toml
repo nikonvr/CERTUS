@@ -224,7 +224,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_metal_base_app\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_metal_single_gui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_plot\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_re_excel_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_mixins_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_plots_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_strat_table_ui\\.py$",

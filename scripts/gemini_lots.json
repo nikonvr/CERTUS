@@ -1,0 +1,54 @@
+{
+  "_commentaire": "Listes blanches des lots confies a un agent executant (plan CERTUS-reports/plan_gemini_2026-12-21/PLAN_GEMINI.md). Lu par scripts/gemini_gate.py. Les paquets de calcul (G2) et les fichiers de controle (G4) restent fermes quoi que dise un lot. Motifs fnmatch sur le chemin POSIX ; '*' traverse les dossiers.",
+  "L1": {
+    "titre": "Typage mypy de l'UI",
+    "allow": ["certus/ui/*.py", "pyproject.toml", "tests/ui/test_*.py", "tests/unit/test_*mypy*.py"],
+    "pyproject_exclude_only": true,
+    "max_type_ignores": 5
+  },
+  "L2": {
+    "titre": "Couleurs en dur vers CertusTheme",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py", "tests/unit/test_*colo*.py"]
+  },
+  "L3": {
+    "titre": "Accessibilite",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py", "tests/ui/*_reference.json"]
+  },
+  "L4": {
+    "titre": "Langue unique de l'interface",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py"]
+  },
+  "L5": {
+    "titre": "Erreurs : ni silence ni modale inutile",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py", "tests/unit/test_*.py"]
+  },
+  "L6": {
+    "titre": "Progression et arret homogenes",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py"]
+  },
+  "L7": {
+    "titre": "Documentation hors connexion",
+    "allow": ["pages/*.html", "pages/assets/*", "scripts/render_pages_*.py", "tests/unit/test_*pages*.py"]
+  },
+  "L8": {
+    "titre": "Densite et haute resolution",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py"]
+  },
+  "L9": {
+    "titre": "Dette des grands fichiers UI",
+    "allow": ["certus/ui/*.py", "tests/architecture_debt.json", "tests/ui/test_*.py", "tests/unit/test_*.py"],
+    "moves": true
+  },
+  "L10": {
+    "titre": "Coherence des parcours",
+    "allow": ["certus/ui/*.py", "CERTUS_*.py", "tests/ui/test_*.py"]
+  },
+  "L11": {
+    "titre": "Documentation d'API, construite en local",
+    "allow": ["mkdocs.yml", "docs_api/*", "tests/unit/test_*api_docs*.py"]
+  },
+  "L12": {
+    "titre": "Empaquetage a blanc",
+    "allow": ["scripts/smoke/*", "tests/unit/test_*packag*.py"]
+  }
+}

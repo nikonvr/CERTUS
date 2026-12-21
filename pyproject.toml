@@ -188,8 +188,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_data\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_gen\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_interval\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_rmse_plot\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_worker\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_eventsextras_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_execution\\.py$",

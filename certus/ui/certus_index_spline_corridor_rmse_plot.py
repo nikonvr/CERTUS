@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -17,8 +17,13 @@ from certus.ui.certus_index_spline_corridor_ui import CertusTheme
 
 logger = logging.getLogger("CERTUS_INDEX_SPLINE")
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorRmsePlotMixin:
+
+class _CorridorRmsePlotMixin(_IndexSplineHost):
     """The drawing of the RMSE(d) tab. A slice of the window: `_PlotMixin` inherits it; what it reads on the window is declared in certus_index_spline_corridor_host.py."""
 
     def _plot_rmse_data_scatter(self, src: dict, ctx: Any) -> None:
@@ -588,8 +593,9 @@ class _CorridorRmsePlotMixin:
                 except (ValueError, TypeError, AttributeError):
                     logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
         if _int_ok:
-            _d_int_lo = float(_int_nm[0])
-            _d_int_hi = float(_int_nm[1])
+            _int_pair = cast("tuple[float, float]", _int_nm)
+            _d_int_lo = float(_int_pair[0])
+            _d_int_hi = float(_int_pair[1])
             _pen_int = pg.mkPen("#ff8c00", width=3, style=Qt.PenStyle.SolidLine)
             _line_int_lo = pg.InfiniteLine(pos=_d_int_lo, angle=90, movable=False, pen=_pen_int)
             _line_int_hi = pg.InfiniteLine(pos=_d_int_hi, angle=90, movable=False, pen=_pen_int)
@@ -622,9 +628,11 @@ class _CorridorRmsePlotMixin:
             _label_hi.setPos(_d_int_hi, _r_label)
             self.plot_corridor_rmse_d.addItem(_label_lo)
             self.plot_corridor_rmse_d.addItem(_label_hi)
-            self._corridor_rmse_smart_interval = (_d_int_lo, _d_int_hi)
+            self_any: Any = self
+            self_any._corridor_rmse_smart_interval = (_d_int_lo, _d_int_hi)
         else:
-            self._corridor_rmse_smart_interval = None
+            self_any = self
+            self_any._corridor_rmse_smart_interval = None
 
         # --- Local robust interval (user-configurable) ---
         if rb_ok:

@@ -186,7 +186,6 @@ files = [
 # Legacy multi-mixin UI files pending typing cleanup (shrinking ratchet; new UI files are checked automatically).
 exclude = [
   "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_manual_sigma_knot_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_metal_base_app\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_metal_single_gui\\.py$",

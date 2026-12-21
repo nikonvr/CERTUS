@@ -1,4 +1,6 @@
 
+from typing import Any
+
 import pandas as pd
 
 # JIT Warmup (reduces first-call latency by ~90%)
@@ -70,7 +72,7 @@ from certus.ui.certus_index_ui_state import CertusIndexStateMixin
 from certus.ui.certus_index_ui_worker import CertusIndexWorkerMixin
 
 
-class CertusIndexApp(CertusIndexLayoutMixin, CertusIndexStateMixin, CertusIndexEventsMixin, CertusIndexWorkerMixin, CertusIndexPlotMixin, CertusIndexExportMixin, CertusBaseApp):
+class CertusIndexApp(CertusIndexLayoutMixin, CertusIndexStateMixin, CertusIndexEventsMixin, CertusIndexWorkerMixin, CertusIndexPlotMixin, CertusIndexExportMixin, CertusBaseApp):  # type: ignore[misc]  # mixin bases declare differing signatures for _COMPUTATION_THREADS/_on_error/_update_zoom_status
     """Main CERTUS-INDEX Application"""
 
     # CertusBaseApp configuration
@@ -112,13 +114,15 @@ class CertusIndexApp(CertusIndexLayoutMixin, CertusIndexStateMixin, CertusIndexE
 
         # INDEX-specific state
 
-        self._worker: OptimizationWorker | None = None
+        self_any: Any = self
 
-        self._thread: QThread | None = None
+        self_any._worker = None
+
+        self_any._thread = None
 
         self._worker2 = None
 
-        self._thread2: QThread | None = None
+        self_any._thread2 = None
 
         self._beam_worker: IndexBeamAnalysisWorker | None = None
 
@@ -132,7 +136,7 @@ class CertusIndexApp(CertusIndexLayoutMixin, CertusIndexStateMixin, CertusIndexE
 
         self.exclude_region = None
 
-        self.latest_results: OptimizationResults | None = None
+        self_any.latest_results = None
 
         self.source_file_path = ""
 

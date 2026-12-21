@@ -138,6 +138,115 @@ def _handle_manual_delta_preview(host: Any, dlg: ManualSigmaKnotDialog, delta_ns
     host._refresh_manual_dialog_preview(dlg, host._manual_postprocess_seed_result())
 
 
+def _handle_manual_auto_clean(
+    host: Any,
+    dlg: ManualSigmaKnotDialog,
+    tolerance: float,
+    force_clean: bool = False,
+) -> None:
+    # NaN = signal "read value from GUI widget".
+    try:
+        _tol_in = float(tolerance)
+    except (TypeError, ValueError):
+        _tol_in = float("nan")
+    if not np.isfinite(_tol_in):
+        if hasattr(host, "sp_auto_clean_tol"):
+            tolerance = float(host.sp_auto_clean_tol.value())
+        else:
+            tolerance = 5.0e-5
+    if host._worker_role not in ("idle",):
+        if host.logger:
+            host.logger.warning(
+                "INDEX_SPLINE GUI: auto_clean refused because worker busy | role=%s",
+                str(host._worker_role),
+            )
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.append_runtime_log(
+                "Launch refused: an optimization is already in progress."
+            )
+        notify(
+            cast("Any", host),
+            "Manual knots",
+            "An optimization is already in progress. Wait for it to finish before restarting.",
+        )
+        return
+    seed_current = host._manual_postprocess_seed_result()
+    if not isinstance(seed_current, dict):
+        if host.logger:
+            host.logger.warning("INDEX_SPLINE GUI: auto_clean refused because no usable seed result")
+        notify(
+            cast("Any", host),
+            "Advanced clean",
+            "No usable current result to start cleaning.",
+        )
+        return
+    if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+        host._manual_knots_dialog.clear_runtime_log()
+        if force_clean:
+            host._manual_knots_dialog.set_runtime_progress(0.0, "Starting force clean...")
+        else:
+            host._manual_knots_dialog.set_runtime_progress(0.0, "Starting clean...")
+        d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
+        host._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
+        if force_clean:
+            host._manual_knots_dialog.append_runtime_log("Force clean: removing least penalizing knot...")
+        else:
+            host._manual_knots_dialog.append_runtime_log(f"Advanced iterative clean (tolerance: +{tolerance})...")
+    selected_lambda_knots_nm = dlg.selected_lambda_knots()
+    delta_ns = dlg.substrate_delta_ns()
+    if host.logger:
+        host.logger.info(
+            "INDEX_SPLINE GUI: launching auto_clean | tolerance=+%.5f | seed_rmse=%.8f | seed_d=%.4f | K_selected=%d | delta_ns=%+.6f | force_clean=%s",
+            float(tolerance),
+            float(_rmse_from_result_dict(seed_current)),
+            float(seed_current.get("d_nm", float("nan"))),
+            len(selected_lambda_knots_nm),
+            float(delta_ns),
+            str(force_clean),
+        )
+    host._start_manual_auto_clean_worker(seed_current, selected_lambda_knots_nm, float(delta_ns), tolerance, force_clean=force_clean)
+
+
+def _handle_manual_auto_add_one(host: Any, dlg: ManualSigmaKnotDialog) -> None:
+    if host._worker_role not in ("idle",):
+        if host.logger:
+            host.logger.warning(
+                "INDEX_SPLINE GUI: auto_add_one refused because worker busy | role=%s",
+                str(host._worker_role),
+            )
+        if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+            host._manual_knots_dialog.append_runtime_log(
+                "Launch refused: an optimization is already in progress."
+            )
+        notify(
+            cast("Any", host),
+            "Manual knots",
+            "An optimization is already in progress. Wait for it to finish before restarting.",
+        )
+        return
+    seed_current = host._manual_postprocess_seed_result()
+    if not isinstance(seed_current, dict):
+        if host.logger:
+            host.logger.warning("INDEX_SPLINE GUI: auto_add_one refused because no usable seed result")
+        notify(
+            cast("Any", host),
+            "Auto add one",
+            "No usable current result to start auto insertion.",
+        )
+        return
+    if isinstance(getattr(host, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
+        host._manual_knots_dialog.clear_runtime_log()
+        host._manual_knots_dialog.set_runtime_progress(0.0, "Starting auto add one...")
+        d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
+        host._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
+        host._manual_knots_dialog.append_runtime_log(
+            "Auto add one: testing all mid-gap insertion candidates..."
+        )
+    selected_lambda_knots_nm = dlg.selected_lambda_knots()
+    delta_ns = dlg.substrate_delta_ns()
+    host._start_manual_auto_add_one_worker(seed_current, selected_lambda_knots_nm, float(delta_ns))
+
+
 class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
     """CertusIndexSplineManualMeshMixin."""
 
@@ -378,106 +487,10 @@ class CertusIndexSplineManualMeshMixin(_IndexSplineHost):
             _handle_manual_delta_preview(self, dlg, delta_ns)
 
         def _on_auto_clean(tolerance: float, force_clean: bool = False, *_args: object) -> None:
-            # NaN = signal "read value from GUI widget".
-            try:
-                _tol_in = float(tolerance)
-            except (TypeError, ValueError):
-                _tol_in = float("nan")
-            if not np.isfinite(_tol_in):
-                if hasattr(self, "sp_auto_clean_tol"):
-                    tolerance = float(self.sp_auto_clean_tol.value())
-                else:
-                    tolerance = 5.0e-5
-            if self._worker_role not in ("idle",):
-                if self.logger:
-                    self.logger.warning(
-                        "INDEX_SPLINE GUI: auto_clean refused because worker busy | role=%s",
-                        str(self._worker_role),
-                    )
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.append_runtime_log(
-                        "Launch refused: an optimization is already in progress."
-                    )
-                notify(
-                    cast("Any", self),
-                    "Manual knots",
-                    "An optimization is already in progress. Wait for it to finish before restarting.",
-                )
-                return
-            seed_current = self._manual_postprocess_seed_result()
-            if not isinstance(seed_current, dict):
-                if self.logger:
-                    self.logger.warning("INDEX_SPLINE GUI: auto_clean refused because no usable seed result")
-                notify(
-                    cast("Any", self),
-                    "Advanced clean",
-                    "No usable current result to start cleaning.",
-                )
-                return
-            if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                self._manual_knots_dialog.clear_runtime_log()
-                if force_clean:
-                    self._manual_knots_dialog.set_runtime_progress(0.0, "Starting force clean...")
-                else:
-                    self._manual_knots_dialog.set_runtime_progress(0.0, "Starting clean...")
-                d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
-                self._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
-                if force_clean:
-                    self._manual_knots_dialog.append_runtime_log("Force clean: removing least penalizing knot...")
-                else:
-                    self._manual_knots_dialog.append_runtime_log(f"Advanced iterative clean (tolerance: +{tolerance})...")
-            selected_lambda_knots_nm = dlg.selected_lambda_knots()
-            delta_ns = dlg.substrate_delta_ns()
-            if self.logger:
-                self.logger.info(
-                    "INDEX_SPLINE GUI: launching auto_clean | tolerance=+%.5f | seed_rmse=%.8f | seed_d=%.4f | K_selected=%d | delta_ns=%+.6f | force_clean=%s",
-                    float(tolerance),
-                    float(_rmse_from_result_dict(seed_current)),
-                    float(seed_current.get("d_nm", float("nan"))),
-                    len(selected_lambda_knots_nm),
-                    float(delta_ns),
-                    str(force_clean),
-                )
-            self._start_manual_auto_clean_worker(seed_current, selected_lambda_knots_nm, float(delta_ns), tolerance, force_clean=force_clean)
+            _handle_manual_auto_clean(self, dlg, tolerance, force_clean=force_clean)
 
         def _on_auto_add_one() -> None:
-            if self._worker_role not in ("idle",):
-                if self.logger:
-                    self.logger.warning(
-                        "INDEX_SPLINE GUI: auto_add_one refused because worker busy | role=%s",
-                        str(self._worker_role),
-                    )
-                if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                    self._manual_knots_dialog.append_runtime_log(
-                        "Launch refused: an optimization is already in progress."
-                    )
-                notify(
-                    cast("Any", self),
-                    "Manual knots",
-                    "An optimization is already in progress. Wait for it to finish before restarting.",
-                )
-                return
-            seed_current = self._manual_postprocess_seed_result()
-            if not isinstance(seed_current, dict):
-                if self.logger:
-                    self.logger.warning("INDEX_SPLINE GUI: auto_add_one refused because no usable seed result")
-                notify(
-                    cast("Any", self),
-                    "Auto add one",
-                    "No usable current result to start auto insertion.",
-                )
-                return
-            if isinstance(getattr(self, "_manual_knots_dialog", None), ManualSigmaKnotDialog):
-                self._manual_knots_dialog.clear_runtime_log()
-                self._manual_knots_dialog.set_runtime_progress(0.0, "Starting auto add one...")
-                d_seed, rmse_seed = _runtime_metrics_from_result_dict(seed_current)
-                self._manual_knots_dialog.set_runtime_metrics(d_seed, rmse_seed)
-                self._manual_knots_dialog.append_runtime_log(
-                    "Auto add one: testing all mid-gap insertion candidates..."
-                )
-            selected_lambda_knots_nm = dlg.selected_lambda_knots()
-            delta_ns = dlg.substrate_delta_ns()
-            self._start_manual_auto_add_one_worker(seed_current, selected_lambda_knots_nm, float(delta_ns))
+            _handle_manual_auto_add_one(self, dlg)
 
 
         def _on_recall_best() -> None:

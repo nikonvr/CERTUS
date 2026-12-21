@@ -1,0 +1,4 @@
+{
+  "ratio_false_default_label": {"after_L0":"-7.0","after_lbl_k0":"9.1e-04","after_state_L0":"-7.0","init_recalc_calls":[true],"total_recalc_count":1,"y_labels":["Transmittance"]},
+  "ratio_true_and_k_slider": {"after_L0":"-6.85","after_lbl_k0":"1.1e-03","after_state_L0":"-6.85","init_recalc_calls":[true],"total_recalc_count":2,"y_labels":["Ratio T/T_sub"]}
+}

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 
@@ -16,6 +17,11 @@ from certus.ui.certus_index_spline_common import (
     SIO2_DEFAULT_RMSE_FIT_LAMBDA_LO_NM,
 )
 from certus.utils.certus_qsettings import certus_settings
+
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
 # The fit settings an INDEX SPLINE configuration saves and loads back, in the order they are loaded; the fit window
 # of the RMSE (rmse_fit_lambda_*) is held by the window, not by a widget, and is saved beside them.
@@ -58,7 +64,7 @@ INDEX_SPLINE_CONFIG_OUTSIDE_TABLE = {
 }
 
 
-class CertusIndexSplineStateMixin:
+class CertusIndexSplineStateMixin(_IndexSplineHost):
     _COMPUTATION_THREADS = ("_worker",)
     """CertusIndexSplineStateMixin."""
 
@@ -121,9 +127,10 @@ class CertusIndexSplineStateMixin:
 
         self._rmse_fit_lambda_hi = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
 
-        self._rmse_fit_lambda_lo_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_LO_NM)
+        self_any: Any = self
+        self_any._rmse_fit_lambda_lo_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_LO_NM)
 
-        self._rmse_fit_lambda_hi_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
+        self_any._rmse_fit_lambda_hi_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
 
         self._remove_rmse_fit_region_overlay()
 
@@ -133,7 +140,7 @@ class CertusIndexSplineStateMixin:
 
         self._corridor_rmse_manual_hi = float("nan")
 
-        self.sp_pg_iter.setValue(int(SPLINE_PERF_PRESETS.get("fast", {}).get("pglobal_max_iter", 35)))
+        self.sp_pg_iter.setValue(int(cast("Any", SPLINE_PERF_PRESETS.get("fast", {}).get("pglobal_max_iter", 35))))
 
         self.cb_profilee.setCurrentIndex(0)
 
@@ -210,10 +217,10 @@ class CertusIndexSplineStateMixin:
         self._corridor_rmse_parab_export = None
         self._corridor_rmse_robust_export = None
         self._corridor_rmse_requested_grid = np.array([])
-        self._corridor_k_crosshair_lam = []
-        self._corridor_k_crosshair_nom = []
-        self._corridor_k_crosshair_lo = []
-        self._corridor_k_crosshair_hi = []
+        self._corridor_k_crosshair_lam: list[Any] = []
+        self._corridor_k_crosshair_nom: list[Any] = []
+        self._corridor_k_crosshair_lo: list[Any] = []
+        self._corridor_k_crosshair_hi: list[Any] = []
 
         if hasattr(self, "lbl_corridor_rmse_summary"):
             self.lbl_corridor_rmse_summary.setText("No corridor RMSE profile available yet.")
@@ -235,7 +242,7 @@ class CertusIndexSplineStateMixin:
         if not self.confirm_close_during_run(event):  # D41: ask before the workers below are stopped
             return
         prev_stop = getattr(self, "_stop_event", None)
-        if getattr(prev_stop, "set", None) is not None:
+        if prev_stop is not None and getattr(prev_stop, "set", None) is not None:
             prev_stop.set()
 
         try:
@@ -262,4 +269,4 @@ class CertusIndexSplineStateMixin:
 
         self._cleanup_thread()
 
-        super().closeEvent(event)
+        cast("Any", super()).closeEvent(event)

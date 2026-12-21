@@ -44,7 +44,7 @@ from certus.workers.certus_strat_workers import _resolve_strat_indices_db_path
 from certus_physics import MaterialDatabase
 
 
-class CertusStratApp(
+class CertusStratApp(  # type: ignore[misc]  # WARMUP_FAULTS is Exception vs base tuple of exception types
     CertusWindowSpyMixin,
     CertusStratLayoutMixin,
     CertusStratStateMixin,
@@ -60,7 +60,7 @@ class CertusStratApp(
     # CertusBaseApp configuration
 
     APP_NAME = "CERTUS-STRAT"
-    _SESSION_FILE_LOADER = "load_configuration"  # its session goes through a file (U12 A)
+    _SESSION_FILE_LOADER: Any = "load_configuration"  # its session goes through a file (U12 A)
 
     APP_TITLE = "Predictive Monitoring Strategy"
 
@@ -81,7 +81,7 @@ class CertusStratApp(
         self._plot_cache = PlotCache()
         self._cache_lock = threading.Lock()
 
-        self._rendering_plots = set()
+        self._rendering_plots: set[Any] = set()
 
         self._active_render_thread = None
 
@@ -123,7 +123,7 @@ class CertusStratApp(
 
         self.material_list = list(self.materials_db.data.keys()) if self.materials_db.data else []
 
-        self.opti_results: dict[str, Any] | None = None
+        self.opti_results: Any = None
 
         self.undo_stack = deque(maxlen=5)
 

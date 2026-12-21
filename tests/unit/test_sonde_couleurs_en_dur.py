@@ -33,3 +33,12 @@ def test_a_pen_style_keyword_is_a_trace_not_markup() -> None:
     # `style=` is an HTML attribute only when a quoted value follows it.
     assert sonde._classe('pen = pg.mkPen("#a855f7", width=2, style=Qt.PenStyle.DashLine)', False) == "trace"
     assert sonde._classe("label = \"<b style='color: #123456'>n</b>\"", False) == "html"
+
+
+def test_a_sheet_colour_is_a_declaration_not_a_word() -> None:
+    # A key, a variable name or a type annotation holding the word is not a style sheet.
+    assert sonde._classe('    "background": getattr(CertusTheme, "SURFACE", "#ffffff"),', False) == "indetermine"
+    assert sonde._classe('    border_color = "#334155" if dark_mode else "#cbd5e1"', False) == "indetermine"
+    assert sonde._classe('    color: Any = "#1e3a8a",', False) == "indetermine"
+    assert sonde._classe('    "#split::handle { background-color: #7a8798; }"', False) == "qss"
+    assert sonde._classe("    background: qlineargradient(stop:0 {primary}, stop:1 #2563eb);", False) == "qss"

@@ -21,15 +21,17 @@ from certus.spline.certus_corridor_config import (
     x_slice_n_to_physical_nodes,
 )
 from certus.spline.certus_corridor_logger import _log_coaching_bootstrap_outcome
+from certus.spline.certus_corridor_manual_grid_breakpoints import (
+    _manual_grid_side_breakpoint,
+    _ManualGridBreakpoints,
+)
 from certus.spline.certus_corridor_orchestrator_utils import (
     _best_fit_at_d,
     _build_emergency_fit_record,
-    _detect_breakpoint,
     _generate_iso_phase_seed,
     _package_profile_grid_result,
     _profile_manual_grid_coverage_audit,
     _profile_p0_suspects,
-    _run_global_opt_from_breakpoint,
     _theoretical_TR_from_base_result,
 )
 from certus.spline.certus_corridor_utils import (
@@ -1180,26 +1182,7 @@ def compute_regular_grid_rmse_profile(
 
     step_ref = float(max(step_ref, 1e-4))
 
-    side_last_rmse: dict[int, float] = {+1: float("nan"), -1: float("nan")}
-
-
-    side_recent_rmse: dict[int, list[float]] = {+1: [], -1: []}
-
-    side_recent_d: dict[int, list[float]] = {+1: [], -1: []}
-
-    side_last_break_index: dict[int, int] = {+1: -10_000_000, -1: -10_000_000}
-
     branch_events: list[dict[str, float]] = []
-
-    global_opt_events: list[dict[str, float]] = []
-
-    n_branch_trigger = 0
-
-    n_branch_extra_points = 0
-
-    n_global_opt_runs = 0
-
-    n_global_opt_improved = 0
 
     max_branch_events = 6
 
@@ -1226,8 +1209,6 @@ def compute_regular_grid_rmse_profile(
     rmse_abs_ref = float(min([v for v in rmse_abs_candidates if np.isfinite(v)], default=float("nan")))
     # Baseline nominal RMSE (before any global-opt update) to compare against the discrete grid minimum.
     rmse_nominal_baseline_for_grid = float(rmse_abs_ref)
-    best_global_result: dict[str, Any] | None = None
-    best_global_rmse = float("nan")
 
     abs_best_seen_rmse = float("inf")
 
@@ -1237,6 +1218,22 @@ def compute_regular_grid_rmse_profile(
     min_gain_rel_prevn = 5e-4
     min_gain_abs_parab = 2e-6
     min_breakpoint_spacing_points = max(6, int(lookback_points))
+
+    brk = _ManualGridBreakpoints(
+        cfg=cfg,
+        sk=sk,
+        k=k,
+        base_eff=base_eff,
+        lookback_points=lookback_points,
+        min_gain_abs_prevn=min_gain_abs_prevn,
+        min_gain_rel_prevn=min_gain_rel_prevn,
+        min_gain_abs_parab=min_gain_abs_parab,
+        min_breakpoint_spacing_points=min_breakpoint_spacing_points,
+        max_branch_events=max_branch_events,
+        maxfun_global=int(max(300, maxfun_polish, maxfun, maxfun_base)),
+        rmse_abs_ref=rmse_abs_ref,
+        branch_events=branch_events,
+    )
 
     log.info(
         "%s manual RMSE(d) grid budgets | base_maxfun=%d | point_maxfun=%d | polish_maxfun=%d | break_lookback=%d | explore_bounds=[%.6f, %.6f] nm",
@@ -1329,219 +1326,21 @@ def compute_regular_grid_rmse_profile(
         ctx._emit_live(float(d_t), float(step_i + 1) / float(max(1, n_tot)))
 
         if side != 0:
-            rm_now = float(fit.get("rmse", float("nan")))
-
-            (
-                is_break,
-                gain_abs,
-                gain_rel,
-                abs_thr,
-                rel_thr,
-                trigger_prev5,
-                best_prev5,
-                gain_vs_prev5,
-                trigger_parabola,
-                parab_pred,
-                parab_gain,
-                parab_thr,
-            ) = _detect_breakpoint(
-                side,
-                float(d_t),
-                rm_now,
-                side_last_rmse,
-                side_recent_rmse,
-                side_recent_d,
-                lookback_points,
-                float(min_gain_abs_prevn),
-                float(min_gain_rel_prevn),
-                float(min_gain_abs_parab),
+            x_seed_rev_end = _manual_grid_side_breakpoint(
+                brk,
+                ctx,
+                side=int(side),
+                ji=int(ji),
+                step_i=int(step_i),
+                d_t=float(d_t),
+                fit=fit,
+                x_seed_new=x_seed_new,
             )
-
-            if bool(is_break):
-                if int(abs(int(ji) - int(side_last_break_index.get(side, -10_000_000)))) < int(
-                    min_breakpoint_spacing_points
-                ):
-                    is_break = False
-
-            side_last_rmse[side] = rm_now
-
-
-            side_recent_rmse.setdefault(side, []).append(float(rm_now))
-
-            side_recent_d.setdefault(side, []).append(float(d_t))
-
-            if np.isfinite(gain_abs) and np.isfinite(gain_rel):
-                should_trace = bool(is_break or step_i <= 10 or step_i % 10 == 0 or gain_abs > 0.0)
-
-                if should_trace:
-                    log.info(
-                        "%s manual grid break-check | side=%s | d=%.6f nm | rmse_now=%.8f | gain_abs=%+.6e vs thr_abs=%.6e | gain_rel=%+.3f%% vs thr_rel=%.3f%% | best_prevN=%.8f (N=%d) | gain_vs_prevN=%+.6e | parab_pred=%.8f | gain_vs_parab=%+.6e vs thr_parab=%.6e | trigger_prevN=%s | trigger_parab=%s | trigger=%s",
-                        _LOG_PREFIX,
-                        ("right" if side > 0 else "left"),
-                        float(d_t),
-                        float(rm_now),
-                        float(gain_abs),
-                        float(abs_thr),
-                        100.0 * float(gain_rel),
-                        100.0 * float(rel_thr),
-                        float(best_prev5) if np.isfinite(best_prev5) else float("nan"),
-                        int(lookback_points),
-                        float(gain_vs_prev5) if np.isfinite(gain_vs_prev5) else float("nan"),
-                        float(parab_pred) if np.isfinite(parab_pred) else float("nan"),
-                        float(parab_gain) if np.isfinite(parab_gain) else float("nan"),
-                        float(parab_thr) if np.isfinite(parab_thr) else float("nan"),
-                        ("yes" if trigger_prev5 else "no"),
-                        ("yes" if trigger_parabola else "no"),
-                        ("yes" if is_break else "no"),
-                    )
-
-            if is_break and n_branch_trigger < int(max_branch_events):
-                n_branch_trigger += 1
-                side_last_break_index[side] = int(ji)
-
-                log.info(
-                    "%s manual grid breakpoint detected | side=%s | d=%.6f nm | DeltaRMSE=%+.6e (%.2f%%) -> reverse exploration",
-                    _LOG_PREFIX,
-                    ("right" if side > 0 else "left"),
-                    float(d_t),
-                    float(gain_abs),
-                    100.0 * float(gain_rel),
-                )
-
-                n_global_opt_runs += 1
-                maxfun_global = int(max(300, maxfun_polish, maxfun, maxfun_base))
-                cand_global = _run_global_opt_from_breakpoint(
-                    d_break=float(d_t),
-                    fit_break=fit,
-                    side_origin=int(side),
-                    k=k,
-                    base_eff=base_eff,
-                    sk=sk,
-                    cfg=cfg,
-                    maxfun_global=maxfun_global,
-                )
-                rmse_global = (
-                    float(cand_global.get("rmse", float("nan"))) if isinstance(cand_global, dict) else float("nan")
-                )
-                d_global_eval = float(d_t)
-                if isinstance(cand_global, dict):
-                    dg_ev = cand_global.get("d_nm")
-                    if isinstance(dg_ev, (int, float)) and np.isfinite(float(dg_ev)):
-                        d_global_eval = float(dg_ev)
-                if np.isfinite(rmse_global):
-                    ctx._touch_absolute_best(d_global_eval, float(rmse_global), tag="global_opt_eval")
-                beat_abs = bool(
-                    np.isfinite(rmse_global)
-                    and (
-                        (
-                            not np.isfinite(rmse_abs_ref)
-                            and (not np.isfinite(best_global_rmse) or rmse_global < best_global_rmse)
-                        )
-                        or (np.isfinite(rmse_abs_ref) and rmse_global + 1e-12 < rmse_abs_ref)
-                        or (np.isfinite(best_global_rmse) and rmse_global + 1e-12 < best_global_rmse)
-                    )
-                )
-                if beat_abs and isinstance(cand_global, dict):
-                    n_global_opt_improved += 1
-                    best_global_rmse = float(rmse_global)
-                    best_global_result = dict(cand_global)
-                    if np.isfinite(rmse_abs_ref):
-                        rmse_abs_ref = float(min(rmse_abs_ref, rmse_global))
-                    else:
-                        rmse_abs_ref = float(rmse_global)
-                global_opt_events.append(
-                    {
-                        "d_break_nm": float(d_t),
-                        "side": float(side),
-                        "rmse_global": float(rmse_global),
-                        "beat_absolute_best": float(1.0 if beat_abs else 0.0),
-                    }
-                )
-                if np.isfinite(rmse_global):
-                    log.info(
-                        "%s manual grid breakpoint global-opt | d_break=%.6f nm | side_origin=%s | rmse_global=%.8f | rmse_abs_ref=%.8f | beat_abs=%s",
-                        _LOG_PREFIX,
-                        float(d_t),
-                        ("right" if side > 0 else "left"),
-                        float(rmse_global),
-                        float(rmse_abs_ref) if np.isfinite(rmse_abs_ref) else float("nan"),
-                        ("yes" if beat_abs else "no"),
-                    )
+            if x_seed_rev_end is not None:
+                if side > 0:
+                    x_seed_left = x_seed_rev_end
                 else:
-                    log.info(
-                        "%s manual grid breakpoint global-opt | d_break=%.6f nm | side_origin=%s | rmse_global=n/a | beat_abs=no",
-                        _LOG_PREFIX,
-                        float(d_t),
-                        ("right" if side > 0 else "left"),
-                    )
-
-                branch_sign = ctx._choose_branch_direction_sign(
-                    d_break=float(d_t),
-                    x_seed_start=x_seed_new.copy(),
-                    side_origin=int(side),
-                    rmse_break=float(rm_now),
-                )
-                if int(branch_sign) == 0:
-                    log.info(
-                        "%s manual grid breakpoint branch-sense | d_break=%.6f nm | side_origin=%s | no viable direction",
-                        _LOG_PREFIX,
-                        float(d_t),
-                        ("right" if side > 0 else "left"),
-                    )
-                    n_extra, x_seed_rev_end = 0, x_seed_new.copy()
-                else:
-                    log.info(
-                        "%s manual grid breakpoint branch-sense | d_break=%.6f nm | side_origin=%s | chosen=%s",
-                        _LOG_PREFIX,
-                        float(d_t),
-                        ("right" if side > 0 else "left"),
-                        ("right" if int(branch_sign) > 0 else "left"),
-                    )
-                    n_extra, x_seed_rev_end = ctx._branch_reverse_from_breakpoint(
-                        d_break=float(d_t),
-                        x_seed_start=x_seed_new.copy(),
-                        side_origin=int(side),
-                        branch_sign=int(branch_sign),
-                        primary_step_idx=int(step_i),
-                    )
-
-                n_branch_extra_points += int(n_extra)
-                if np.asarray(x_seed_rev_end, dtype=np.float64).size == np.asarray(x_seed_new, dtype=np.float64).size:
-                    if side > 0:
-                        x_seed_left = np.asarray(x_seed_rev_end, dtype=np.float64).ravel().copy()
-                    else:
-                        x_seed_right = np.asarray(x_seed_rev_end, dtype=np.float64).ravel().copy()
-
-                log.info(
-                    "%s manual grid reverse-explore done | d_break=%.6f nm | side_origin=%s | n_extra=%d | opposite_seed_updated=%s",
-                    _LOG_PREFIX,
-                    float(d_t),
-                    ("right" if side > 0 else "left"),
-                    int(n_extra),
-                    ("yes" if int(n_extra) > 0 else "no"),
-                )
-
-                branch_events.append(
-                    {
-                        "d_break_nm": float(d_t),
-                        "gain_abs_rmse": float(gain_abs),
-                        "gain_rel_frac": float(gain_rel),
-                        "side": float(side),
-                        "n_extra_points": float(n_extra),
-                        "trigger_prevN": float(1.0 if bool(trigger_prev5) else 0.0),
-                        "trigger_parabola": float(1.0 if bool(trigger_parabola) else 0.0),
-                        "branch_dir_sign": float(branch_sign) if "branch_sign" in locals() else float("nan"),
-                    }
-                )
-            elif is_break:
-                log.info(
-                    "%s manual grid breakpoint skipped | side=%s | d=%.6f nm | reason=max_branch_events reached (%d/%d)",
-                    _LOG_PREFIX,
-                    ("right" if side > 0 else "left"),
-                    float(d_t),
-                    int(n_branch_trigger),
-                    int(max_branch_events),
-                )
+                    x_seed_right = x_seed_rev_end
 
     # -- P0 re-pass: rescue points trapped in a local (n,k) minimum ----------
     # Problem: chained warm-start (each point seeded from its neighbor)
@@ -1575,7 +1374,7 @@ def compute_regular_grid_rmse_profile(
         cfg,
         base_eff,
         r_list,
-        rmse_abs_ref,
+        brk.rmse_abs_ref,
         k,
         _build_emergency_fit_record,
         ctx._append_fit_record,
@@ -1597,16 +1396,16 @@ def compute_regular_grid_rmse_profile(
         d0=d0,
         i_center=i_center,
         nom_pack_present=bool(nom_pack is not None),
-        n_branch_trigger=n_branch_trigger,
-        n_branch_extra_points=n_branch_extra_points,
-        n_global_opt_runs=n_global_opt_runs,
-        n_global_opt_improved=n_global_opt_improved,
+        n_branch_trigger=brk.n_branch_trigger,
+        n_branch_extra_points=brk.n_branch_extra_points,
+        n_global_opt_runs=brk.n_global_opt_runs,
+        n_global_opt_improved=brk.n_global_opt_improved,
         branch_events=branch_events,
-        global_opt_events=global_opt_events,
-        best_global_rmse=best_global_rmse,
-        best_global_result=best_global_result,
+        global_opt_events=brk.global_opt_events,
+        best_global_rmse=brk.best_global_rmse,
+        best_global_result=brk.best_global_result,
         rmse_nominal_baseline_for_grid=rmse_nominal_baseline_for_grid,
-        rmse_abs_ref=rmse_abs_ref,
+        rmse_abs_ref=brk.rmse_abs_ref,
         sk=sk,
         cfg=cfg,
         base_eff=base_eff,

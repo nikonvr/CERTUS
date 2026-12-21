@@ -187,9 +187,7 @@ files = [
 exclude = [
   "certus[/\\\\]ui[/\\\\]certus_base_app\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_base_app_plot_mixin\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_base_app_run_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_base_app_stack_mixin\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_base_app_undo_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_design_resonances_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_design_ui\\.py$",

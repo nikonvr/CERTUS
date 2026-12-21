@@ -1,13 +1,35 @@
 """The undo stack and the evaluation scheduling of a CERTUS window (moved out of certus_base_app.py, S5.3)."""
 
 import logging
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from PyQt6.QtCore import QTimer
 
 from certus.utils.certus_copy_utils import copy_optimization_result
 
+if TYPE_CHECKING:
+    from PyQt6.QtCore import QObject
 
-class CertusAppUndoMixin:
+    class _UndoHost(Protocol):
+        undo_stack: Any
+        front_table: Any
+        undo_btn: Any
+        eval_timer: QTimer | None
+        _best_eval_rmse: float
+        _best_eval_result: Any
+
+        def _get_front_stack(self) -> list[Any]: ...
+        def log(self, msg: str, lvl: str = ...) -> None: ...
+        def _add_front_row(self, mat: str, qwot: float, var: bool, del_checked: bool = ...) -> None: ...
+        def _update_layer_count(self) -> None: ...
+        def _update_thickness_display(self) -> None: ...
+        def run_eval(self) -> Any: ...
+        def _is_valid_rmse_value(self, rmse: Any) -> bool: ...
+else:
+    _UndoHost = object
+
+
+class CertusAppUndoMixin(_UndoHost):
     """The undo stack and the evaluation scheduling of a CERTUS window (moved out of certus_base_app.py, S5.3)."""
 
     def _save_undo_state(self, force: bool = False) -> None:
@@ -84,7 +106,7 @@ class CertusAppUndoMixin:
         if self.eval_timer is not None:
             self.eval_timer.stop()
 
-        self.eval_timer = QTimer(self)
+        self.eval_timer: QTimer | None = QTimer(cast("QObject", self))
 
         self.eval_timer.setSingleShot(True)
 
@@ -102,7 +124,8 @@ class CertusAppUndoMixin:
         if not self._is_valid_rmse_value(rmse):
             return
 
+        assert rmse is not None
         if rmse <= self._best_eval_rmse + 1e-12:
-            self._best_eval_rmse = float(rmse)
+            self._best_eval_rmse: float = float(rmse)
 
             self._best_eval_result = copy_optimization_result(data)

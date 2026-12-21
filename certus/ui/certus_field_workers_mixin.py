@@ -13,7 +13,6 @@ from certus.ui.certus_ui_utils import show_toast
 from certus.workers.certus_field_workers import FieldWorkerThread
 from certus.workers.certus_field_workers_dto import FieldWorkerRequest
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_field_common import _FieldHost
 else:

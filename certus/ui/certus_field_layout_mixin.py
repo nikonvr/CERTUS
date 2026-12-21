@@ -31,7 +31,6 @@ from certus.ui.certus_ui_widgets_utils import CertusThemeToggle, ExcelTableWidge
 from certus.utils.certus_ux import OBJ, Typography
 from certus.workers.certus_field_workers_dto import FieldParamsDTO
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_field_common import _FieldHost
 else:

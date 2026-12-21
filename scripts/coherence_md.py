@@ -103,11 +103,11 @@ CONTEXTES_DE_CORRECTION = (
 #: l'outil signale un desaccord entre deux grandeurs qui n'ont jamais eu a etre egales, et
 #: un controleur qui crie toujours finit ignore.
 FAITS: list[tuple[str, str, str, str]] = [
-    ("SEEL du 48c",            r"48\s*(?:couches|c\b)|JSON-strat-example",  r"0,(\d{3})\s*nm", r"cible"),
-    ("SEEL du 35c",            r"35\s*(?:couches|c\b)|bandpass-3cav",       r"0,(\d{3})\s*nm", r"cible"),
-    ("SEEL du 75c",            r"random75`|75\s*couches",                   r"0,(\d{3})\s*nm", r"cible"),
-    ("SEEL du 99c multi-temoins", r"99c|99\s*couches|5cav-99c",             r"0,(\d{2,3})\s*nm", r"cible|repli"),
-    ("cible posee par le physicien", r"cible.{0,30}👤|👤.{0,30}cible",      r"0,(\d{3})\s*nm", r""),
+    ("SEEL du 48c",            r"48\s*(?:couches|c\b)|JSON-strat-example",  r"0[,.](\d{3})\d*\s*nm", r"cible"),
+    ("SEEL du 35c",            r"35\s*(?:couches|c\b)|bandpass-3cav",       r"0[,.](\d{3})\d*\s*nm", r"cible"),
+    ("SEEL du 75c",            r"random75`|75\s*couches",                   r"0[,.](\d{3})\d*\s*nm", r"cible"),
+    ("SEEL du 99c multi-temoins", r"99c|99\s*couches|5cav-99c",             r"0[,.](\d{2,3})\d*\s*nm", r"cible|repli"),
+    ("cible posee par le physicien", r"cible.{0,30}👤|👤.{0,30}cible",      r"0[,.](\d{3})\d*\s*nm", r""),
     # Exclusion : une citation de 👤 est reproduite telle quelle, meme si la cadence a change depuis.
     ("cadence machine",        r"cadence|\b\d\s*Hz",                        r"(\d)\s*Hz", r"👤\s*(?:<i>)?\s*\""),
     ("pas d'echantillonnage machine", r"0,125\s*nm|un point tous les",      r"0,(\d{3})\s*nm", r""),
@@ -360,7 +360,7 @@ def _controle_negatif() -> tuple[bool, str]:
                     continue
                 if _est_correction(ligne) or not _un_seul_composant(ligne) or re.search(r"cible", ligne, re.I):
                     continue
-                for m in re.finditer(r"0,(\d{3})\s*nm", ligne):
+                for m in re.finditer(r"0[,.](\d{3})\d*\s*nm", ligne):
                     vues.add(m.group(0).strip())
         return (len(vues) > 1, f"{len(vues)} valeurs vues : {sorted(vues)}")
     finally:

@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from PyQt6.QtCore import Qt, QTimer
@@ -59,7 +60,13 @@ FIELD_CONFIG_TABLE = (
 FIELD_CONFIG_OUTSIDE_TABLE: dict[str, str] = {}
 
 
-class CertusFieldStateMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_field_common import _FieldHost
+else:
+    _FieldHost = object
+
+
+class CertusFieldStateMixin(_FieldHost):
     """CertusFieldStateMixin."""
 
 
@@ -237,35 +244,37 @@ class CertusFieldStateMixin:
     def toggle_detach_stack(self) -> None:
         """Toggle the detachment of the stack panel into a separate window securely."""
         try:
-            if self.detached_stack_window is None:
-                self.detached_stack_window = DetachedStackWindow(self.stack_panel, parent=self)
-                self.detached_stack_window.closed_signal.connect(self.reattach_stack)
-                self.detached_plot_windows["stack_structure"] = self.detached_stack_window
-                self.stack_panel.set_controls_visible(True)
-                self.detached_stack_window.show()
-                self.btn_detach_stack.setText("⬡ Reattach Stack")
+            self_any: Any = self
+            if self_any.detached_stack_window is None:
+                self_any.detached_stack_window = DetachedStackWindow(self_any.stack_panel, parent=self_any)
+                self_any.detached_stack_window.closed_signal.connect(self_any.reattach_stack)
+                self_any.detached_plot_windows["stack_structure"] = self_any.detached_stack_window
+                self_any.stack_panel.set_controls_visible(True)
+                self_any.detached_stack_window.show()
+                self_any.btn_detach_stack.setText("⬡ Reattach Stack")
             else:
-                self.detached_stack_window.close()
+                self_any.detached_stack_window.close()
         except Exception as e:
             logging.error(f"Error toggling detach stack: {e}")
 
     def reattach_stack(self) -> None:
         """Securely reattach the stack panel to the main interface."""
         try:
-            if self.detached_stack_window is not None:
-                self.card_stack.body.insertWidget(0, self.stack_panel)
-                self.stack_panel.show()
-                self.stack_panel.set_controls_visible(False)
-                self.btn_detach_stack.setText("⬡ Detach Stack")
+            self_any: Any = self
+            if self_any.detached_stack_window is not None:
+                self_any.card_stack.body.insertWidget(0, self_any.stack_panel)
+                self_any.stack_panel.show()
+                self_any.stack_panel.set_controls_visible(False)
+                self_any.btn_detach_stack.setText("⬡ Detach Stack")
                 
                 try:
-                    self.detached_stack_window.closed_signal.disconnect()
+                    self_any.detached_stack_window.closed_signal.disconnect()
                 except Exception:
                     logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
                 
-                if "stack_structure" in self.detached_plot_windows:
-                    del self.detached_plot_windows["stack_structure"]
-                self.detached_stack_window = None
+                if "stack_structure" in self_any.detached_plot_windows:
+                    del self_any.detached_plot_windows["stack_structure"]
+                self_any.detached_stack_window = None
         except Exception as e:
             logging.error(f"Error reattaching stack: {e}")
 
@@ -275,27 +284,27 @@ class CertusFieldStateMixin:
     def _copy_table_to_clipboard(self, table: ExcelTableWidget) -> None:
         lines = []
         cols = table.columnCount()
-        hdr = [table.horizontalHeaderItem(c).text() if table.horizontalHeaderItem(c) else "" for c in range(cols)]
+        hdr = [hi.text() if (hi := table.horizontalHeaderItem(c)) is not None else "" for c in range(cols)]
         lines.append("\t".join(hdr))
         for r in range(table.rowCount()):
-            row = [table.item(r, c).text() if table.item(r, c) else "" for c in range(cols)]
+            row = [ti.text() if (ti := table.item(r, c)) is not None else "" for c in range(cols)]
             lines.append("\t".join(row))
-        QApplication.clipboard().setText("\n".join(lines))
+        cast("Any", QApplication.clipboard()).setText("\n".join(lines))
 
     def _copy_field_res_to_clipboard(self) -> None:
         if hasattr(self, "table_field_res"):
             self._copy_table_to_clipboard(self.table_field_res)
-            show_toast(self, "Field data copied to clipboard!", "success")
+            show_toast(cast("Any", self), "Field data copied to clipboard!", "success")
 
     def _copy_spectral_res_to_clipboard(self) -> None:
         if hasattr(self, "table_spectral_res"):
             self._copy_table_to_clipboard(self.table_spectral_res)
-            show_toast(self, "Spectral data copied to clipboard!", "success")
+            show_toast(cast("Any", self), "Spectral data copied to clipboard!", "success")
 
     def _copy_design_res_to_clipboard(self) -> None:
         if hasattr(self, "table_design_res"):
             self._copy_table_to_clipboard(self.table_design_res)
-            show_toast(self, "Design data copied to clipboard!", "success")
+            show_toast(cast("Any", self), "Design data copied to clipboard!", "success")
 
     def _load_stack(self, emp_factors: list[float], layer_types: list[int] | None = None):
         normalized_layer_types = FieldStackService.normalize_layer_types(layer_types, len(emp_factors))
@@ -387,13 +396,13 @@ class CertusFieldStateMixin:
         self._update_thicknesses()
 
     def _post_save_config(self, filename: str) -> None:
-        show_toast(self, "Configuration saved successfully.", "success")
+        show_toast(cast("Any", self), "Configuration saved successfully.", "success")
 
     def _post_load_config(self, filename: str, config: dict) -> None:
-        show_toast(self, "Configuration loaded.", "success")
+        show_toast(cast("Any", self), "Configuration loaded.", "success")
 
     def open_help(self):
-        show_toast(self, "CERTUS Electric Field Optimization module.", "info")
+        show_toast(cast("Any", self), "CERTUS Electric Field Optimization module.", "info")
 
     def _get_params(self) -> FieldParamsDTO:
         emp_factors = []
@@ -449,7 +458,7 @@ class CertusFieldStateMixin:
         )
 
     def on_import_design(self):
-        filename, _ = QFileDialog.getOpenFileName(self, "Import Design", "", "JSON Files (*.json)")
+        filename, _ = QFileDialog.getOpenFileName(cast("Any", self), "Import Design", "", "JSON Files (*.json)")
         if not filename:
             return
 
@@ -510,7 +519,7 @@ class CertusFieldStateMixin:
             else:
                 self._update_thicknesses()
             
-            show_toast(self, "Design imported successfully.", "success")
+            show_toast(cast("Any", self), "Design imported successfully.", "success")
 
             # Build and show load summary popup
             sub_label = data.get("mat_Sub") or data.get("substrate_choice") or self.combo_mat_Sub.currentText()
@@ -552,7 +561,7 @@ class CertusFieldStateMixin:
                 QVBoxLayout,
             )
 
-            dlg = QDialog(self)
+            dlg = QDialog(cast("Any", self))
             dlg.setWindowTitle("FIELD Load Summary")
             dlg.resize(450, 600)
             lay = QVBoxLayout(dlg)
@@ -589,7 +598,7 @@ class CertusFieldStateMixin:
 
         except Exception as e:
             self.logger.error(f"Import error: {e!s}")
-            show_toast(self, f"Error: {e!s}", "error")
+            show_toast(cast("Any", self), f"Error: {e!s}", "error")
 
     def _get_cleanup_dmin_nm(self) -> float:
         """Return the minimum thickness threshold used for post-optimization cleanup."""
@@ -683,7 +692,7 @@ class CertusFieldStateMixin:
             return True
 
         params.global_opt = False
-        params.synthesis_mode = False
+        cast("Any", params).synthesis_mode = False
         self.btn_calc.setEnabled(False)
         self.btn_opt.setEnabled(False)
         self.btn_mc.setEnabled(False)
@@ -698,24 +707,25 @@ class CertusFieldStateMixin:
             return float('inf')
         
         from certus.workers.certus_field_workers import top_level_objective_function
+        p_any: Any = params
         return top_level_objective_function(
             emp_factors,
-            params.n1_rs,
-            params.n2_rs,
-            params.nSub_rs,
-            params.l0,
-            params.seuil_int_1,
-            params.seuil_int_2,
-            params.alpha,
-            params.integral_points,
-            params.n_supers,
-            params.theta_inc,
-            params.pol_flag,
-            params.lambda_calcs,
+            p_any.n1_rs,
+            p_any.n2_rs,
+            p_any.nSub_rs,
+            p_any.l0,
+            p_any.seuil_int_1,
+            p_any.seuil_int_2,
+            p_any.alpha,
+            p_any.integral_points,
+            p_any.n_supers,
+            p_any.theta_inc,
+            p_any.pol_flag,
+            p_any.lambda_calcs,
             layer_types,
-            rmin=params.rmin,
-            rmax=params.rmax,
-            min_field_active=params.min_field_active
+            rmin=p_any.rmin,
+            rmax=p_any.rmax,
+            min_field_active=p_any.min_field_active
         )
 
     def _revert_to_synthesis_checkpoint(self):
@@ -742,11 +752,11 @@ class CertusFieldStateMixin:
     def copy_logs_to_clipboard(self) -> None:
         from certus.ui.certus_ui import copy_app_logs_to_clipboard
         if copy_app_logs_to_clipboard(self):
-            show_toast(self, "Logs copied to clipboard!", "success")
+            show_toast(cast("Any", self), "Logs copied to clipboard!", "success")
             if hasattr(self, "status_label"):
                 self.status_label.setText("Logs copied to clipboard!")
         else:
-            show_toast(self, "No logs to copy.", "warning")
+            show_toast(cast("Any", self), "No logs to copy.", "warning")
 
     def trigger_auto_calc(self):
         if getattr(self, "_skip_auto_calc", False):
@@ -779,18 +789,19 @@ class CertusFieldStateMixin:
             
             # Now calculate R for each evaluation wavelength
             params = self._get_params()
+            p_any: Any = params
             r_strs = []
-            for i, wl in enumerate(params.lambda_calcs):
+            for i, wl in enumerate(p_any.lambda_calcs):
                 metrics = calculate_opt_metrics(
-                    n1_r=params.n1_rs[i],
-                    n2_r=params.n2_rs[i],
-                    nSub_r=params.nSub_rs[i],
-                    l0=params.l0,
-                    emp_factors_list=params.emp_factors,
-                    layer_types=params.layer_types,
-                    n_super=params.n_supers[i],
-                    theta_inc=params.theta_inc,
-                    pol_flag=params.pol_flag,
+                    n1_r=p_any.n1_rs[i],
+                    n2_r=p_any.n2_rs[i],
+                    nSub_r=p_any.nSub_rs[i],
+                    l0=p_any.l0,
+                    emp_factors_list=p_any.emp_factors,
+                    layer_types=p_any.layer_types,
+                    n_super=p_any.n_supers[i],
+                    theta_inc=p_any.theta_inc,
+                    pol_flag=p_any.pol_flag,
                     lambda_calc=wl
                 )
                 r_strs.append(f"R({wl:g}nm) = {metrics['R']:.4f}")
@@ -801,14 +812,15 @@ class CertusFieldStateMixin:
 
     def _ensure_pareto_ui(self) -> bool:
         """Create Pareto window/table lazily and only when Qt is ready."""
-        if self.pareto_window is not None:
+        self_any: Any = self
+        if self_any.pareto_window is not None:
             return True
 
-        self.pareto_window = QDialog(self)
-        self.pareto_window.setWindowTitle("Pareto Front Explorer - CERTUS-FIELD")
-        self.pareto_window.setMinimumSize(850, 400)
+        self_any.pareto_window = QDialog(self_any)
+        self_any.pareto_window.setWindowTitle("Pareto Front Explorer - CERTUS-FIELD")
+        self_any.pareto_window.setMinimumSize(850, 400)
 
-        p_lay = QVBoxLayout(self.pareto_window)
+        p_lay = QVBoxLayout(self_any.pareto_window)
 
         lbl = QLabel(
             "Double-click col 1-2 = load Best Cost | "
@@ -830,11 +842,11 @@ class CertusFieldStateMixin:
         ])
         self.pareto_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.pareto_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.pareto_table.verticalHeader().setVisible(False)
+        cast("Any", self.pareto_table.verticalHeader()).setVisible(False)
         self.pareto_table.setAlternatingRowColors(True)
         
         for i in range(8):
-            self.pareto_table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch)
+            cast("Any", self.pareto_table.horizontalHeader()).setSectionResizeMode(i, QHeaderView.ResizeMode.Stretch)
 
         self.pareto_table.cellDoubleClicked.connect(self._load_pareto_design)
         p_lay.addWidget(self.pareto_table)
@@ -865,15 +877,16 @@ class CertusFieldStateMixin:
         if not self._ensure_pareto_ui():
             return
         self._refresh_pareto_table()
-        self.pareto_window.show()
-        self.pareto_window.raise_()
-        self.pareto_window.activateWindow()
+        self_any: Any = self
+        self_any.pareto_window.show()
+        self_any.pareto_window.raise_()
+        self_any.pareto_window.activateWindow()
         if getattr(self, "_pareto_cleanup_pending", False):
             self._pareto_cleanup_pending: bool = False
             QTimer.singleShot(250, lambda: self._cleanup_thin_layers_and_reoptimize(source="pareto"))
 
     def _clear_pareto(self) -> None:
-        self.pareto_history = {}
+        self.pareto_history: dict[Any, Any] = {}
         self._refresh_pareto_table()
 
     def _refresh_pareto_table(self) -> None:
@@ -959,7 +972,7 @@ class CertusFieldStateMixin:
             # Refusing the point is an outcome this function already has.
             try:
                 params = self._get_params()
-                layer_types = list(params.layer_types)
+                layer_types = list(cast("Any", params).layer_types)
             except (AttributeError, RuntimeError, TypeError, ValueError):
                 logging.getLogger("CERTUS").warning(
                     "Pareto point skipped: the stack materials could not be read", exc_info=True
@@ -986,8 +999,9 @@ class CertusFieldStateMixin:
 
         try:
             params = self._get_params()
+            p_any: Any = params
             _, ep_physical = get_layer_properties_from_list(
-                params.n1_rs[0], params.n2_rs[0], emp_factors, layer_types, params.l0
+                p_any.n1_rs[0], p_any.n2_rs[0], emp_factors, layer_types, p_any.l0
             )
             dmin = float(np.min(ep_physical)) if len(ep_physical) > 0 else 0.0
         except (AttributeError, IndexError, RuntimeError, TypeError, ValueError):
@@ -1064,7 +1078,7 @@ class CertusFieldStateMixin:
 
     def _load_pareto_design(self, row: int, col: int) -> None:
         try:
-            N = int(self.pareto_table.item(row, 0).text())
+            N = int(cast("Any", self.pareto_table.item(row, 0)).text())
             rec = self.pareto_history[N]
 
             load_mc = 3 <= col <= 4

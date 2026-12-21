@@ -3,6 +3,7 @@ from __future__ import annotations
 import functools
 import logging
 import traceback
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import Qt, QTimer, pyqtSlot
 from PyQt6.QtWidgets import QApplication
@@ -13,7 +14,13 @@ from certus.workers.certus_field_workers import FieldWorkerThread
 from certus.workers.certus_field_workers_dto import FieldWorkerRequest
 
 
-class CertusFieldWorkersMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_field_common import _FieldHost
+else:
+    _FieldHost = object
+
+
+class CertusFieldWorkersMixin(_FieldHost):
     """CertusFieldWorkersMixin."""
 
 
@@ -266,10 +273,11 @@ class CertusFieldWorkersMixin:
             self._initial_field_data = None
             self._initial_spectral_data = None
 
-        if hasattr(self, 'worker') and self.worker is not None and self.worker.isRunning():
+        self_any: Any = self
+        if hasattr(self_any, 'worker') and self_any.worker is not None and self_any.worker.isRunning():
             # A synthesis chains its workers from the `finished` signal, which run() emits just before the thread ends:
             # wait for that end. It returned silently, and the window stayed busy for good (audit 2026-11-15, L5-m3).
-            if not self.worker.wait(5000):
+            if not self_any.worker.wait(5000):
                 self.logger.warning("FIELD: the previous computation has not ended; the next one is not started.")
                 self._synthesis_active = False
                 self._is_running = False

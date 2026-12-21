@@ -3,8 +3,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from certus.core.certus_strat_rate_rules import rate_rules_params
-
 
 def collect_strat_search_levers(
     host: Any,
@@ -13,6 +11,7 @@ def collect_strat_search_levers(
     config_list_int: Callable[[object, str], list[int]],
     config_list_of_list_int: Callable[[object, str], list[list[int]]],
     config_flag_default: Callable[[object, str, bool], bool],
+    rate_rules_params: Callable[[object], dict[str, Any]],
 ) -> dict[str, Any]:
     """Collect search-lever parameters routed from `_loaded_config`."""
     return {
@@ -134,5 +133,143 @@ def collect_strat_search_levers(
         ),
         "elite_max_full_evals": int(
             config_float(getattr(host, "_loaded_config", {}), "elite_max_full_evals", 36.0)
+        ),
+    }
+
+
+def collect_strat_monitoring_and_error_sources(
+    host: Any,
+    config_flag: Callable[..., bool],
+    config_float: Callable[..., float],
+    config_flag_default: Callable[[object, str, bool], bool],
+    index_corridor_default: float,
+    photometric_curvature_amp: float,
+    witness_key: str,
+) -> dict[str, Any]:
+    """Collect monitoring-signal and error-source parameters."""
+    return {
+        "poem_anchor_noise": config_flag(
+            getattr(host, "_loaded_config", {}), "poem_anchor_noise"
+        ),
+        "poem_anchor_noise_phase_a": config_flag(
+            getattr(host, "_loaded_config", {}),
+            "poem_anchor_noise_phase_a",
+            config_flag(getattr(host, "_loaded_config", {}), "poem_anchor_noise"),
+        ),
+        # ── AXIS 1.2: Turning point detection rule ──────────────
+        #
+        # Detector hysteresis, in MULTIPLE of the noise amplitude `trigger_tolerance`. 0 = historical rule
+        # (sign change beyond a numerical guard of 1e-12), which is not a physical rule.
+        #
+        # 👤 "The 4%, for me, was a wild guess, to be certain that we will
+        # get there" (2026-08-06). This threshold is NOT the 4% starting
+        # amplitude: the 4% pre-selects a wavelength, this describes
+        # how the machine READS. Its reference magnitude is the noise, which is
+        # measured: the draw being bounded to +/- A, the maximum apparent deviation that the
+        # noise alone can produce is 2A, so from factor 2 the noise can
+        # no longer create a turning point.
+        #
+        # The value is not set here: it is swept and decided by the
+        # measurement. Default 0 = path unchanged.
+        "tp_hysteresis_factor": config_float(getattr(host, "_loaded_config", {}), "tp_hysteresis_factor"),
+        "tp_hysteresis_floor": config_float(getattr(host, "_loaded_config", {}), "tp_hysteresis_floor", 0.000415),  # T, 0 = off
+        "strat_local_search": config_flag_default(getattr(host, "_loaded_config", {}), "strat_local_search", True),
+        **{"strat_local_search_rounds": getattr(host, "_loaded_config", {}).get("strat_local_search_rounds", 1), "strat_local_search_check_seeds": getattr(host, "_loaded_config", {}).get("strat_local_search_check_seeds", 2)},
+        # ── Safety margin at turning point, in noise multiples ──────
+        # > 0 : the stopping level must be separated from neighboring turning points
+        # by at least `factor x trigger_tolerance/100`, IN TRANSMISSION. Activates at the
+        # same time the true accumulated matrix in Phase A -- the zeros placeholder
+        # made the turning points rule inert. 0 = previous path.
+        "phase_a_level_margin_factor": config_float(
+            getattr(host, "_loaded_config", {}), "phase_a_level_margin_factor"
+        ),
+        # ── Photometric affine distortion (a, b) & POEM enable ──────────────
+        "affine_scale_amp": config_float(
+            getattr(host, "_loaded_config", {}), "affine_scale_amp"
+        ),
+        "affine_offset_amp": config_float(
+            getattr(host, "_loaded_config", {}), "affine_offset_amp"
+        ),
+        "poem_enabled": config_flag(
+            getattr(host, "_loaded_config", {}), "poem_enabled", True
+        ),
+        # ── Machine reading smoothing window k (T4) ───────────────────────
+        "reading_smoothing_window": int(host._get_float_safe(
+            "reading_smoothing_window", config_float(getattr(host, "_loaded_config", {}), "reading_smoothing_window") or 1,
+        ) or 1),
+        witness_key: host._witness_layers(),
+        # ── 👤 MONOCHROMATOR SLIT, part of the strategy to report ──────────
+        #
+        # "Finding a strategy is finding the control wavelengths or the rate layers,
+        # AND giving the user a slit value." So it is an OUTPUT, not just a machine
+        # setting -- a strategy is not executable in the chamber without it.
+        # 2 nm is the nominal, the one the measured noise amplitude corresponds to,
+        # so the default leaves every existing result bit-identical.
+        "monochromator_resolution_nm": (
+            host._get_float_safe("monochromator_resolution_nm", 0.0)
+            or config_float(getattr(host, "_loaded_config", {}), "monochromator_resolution_nm")
+            or 2.0
+        ),
+        # ── 👤 RATE MODE: allowed or refused, from the final table ─────────
+        #
+        # "The user must be able, in the final table, to allow or refuse the rate.
+        # Then the best strategies appear." Rate is therefore not a fallback the
+        # machine trips into: switching it on ADDS candidate strategies carrying one
+        # Rate layer each, which then stand or fall on the same statistics.
+        #
+        # 🔴 Default FALSE. With the key absent the candidate list is untouched and
+        # every downstream bit is what it was -- constraint C1.
+        # 🔴 THE WIDGET FIRST, like the other error sources. This line read ONLY the
+        # design file: the interface field showed 1, the run went with False, and the
+        # status banner said "ACTIVE". Found on 2026-08-12 while checking that the display
+        # matches what `collect_params` returns -- a banner that lies is worse than no
+        # banner at all.
+        "allow_rate": bool(host._get_float_safe(
+            "allow_rate",
+            config_float(getattr(host, "_loaded_config", {}), "allow_rate", 1.0),
+        ) > 0.5),
+        # ── Index corridor uncertainty delta_max (T5) ──────────────────────
+        "index_corridor": float(host._get_float_safe(
+            "index_corridor",
+            config_float(getattr(host, "_loaded_config", {}), "index_corridor",
+                         index_corridor_default),
+        )),
+        # ── The four remaining error sources, 👤 2026-08-12 ─────────────────
+        #
+        # 🔴 THESE FOUR WERE ONLY REACHABLE FROM CODE DEFAULTS. Writing them into a
+        # design file did nothing, so a configuration could not describe the machine
+        # it was run on -- which is 17-7 in another form: a run whose settings cannot
+        # be recovered is comparable to nothing.
+        #
+        # ⚠️ `None` means "not stated, take the code default", and that is deliberate:
+        # an absent key must not read as "off". The defaults themselves changed on
+        # 2026-08-12 to describe the real machine (bias on, Rate on, corridor on,
+        # curvature on), so silence now means the realistic setting, not the empty one.
+        # 🔴 THE WIDGET WINS WHEN IT EXISTS. Otherwise the user sets a field in the
+        # interface, the run ignores it, and nothing says so -- exactly the failure mode
+        # this repository documents. `_get_float_safe` returns the default when the
+        # widget is absent (headless path), and the design file stays the source then.
+        "slit_bias_enabled": bool(host._get_float_safe(
+            "slit_bias_enabled",
+            1.0 if config_flag_default(
+                getattr(host, "_loaded_config", {}), "slit_bias_enabled", True) else 0.0,
+        ) > 0.5),
+        "search_resolution": bool(host._get_float_safe(
+            "search_resolution",
+            1.0 if config_flag_default(
+                getattr(host, "_loaded_config", {}), "search_resolution", True) else 0.0,
+        ) > 0.5),
+        "photometric_curvature_amp": float(host._get_float_safe(
+            "photometric_curvature_amp",
+            config_float(getattr(host, "_loaded_config", {}),
+                         "photometric_curvature_amp", photometric_curvature_amp),
+        )),
+        # Crash gate: 0 = historical comparison of the ESTIMATED rate with the fixed
+        # threshold, bit for bit. A value in (0, 1) replaces it by a Clopper-Pearson
+        # confidence bound at that level -- see `_crash_gate_rejects`. Inactive by
+        # default, constraint C1: the fix changes every result, so it must be ARMED
+        # explicitly and measured alone.
+        "crash_gate_confidence": config_float(
+            getattr(host, "_loaded_config", {}), "crash_gate_confidence", 0.0
         ),
     }

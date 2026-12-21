@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING, Any, cast
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QKeySequence, QShortcut
@@ -19,16 +20,22 @@ from certus.ui.certus_ui import (
 )
 from certus.ui.certus_ui_shared import apply_app_zoom
 
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
 
-class CertusStratEventsMixin:
+
+class CertusStratEventsMixin(_StratHost):
     def _init_global_shortcuts(self) -> None:
         """Global UX Hotkeys (Pro 2026 Theme)."""
 
-        QShortcut(QKeySequence("Ctrl+S"), self).activated.connect(self.save_configuration)
+        self_w = cast("Any", self)
+        QShortcut(QKeySequence("Ctrl+S"), self_w).activated.connect(self.save_configuration)
 
-        QShortcut(QKeySequence("Ctrl+O"), self).activated.connect(self.load_configuration)
+        QShortcut(QKeySequence("Ctrl+O"), self_w).activated.connect(self.load_configuration)
 
-        run_opti = QShortcut(QKeySequence("F5"), self)
+        run_opti = QShortcut(QKeySequence("F5"), self_w)
 
         def _run_step2_if_enabled(*_args: object) -> None:
             if self.run_step2_btn.isEnabled():
@@ -36,14 +43,14 @@ class CertusStratEventsMixin:
 
         run_opti.activated.connect(_run_step2_if_enabled)
 
-        run_opti_alt = QShortcut(QKeySequence("Ctrl+R"), self)
+        run_opti_alt = QShortcut(QKeySequence("Ctrl+R"), self_w)
 
         run_opti_alt.activated.connect(_run_step2_if_enabled)
 
-        QShortcut(QKeySequence("Ctrl+W"), self).activated.connect(self.close_all_auxiliary_windows)
+        QShortcut(QKeySequence("Ctrl+W"), self_w).activated.connect(self.close_all_auxiliary_windows)
 
         install_standard_shortcuts(
-            self,
+            self_w,
             stop=self.request_stop_optimization,
             help=lambda: open_documentation("CERTUS_STRAT"),
             toggle_logs=lambda: self.toggle_details_btn.setChecked(not self.toggle_details_btn.isChecked()),
@@ -54,9 +61,9 @@ class CertusStratEventsMixin:
 
         def _on_config_drop(paths) -> None:
             if paths and hasattr(self, "load_configuration"):
-                open_dropped_file(self, paths[0], self.load_configuration)
+                open_dropped_file(self_w, paths[0], self.load_configuration)
 
-        enable_file_drop(self, _on_config_drop, extensions=("json",))
+        enable_file_drop(self_w, _on_config_drop, extensions=("json",))
 
     def timerEvent(self, event) -> None:
         log_timer_id = getattr(self, "_log_timer_id", -1)
@@ -69,7 +76,7 @@ class CertusStratEventsMixin:
             self.process_plot_queue()
 
         else:
-            super().timerEvent(event)
+            cast("Any", super()).timerEvent(event)
 
     def on_toggle_details(self, checked) -> None:
 
@@ -155,12 +162,13 @@ class CertusStratEventsMixin:
 
     def detach_stack_window(self) -> None:
 
-        if self._floating_stack_window is not None:
+        self_any: Any = self
+        if self_any._floating_stack_window is not None:
             return
 
-        self.detach_btn.setVisible(False)
+        self_any.detach_btn.setVisible(False)
 
-        table = self.widgets["stack_table"]
+        table = self_any.widgets["stack_table"]
 
         table.setMinimumWidth(0)
 
@@ -172,21 +180,22 @@ class CertusStratEventsMixin:
 
         table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
-        self._floating_stack_window = PopOutWindow(self.stack_group, self, "Stack Definition Manager")
+        self_any._floating_stack_window = PopOutWindow(self_any.stack_group, self_any, "Stack Definition Manager")
 
-        self._floating_stack_window.resize(600, 800)
+        self_any._floating_stack_window.resize(600, 800)
 
-        self._floating_stack_window.closed_signal.connect(self.reattach_stack_window)
+        self_any._floating_stack_window.closed_signal.connect(self_any.reattach_stack_window)
 
-        self._floating_stack_window.show()
+        self_any._floating_stack_window.show()
 
     def reattach_stack_window(self) -> None:
 
-        count = self.design_layout.count()
+        self_any: Any = self
+        count = self_any.design_layout.count()
 
-        self.design_layout.insertWidget(count - 1, self.stack_group)
+        self_any.design_layout.insertWidget(count - 1, self_any.stack_group)
 
-        table = self.widgets["stack_table"]
+        table = self_any.widgets["stack_table"]
 
         table.setMinimumHeight(115)
 
@@ -196,9 +205,9 @@ class CertusStratEventsMixin:
 
         table.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
-        self.detach_btn.setVisible(True)
+        self_any.detach_btn.setVisible(True)
 
-        self._floating_stack_window = None
+        self_any._floating_stack_window = None
 
     def _on_material_mode_changed(self, prefix, label) -> None:
         """Enable/disable widgets based on Custom vs Dispersive selection."""
@@ -220,7 +229,7 @@ class CertusStratEventsMixin:
         """Initializes the UNDO shortcut after the interface is ready"""
 
         try:
-            undo_shortcut = QShortcut(QKeySequence("Ctrl+Z"), self)
+            undo_shortcut = QShortcut(QKeySequence("Ctrl+Z"), cast("Any", self))
 
             undo_shortcut.activated.connect(self._undo_stack_table)
 
@@ -233,11 +242,11 @@ class CertusStratEventsMixin:
         # Save state only if it is the Multiplier column (col 2)
 
         if col == 2:
-            self._save_undo_state()
+            cast("Any", self)._save_undo_state()
 
     def add_layer(self) -> None:
 
-        self._save_undo_state()
+        cast("Any", self)._save_undo_state()
 
         table = self.widgets["stack_table"]
 
@@ -266,7 +275,7 @@ class CertusStratEventsMixin:
         table = self.widgets["stack_table"]
 
         if table.rowCount() > 0:
-            self._save_undo_state()
+            cast("Any", self)._save_undo_state()
 
             table.removeRow(table.rowCount() - 1)
 
@@ -291,8 +300,9 @@ class CertusStratEventsMixin:
             # Stop all running computation/render threads in parallel to avoid sequential timeouts on exit
             self._stop_all_threads_parallel(timeout_ms=10000)
 
-            if getattr(self, "_log_timer_id", None) is not None:
-                self.killTimer(self._log_timer_id)
+            log_timer_id = getattr(self, "_log_timer_id", None)
+            if log_timer_id is not None:
+                self.killTimer(log_timer_id)
 
             if getattr(self, "plot_timer", None) is not None:
                 self.killTimer(self.plot_timer)

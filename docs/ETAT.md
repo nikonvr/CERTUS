@@ -29,17 +29,17 @@ En cas d'écart au bit : rejouer sur [cache Numba vierge](../../CERTUS-reports/r
 
 ## 2. Repères mesurés — conditions précisées par ligne
 
-Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](../../CERTUS-reports/nuit_2026-11-19/lot3/bilan.md)) — SEEL du `RESULT`, plantage de `RANK00` :
+Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bilan](../../CERTUS-reports/bancs_180rpm_2026-12-20/bilan.md)) — SEEL du `RESULT`, plantage de `RANK00`, meilleur ELITE en score :
 
-| composant | SEEL (nm) | plantage RANK00 | condition |
-|---|---:|---:|---|
-| dichroïque 48 c., `JSON-strat-example` | **0,182 nm** | 0 % | premium ; fente 2 nm (recherche) ; 2 373 strat., 12 blocs |
-| passe-bande 3 cav., vrai 35 c. | **0,3466** | 0 % | deep ; fente 2 nm (recherche) ; 1 515 strat., 21 blocs |
-| passe-bande 3 cav. deep livré, 36 c. | **0,3628** | 0 % | deep livré ; fente 2 nm (recherche) ; 1 436 strat., 21 blocs |
-| aléatoire `JSON-strat-random75`, 75 c. | **0,2142** | 0 % | fast livré ; fente fixe 2 nm ; 2 072 strat., 39 blocs |
-| aléatoire ×2 `r75x2`, fente native 1 nm | **0,4878** | 0 % | deep livré ; fente fixe 1 nm ; 4 020 strat., 43 blocs |
-| `r75x2` rampes livrées, fente 2 nm | **0,5157** | 0 % | deep livré ; fente fixe 2 nm ; 3 998 strat., 52 blocs |
-| passe-bande 5 cav., 99 c., 4 témoins | **0,544** (graine 42) | 0 % | fast ; fente 2 nm ; partition 0-22-42-76-99 ; `index_corridor_fixed_domain` armé ([rapport](../../CERTUS-reports/STRAT_A3_99c_grille_2026-10-24/bilan.md)) |
+| composant | SEEL (nm) | plantage RANK00 | `STRAT_BEST_ELITE` | condition |
+|---|---:|---:|---:|---|
+| dichroïque 48 c., `JSON-strat-example` | **0.1721 nm** | 0 % | 0.007699 | premium ; fente 2 nm (recherche) ; 2 287 strat., 7 blocs |
+| passe-bande 3 cav., vrai 35 c. | **0.4199** | 0 % | 0.055203 | deep ; fente 2 nm (recherche) ; 1 600 strat., 23 blocs ; 0.3466 à 0.125 nm/tour, écart dû à la cadence seule (expérience du bilan) |
+| passe-bande 3 cav. deep livré, 36 c. | **0.3625** | 0 % | 0.035091 | deep livré ; fente 2 nm (recherche) ; 1 554 strat., 29 blocs |
+| aléatoire `JSON-strat-random75`, 75 c. | **0.2244** | 0 % | 0.017443 | fast livré ; fente fixe 2 nm ; 1 901 strat., 45 blocs |
+| aléatoire ×2 `r75x2`, fente native 1 nm | **0.4842** | 0 % | 0.072916 | deep livré ; fente fixe 1 nm ; 4 035 strat., 63 blocs |
+| `r75x2` rampes livrées, fente 2 nm | **0.5612** | 0 % | 0.078731 | deep livré ; fente fixe 2 nm ; 3 866 strat., 10 blocs ; recherche locale refusée, le premier est un ELITE |
+| passe-bande 5 cav., 99 c., 4 témoins | **0,544** (graine 42) | 0 % | | mesuré le 2026-11-20 à 0.125 nm/tour, non re-mesuré ; fast ; fente 2 nm ; partition 0-22-42-76-99 ; `index_corridor_fixed_domain` armé ([rapport](../../CERTUS-reports/STRAT_A3_99c_grille_2026-10-24/bilan.md)) |
 
 **Lire ces chiffres :**
 - 🔴 Le `RESULT` porte le verdict du contrôle d'acceptation de la recherche locale : comparer aussi `STRAT_BEST_ELITE`, qui n'en dépend pas ([bilan](../../CERTUS-reports/nuit_2026-11-19/bilan_6_ecarts_35c_36c.md)).
@@ -88,7 +88,7 @@ Six bancs officiels et 99c du 2026-11-20, code `7a6fca38`, graine 42 ([bilan](..
 | 2026-11-19 | C1 (paramètre inactif par défaut) | STRAT : `strat_local_search_fresh_id` allumé (l'identifiant exporté du plan affiné change, le parent dans `parent_strategy_id`) | identifiants uniques contrôlés sur toute la liste (8 bancs sur 8 portaient l'identifiant du parent, [analyse](../../CERTUS-reports/ANALYSE_claude_2026-10-22/bilan.md)) |
 | 2026-11-20 | décision | SPLINE : budgets de la passe 2 d'Auto-Best au quart (2 500 / 5 000 / 10 000) | TSIO2 garde 84 % du gain pour 25 % du temps, TOTAL inchangé ([bilan](../../CERTUS-reports/nuit_2026-11-19/bilan_4_spline_chrono.md)) |
 | 2026-11-19 | décision D98 | STRAT : arrêt tardif (`oms_arming` = 1) au lieu de l'attente sans fin | même meilleur SEEL, 101 plans optiques purs déposables contre 0 ([rapport](../../CERTUS-reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)) |
-| 2026-12-20 | C1 (bits par défaut) | STRAT : `RATE_TURN_NM` et `SAMPLE_DD` passent de 0.125 à 0.5/3 nm (changé dans `22a809f2`) | la machine tourne à 180 tr/min (👤) ; repères du §2 mesurés à 0.125 nm, à re-mesurer |
+| 2026-12-20 | C1 (bits par défaut) | STRAT : `RATE_TURN_NM` et `SAMPLE_DD` passent de 0.125 à 0.5/3 nm (changé dans `22a809f2`) | la machine tourne à 180 tr/min (👤) ; repères du §2 re-mesurés le 2026-12-20 (99c non re-mesuré) |
 | 2026-12-20 | interdit 7 (source unique TMM) | `certus/physics/certus_tmm_smatrix.py` (Redheffer, Parratt), appelé seulement par `certus/api.py` avec `method="smatrix"` ; aucun optimiseur ni gradient ne l'utilise | contrôle croisé optionnel d'Abelès (métaux épais, ondes évanescentes) ; Abelès reste le moteur des résultats |
 
 ### STRAT

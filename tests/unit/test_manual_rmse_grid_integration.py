@@ -7,13 +7,19 @@ from typing import Any
 import numpy as np
 import pytest
 
+import certus.spline.certus_corridor_config as corridor_config
+import certus.spline.certus_corridor_exploration as exploration
+import certus.spline.certus_corridor_fitter as fitter
+import certus.spline.certus_corridor_orchestrator_utils as orchestrator_utils
 import certus.spline.spline_profile_corridors as spc
 from certus.spline.certus_index_spline_core import DataType, SplineOptConfig, canonical_spline_sigma_knots
 
 
 @pytest.fixture(autouse=True)
 def _narrow_corridor_budgets(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(spc, "corridor_profile_refit_maxfun", lambda *_a, **_k: 12)
+    # Patch where the walk reads the names (each module imported them by value).
+    monkeypatch.setattr(exploration, "corridor_profile_refit_maxfun", lambda *_a, **_k: 12)
+    monkeypatch.setattr(corridor_config, "corridor_profile_refit_maxfun", lambda *_a, **_k: 12)
 
 
 @pytest.fixture(autouse=True)
@@ -24,7 +30,7 @@ def _silent_global_opt_from_break(monkeypatch: pytest.MonkeyPatch) -> None:
     ) -> dict[str, Any]:
         return {"success": False, "rmse": float("nan")}
 
-    monkeypatch.setattr(spc, "quick_pwlnk_refit_result_dict", _fake_quick)
+    monkeypatch.setattr(orchestrator_utils, "quick_pwlnk_refit_result_dict", _fake_quick)
 
 
 def test_manual_grid_reverse_extra_then_base_duplicate_keeps_coverage_complete(
@@ -116,7 +122,10 @@ def test_manual_grid_reverse_extra_then_base_duplicate_keeps_coverage_complete(
                 return float(rr)
         return float(1.25 + abs(dn - 3060.0) * 2e-4)
 
+    fake_fit_calls = {"n": 0}
+
     def fake_fit(cfg2, ski, d_nm, x_seed, bounds_nodes, **_kw: Any) -> dict[str, Any] | None:
+        fake_fit_calls["n"] += 1
         dn = float(d_nm)
         lam_v = np.asarray(cfg2.lam_nm, dtype=np.float64).ravel()
         n_l = lam_v.size
@@ -138,7 +147,8 @@ def test_manual_grid_reverse_extra_then_base_duplicate_keeps_coverage_complete(
             "k_lam": k_lami,
         }
 
-    monkeypatch.setattr(spc, "_fit_nodes_at_fixed_d", fake_fit)
+    # The walk imports _fit_nodes_at_fixed_d from the fitter module at call time.
+    monkeypatch.setattr(fitter, "_fit_nodes_at_fixed_d", fake_fit)
 
     out = spc.compute_regular_grid_rmse_profile(
         cfg,
@@ -148,6 +158,7 @@ def test_manual_grid_reverse_extra_then_base_duplicate_keeps_coverage_complete(
         breakpoint_lookback_points=3,
     )
 
+    assert fake_fit_calls["n"] > 0, "the scripted fit never reached the grid walk: real fits ran instead"
     assert str(out.get("profile_d_status", "")) == "manual_grid"
 
     pk = np.asarray(out["profile_d_manual_grid_point_kind"], dtype=np.int32).ravel()

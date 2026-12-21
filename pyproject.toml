@@ -190,8 +190,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_index_spline_execution\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_manualmesh_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_mixins_ui\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_rendering\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_settings\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_events\\.py$",

@@ -10,7 +10,7 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -68,10 +68,15 @@ from certus.utils.certus_progress_tracker import StepState, build_progress_snaps
 from certus.utils.certus_qsettings import certus_settings
 from certus.utils.errors import describe_error
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
+
 logger = logging.getLogger("CERTUS_INDEX_SPLINE")
 
 
-class _SettingsMixin:
+class _SettingsMixin(_IndexSplineHost):
     """Mixin containing defaults reset, loading and uncertainty settings methods."""
 
     def _apply_default_square_plot_split(self) -> None:
@@ -345,7 +350,7 @@ class _SettingsMixin:
 
         if not path:
             path, _ = QFileDialog.getOpenFileName(
-                self,
+                cast("Any", self),
                 "Spectrum",
                 self._spectrum_open_dialog_start_path(),
                 "Data (*.csv *.xlsx *.xls);;All (*.*)",
@@ -414,7 +419,7 @@ class _SettingsMixin:
             return True
 
         except NUMERICAL_FAULT_EXCEPTIONS as e:
-            QMessageBox.critical(self, "Loading", describe_error(e))
+            QMessageBox.critical(cast("Any", self), "Loading", describe_error(e))
 
             logger.exception("load")
 
@@ -530,8 +535,9 @@ class _SettingsMixin:
                 self._rmse_fit_overlay_items.append(reg_active)
 
     def _on_rmse_fit_window_dialog(self) -> None:
+        self_any: Any = self
 
-        dlg = QDialog(self)
+        dlg = QDialog(cast("Any", self))
 
         dlg.setWindowTitle("Spectral RMSE Window")
 
@@ -539,7 +545,7 @@ class _SettingsMixin:
 
         chk = QCheckBox("Limit optimization MSE/RMSE to a λ band (nm)")
 
-        chk.setChecked(self._rmse_fit_lambda_enabled)
+        chk.setChecked(self_any._rmse_fit_lambda_enabled)
 
         chk.setToolTip(
             "If checked: only experimental points in [lambda_min, lambda_max] enter the spectral loss. "
@@ -565,9 +571,9 @@ class _SettingsMixin:
 
             sp.setSingleStep(1.0)
 
-        sp_lo.setValue(float(self._rmse_fit_lambda_lo))
+        sp_lo.setValue(float(self_any._rmse_fit_lambda_lo))
 
-        sp_hi.setValue(float(self._rmse_fit_lambda_hi))
+        sp_hi.setValue(float(self_any._rmse_fit_lambda_hi))
 
         sp_lo.setToolTip("Lower bound (nm) of the RMSE band.")
 
@@ -599,9 +605,9 @@ class _SettingsMixin:
 
         def _do_reset() -> None:
 
-            sp_lo.setValue(float(self._rmse_fit_lambda_lo_default))
+            sp_lo.setValue(float(self_any._rmse_fit_lambda_lo_default))
 
-            sp_hi.setValue(float(self._rmse_fit_lambda_hi_default))
+            sp_hi.setValue(float(self_any._rmse_fit_lambda_hi_default))
 
         chk.toggled.connect(_apply_enable)
 
@@ -691,7 +697,7 @@ class _SettingsMixin:
         if not hasattr(self, "_w_full_adv") or lay_page is None:
             return
 
-        dlg = QDialog(self)
+        dlg = QDialog(cast("Any", self))
 
         dlg.setWindowTitle("Advanced settings - INDEX-SPLINE")
 

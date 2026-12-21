@@ -7,7 +7,7 @@ Contains _PlotMixin and _UIBuilderMixin.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -67,6 +67,11 @@ from certus.ui.certus_ui import (
 )
 from certus.utils.certus_reset_framework import create_reset_button
 from certus.utils.certus_ux import OBJ, Typography
+
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
 logger = logging.getLogger("CERTUS_INDEX_SPLINE")
 
@@ -230,7 +235,7 @@ class _PlotMixin(_CorridorRmsePlotMixin):
         except NUMERICAL_FAULT_EXCEPTIONS:
             pn.autoRange()
 
-class _UIBuilderMixin:
+class _UIBuilderMixin(_IndexSplineHost):
     """Mixin containing UI-construction tab methods."""
 
     def _build_ui(self) -> None:
@@ -249,7 +254,9 @@ class _UIBuilderMixin:
             module_name="CERTUS_INDEX_SPLINE",
         )
         self._theme_toggle = CertusThemeToggle(hdr_w)
-        hdr_w.layout().addWidget(self._theme_toggle)
+        hdr_lay = hdr_w.layout()
+        if hdr_lay is not None:
+            hdr_lay.addWidget(self._theme_toggle)
         outer.addWidget(hdr_w)
 
         root_layout = QHBoxLayout()
@@ -478,17 +485,17 @@ class _UIBuilderMixin:
         self._refresh_post_optimization_option_controls()
 
         install_standard_shortcuts(
-            self,
+            cast("Any", self),
             run=self._on_run,
             stop=self._on_stop,
             help=lambda: open_documentation("CERTUS_INDEX_SPLINE"),
         )
 
-        def _on_spline_file_dropped(paths) -> None:
+        def _on_spline_file_dropped(paths: Any) -> None:
             if paths and hasattr(self, "_on_load"):
-                open_dropped_file(self, paths[0], self._on_load)
+                open_dropped_file(cast("Any", self), paths[0], self._on_load)
 
-        enable_file_drop(self, _on_spline_file_dropped, extensions=("csv", "xlsx", "xls", "txt", "dat"))
+        enable_file_drop(cast("Any", self), _on_spline_file_dropped, extensions=("csv", "xlsx", "xls", "txt", "dat"))
 
     def _on_stepper_activated(self, step_index: int) -> None:
         idx = int(max(0, min(step_index, 6)))
@@ -681,8 +688,8 @@ class _UIBuilderMixin:
         self.plot_data_preview_k.showGrid(x=True, y=True, alpha=0.25)
         _apply_fixed_log_k_axis(self.plot_data_preview_k)
 
-        spl_prev.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_data_preview_n))
-        spl_prev.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_data_preview_k))
+        spl_prev.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_data_preview_n))
+        spl_prev.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_data_preview_k))
         spl_prev.setStretchFactor(0, 1)
         spl_prev.setStretchFactor(1, 1)
 
@@ -702,7 +709,9 @@ class _UIBuilderMixin:
             ]
         )
         self.table_nk.setEditTriggers(ExcelTableWidget.EditTrigger.NoEditTriggers)
-        self.table_nk.horizontalHeader().setStretchLastSection(True)
+        hdr_nk = self.table_nk.horizontalHeader()
+        if hdr_nk is not None:
+            hdr_nk.setStretchLastSection(True)
         self.table_nk.setToolTip(
             "λ grid by spectral region: 2 nm step (<=400 nm), 5 nm (400-1200 nm), "
             "10 nm beyond; n, k and envelopes interpolated from result mesh. "
@@ -747,7 +756,9 @@ class _UIBuilderMixin:
         self.table_data_th.setColumnCount(7)
         self.table_data_th.setHorizontalHeaderLabels(["lambda (nm)", "n", "k", "d (nm)", "ns", "Tth", "Rth"])
         self.table_data_th.setEditTriggers(ExcelTableWidget.EditTrigger.NoEditTriggers)
-        self.table_data_th.horizontalHeader().setStretchLastSection(True)
+        hdr_data_th = self.table_data_th.horizontalHeader()
+        if hdr_data_th is not None:
+            hdr_data_th.setStretchLastSection(True)
         self.table_data_th.setToolTip(
             "Theoretical grid aligned on reporting λ mesh. Refreshed from best-live snapshot during optimization."
         )
@@ -838,7 +849,7 @@ class _UIBuilderMixin:
             x_label="Wavelength (nm)",
         )
         self.plot_ov_T.showGrid(x=True, y=True, alpha=0.25)
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_ov_T))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_ov_T))
 
         # Right: Extracted n & k
         self.plot_ov_nk = CertusScientificPlot(
@@ -847,7 +858,7 @@ class _UIBuilderMixin:
             x_label="Wavelength (nm)",
         )
         self.plot_ov_nk.showGrid(x=True, y=True, alpha=0.25)
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_ov_nk))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_ov_nk))
 
         spl.setSizes([600, 600])
         lay.addWidget(spl, 1)

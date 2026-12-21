@@ -273,7 +273,8 @@ def _commit_files(repo: Path, sha: str) -> list[tuple[int, int, str]]:
 
 
 def _is_code(path: str) -> bool:
-    return not path.startswith("tests/") and not path.endswith((".md", ".json"))
+    # pyproject.toml is checked line by line (check_pyproject): it is not counted as a code file.
+    return not path.startswith("tests/") and not path.endswith((".md", ".json")) and path != PYPROJECT
 
 
 def check_commits(repo: Path, base: str, head: str, lot_id: str, lot: dict[str, Any]) -> tuple[list[Violation], list[tuple[str, list[str]]]]:

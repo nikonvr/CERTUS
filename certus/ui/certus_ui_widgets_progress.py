@@ -1,5 +1,5 @@
 import time
-from typing import Any
+from typing import Any, cast
 
 import pyqtgraph.exporters  # pylint: disable=unused-import
 from PyQt6.QtCore import (
@@ -64,7 +64,7 @@ def _format_progress_status(
 class ProgressDialog(QWidget):
     """Progress dialog with cancellation support"""
 
-    canceled = pyqtSignal()
+    canceled = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(self, title: str = "Processing...", parent=None, run_id: str | None = None, run_context: Any | None = None) -> None:
 
@@ -146,8 +146,9 @@ class ProgressDialog(QWidget):
             self._stage_value_label.setVisible(True)
             self._stage_value_label.setText(snapshot.phase)
         if snapshot.display_ratio is not None:
-            self._display_progress = smooth_progress(self._display_progress, snapshot.display_ratio)
-            target_val = round(100 * self._display_progress)
+            self_any: Any = self
+            self_any._display_progress = smooth_progress(self_any._display_progress, snapshot.display_ratio)
+            target_val = round(100 * self_any._display_progress)
             self._overall_value_label.setText(f"{target_val}%")
             self.progress_bar.setValue(target_val)
         if snapshot.eta_seconds is not None:
@@ -193,7 +194,7 @@ class ProgressDialog(QWidget):
 class DualStageProgressWidget(QWidget):
     """Reusable dual-stage progress widget with global and current-stage gauges."""
 
-    canceled = pyqtSignal()
+    canceled = pyqtSignal()  # type: ignore[call-arg]
 
     def __init__(
         self,
@@ -363,7 +364,7 @@ class DualStageProgressWidget(QWidget):
     def set_time_budget(self, budget_seconds: float) -> None:
         self._time_budget = budget_seconds
 
-    def update(
+    def update(  # type: ignore[override]  # domain progress update API intentionally shadows QWidget.update
         self,
         iteration: int,
         max_iter: int,
@@ -379,7 +380,7 @@ class DualStageProgressWidget(QWidget):
             self.start()
 
         now = time.time()
-        elapsed = now - self._start_time
+        elapsed = now - cast("float", self._start_time)
         dt = now - (self._last_time or now)
 
         if dt > 0 and evals > 0:
@@ -446,7 +447,7 @@ class DualStageProgressWidget(QWidget):
         if extra_info:
             parts.append(extra_info)
         if getattr(self, "_time_budget", None):
-            remaining = max(0.0, float(self._time_budget) - elapsed)
+            remaining = max(0.0, float(cast("Any", self._time_budget)) - elapsed)
             parts.append(f"ETA {self._format_time(remaining)}")
         self.info_label.setText(" | ".join(parts) if parts else "Working...")
         self.detail_label.setText(_format_progress_status(

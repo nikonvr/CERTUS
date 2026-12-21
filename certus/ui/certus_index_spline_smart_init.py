@@ -323,120 +323,7 @@ class SmartInitPreviewManager:
         grid_lay.addWidget(QLabel("<b>k</b>"), 0, 9)
         grid_lay.addWidget(QLabel("<b>auto</b>"), 0, 10)
 
-        # Scale slider integers to floats
-        self.scale_n = 1000.0  # 1.0 -> 3.0
-        self.scale_L = 1000.0  # L_lo -> L_hi
-
-        def create_small_button(text: str, width: int = 18) -> QPushButton:
-            btn = QPushButton(text)
-            btn.setFixedSize(width, 18)
-            btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: {CertusTheme.SURFACE_HOVER};
-                    color: {CertusTheme.TEXT_MAIN};
-                    border: 1px solid {CertusTheme.BORDER};
-                    border-radius: 3px;
-                    font-weight: bold;
-                    font-size: {Typography.BODY_LG}pt;
-                    padding: 0px;
-                }}
-                QPushButton:hover {{
-                    background: {CertusTheme.SURFACE};
-                    border: 1px solid {CertusTheme.PRIMARY};
-                    color: {CertusTheme.PRIMARY};
-                }}
-                QPushButton:pressed {{
-                    background: {CertusTheme.PRIMARY};
-                    color: {CertusTheme.PRIMARY_TEXT};
-                }}
-            """)
-            return btn
-
-        def make_step_fn(sl: QSlider, delta: int) -> Callable[[], None]:
-            def fn() -> None:
-                new_val = max(sl.minimum(), min(sl.maximum(), sl.value() + delta))
-                sl.setValue(new_val)
-            return fn
-
-        for i in range(self.k_n):
-            s_val = float(self.sk[i])
-            wl = 1.0 / max(s_val, 1e-30)
-
-            grid_lay.addWidget(QLabel(f"#{i+1}"), i + 1, 0)
-            grid_lay.addWidget(QLabel(f"{wl:.0f} nm"), i + 1, 1)
-
-            # n slider
-            sl_n = QSlider(Qt.Orientation.Horizontal)
-            sl_n.setRange(int(1.0 * self.scale_n), int(3.3 * self.scale_n))
-            sl_n.setValue(round(float(self.n_phys[i]) * self.scale_n))
-            sl_n.setMaximumWidth(100)
-            self.sliders_n.append(sl_n)
-
-            btn_n_minus = create_small_button("-")
-            btn_n_minus.clicked.connect(make_step_fn(sl_n, -1))
-            grid_lay.addWidget(btn_n_minus, i + 1, 2)
-
-            grid_lay.addWidget(sl_n, i + 1, 3)
-
-            btn_n_plus = create_small_button("+")
-            btn_n_plus.clicked.connect(make_step_fn(sl_n, 1))
-            grid_lay.addWidget(btn_n_plus, i + 1, 4)
-
-            lbl_n = QLabel(f"{float(self.n_phys[i]):.3f}")
-            lbl_n.setFixedWidth(45)
-            self.lbls_n.append(lbl_n)
-            grid_lay.addWidget(lbl_n, i + 1, 5)
-
-            # k slider
-            sl_L = QSlider(Qt.Orientation.Horizontal)
-            sl_L.setRange(int(self.L_lo_g * self.scale_L), int(self.L_hi_g * self.scale_L))
-            sl_L.setValue(round(float(self.L_nodes[i]) * self.scale_L))
-            sl_L.setMaximumWidth(100)
-            self.sliders_L.append(sl_L)
-
-            btn_L_minus = create_small_button("-")
-            btn_L_minus.clicked.connect(make_step_fn(sl_L, -50))
-            grid_lay.addWidget(btn_L_minus, i + 1, 6)
-
-            grid_lay.addWidget(sl_L, i + 1, 7)
-
-            btn_L_plus = create_small_button("+")
-            btn_L_plus.clicked.connect(make_step_fn(sl_L, 50))
-            grid_lay.addWidget(btn_L_plus, i + 1, 8)
-
-            lbl_k = QLabel(f"{np.exp(float(self.L_nodes[i])):.1e}")
-            lbl_k.setFixedWidth(55)
-            self.lbls_k.append(lbl_k)
-            grid_lay.addWidget(lbl_k, i + 1, 9)
-
-            # nkd local search button
-            btn_nkd = create_small_button("nkd", width=30)
-            btn_nkd.setToolTip("Optimize n, k at this knot & neighbors + thickness d (7 params)")
-            btn_nkd.clicked.connect(functools.partial(self.run_nkd_local_opt, i))
-            grid_lay.addWidget(btn_nkd, i + 1, 10)
-
-            # Setup slider connections
-            def _make_n_changed(idx=i, sl=sl_n, lbl=lbl_n) -> Callable[[], None]:
-                def _fn() -> None:
-                    val = float(sl.value()) / self.scale_n
-                    self.n_phys[idx] = val
-                    self.state.n_phys[idx] = val
-                    lbl.setText(f"{val:.3f}")
-                    self.recalculate()
-                return _fn
-
-            def _make_L_changed(idx=i, sl=sl_L, lbl_kp=lbl_k) -> Callable[[], None]:
-                def _fn() -> None:
-                    val = float(sl.value()) / self.scale_L
-                    self.L_nodes[idx] = val
-                    self.state.L_nodes[idx] = val
-                    lbl_kp.setText(f"{np.exp(val):.1e}")
-                    self.recalculate()
-                return _fn
-
-            sl_n.valueChanged.connect(_make_n_changed())
-            sl_L.valueChanged.connect(_make_L_changed())
+        self._populate_knot_slider_rows(grid_lay)
 
         # Thickness slider card
         card_d = CertusCard("Layer Thickness Slider")
@@ -647,6 +534,122 @@ class SmartInitPreviewManager:
         dlg_layout = QVBoxLayout(self.dlg)
         dlg_layout.setContentsMargins(0, 0, 0, 0)
         dlg_layout.addWidget(self.scroll_area)
+
+    def _populate_knot_slider_rows(self, grid_lay: QGridLayout) -> None:
+        # Scale slider integers to floats
+        self.scale_n = 1000.0  # 1.0 -> 3.0
+        self.scale_L = 1000.0  # L_lo -> L_hi
+
+        def create_small_button(text: str, width: int = 18) -> QPushButton:
+            btn = QPushButton(text)
+            btn.setFixedSize(width, 18)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setStyleSheet(f"""
+                QPushButton {{
+                    background: {CertusTheme.SURFACE_HOVER};
+                    color: {CertusTheme.TEXT_MAIN};
+                    border: 1px solid {CertusTheme.BORDER};
+                    border-radius: 3px;
+                    font-weight: bold;
+                    font-size: {Typography.BODY_LG}pt;
+                    padding: 0px;
+                }}
+                QPushButton:hover {{
+                    background: {CertusTheme.SURFACE};
+                    border: 1px solid {CertusTheme.PRIMARY};
+                    color: {CertusTheme.PRIMARY};
+                }}
+                QPushButton:pressed {{
+                    background: {CertusTheme.PRIMARY};
+                    color: {CertusTheme.PRIMARY_TEXT};
+                }}
+            """)
+            return btn
+
+        def make_step_fn(sl: QSlider, delta: int) -> Callable[[], None]:
+            def fn() -> None:
+                new_val = max(sl.minimum(), min(sl.maximum(), sl.value() + delta))
+                sl.setValue(new_val)
+            return fn
+
+        for i in range(self.k_n):
+            s_val = float(self.sk[i])
+            wl = 1.0 / max(s_val, 1e-30)
+
+            grid_lay.addWidget(QLabel(f"#{i+1}"), i + 1, 0)
+            grid_lay.addWidget(QLabel(f"{wl:.0f} nm"), i + 1, 1)
+
+            # n slider
+            sl_n = QSlider(Qt.Orientation.Horizontal)
+            sl_n.setRange(int(1.0 * self.scale_n), int(3.3 * self.scale_n))
+            sl_n.setValue(round(float(self.n_phys[i]) * self.scale_n))
+            sl_n.setMaximumWidth(100)
+            self.sliders_n.append(sl_n)
+
+            btn_n_minus = create_small_button("-")
+            btn_n_minus.clicked.connect(make_step_fn(sl_n, -1))
+            grid_lay.addWidget(btn_n_minus, i + 1, 2)
+
+            grid_lay.addWidget(sl_n, i + 1, 3)
+
+            btn_n_plus = create_small_button("+")
+            btn_n_plus.clicked.connect(make_step_fn(sl_n, 1))
+            grid_lay.addWidget(btn_n_plus, i + 1, 4)
+
+            lbl_n = QLabel(f"{float(self.n_phys[i]):.3f}")
+            lbl_n.setFixedWidth(45)
+            self.lbls_n.append(lbl_n)
+            grid_lay.addWidget(lbl_n, i + 1, 5)
+
+            # k slider
+            sl_L = QSlider(Qt.Orientation.Horizontal)
+            sl_L.setRange(int(self.L_lo_g * self.scale_L), int(self.L_hi_g * self.scale_L))
+            sl_L.setValue(round(float(self.L_nodes[i]) * self.scale_L))
+            sl_L.setMaximumWidth(100)
+            self.sliders_L.append(sl_L)
+
+            btn_L_minus = create_small_button("-")
+            btn_L_minus.clicked.connect(make_step_fn(sl_L, -50))
+            grid_lay.addWidget(btn_L_minus, i + 1, 6)
+
+            grid_lay.addWidget(sl_L, i + 1, 7)
+
+            btn_L_plus = create_small_button("+")
+            btn_L_plus.clicked.connect(make_step_fn(sl_L, 50))
+            grid_lay.addWidget(btn_L_plus, i + 1, 8)
+
+            lbl_k = QLabel(f"{np.exp(float(self.L_nodes[i])):.1e}")
+            lbl_k.setFixedWidth(55)
+            self.lbls_k.append(lbl_k)
+            grid_lay.addWidget(lbl_k, i + 1, 9)
+
+            # nkd local search button
+            btn_nkd = create_small_button("nkd", width=30)
+            btn_nkd.setToolTip("Optimize n, k at this knot & neighbors + thickness d (7 params)")
+            btn_nkd.clicked.connect(functools.partial(self.run_nkd_local_opt, i))
+            grid_lay.addWidget(btn_nkd, i + 1, 10)
+
+            # Setup slider connections
+            def _make_n_changed(idx=i, sl=sl_n, lbl=lbl_n) -> Callable[[], None]:
+                def _fn() -> None:
+                    val = float(sl.value()) / self.scale_n
+                    self.n_phys[idx] = val
+                    self.state.n_phys[idx] = val
+                    lbl.setText(f"{val:.3f}")
+                    self.recalculate()
+                return _fn
+
+            def _make_L_changed(idx=i, sl=sl_L, lbl_kp=lbl_k) -> Callable[[], None]:
+                def _fn() -> None:
+                    val = float(sl.value()) / self.scale_L
+                    self.L_nodes[idx] = val
+                    self.state.L_nodes[idx] = val
+                    lbl_kp.setText(f"{np.exp(val):.1e}")
+                    self.recalculate()
+                return _fn
+
+            sl_n.valueChanged.connect(_make_n_changed())
+            sl_L.valueChanged.connect(_make_L_changed())
 
     def plot_exp_data(self) -> None:
         try:

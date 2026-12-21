@@ -27,7 +27,10 @@ def dialogs(monkeypatch):
     from certus.ui.certus_base_app import CertusBaseApp
 
     monkeypatch.setattr(CertusBaseApp, "notify_info", lambda *a, **k: opened.append("information"))
-    monkeypatch.setattr(common, "show_load_summary_dialog", lambda *a, **k: opened.append("summary"))
+    # `_post_load_config` lives in certus_metal_base_app and calls the name bound there.
+    import certus.ui.certus_metal_base_app as base_app
+
+    monkeypatch.setattr(base_app, "show_load_summary_dialog", lambda *a, **k: opened.append("summary"))
     return opened
 
 
@@ -56,3 +59,10 @@ def test_an_interactive_load_still_confirms(qapp, dialogs) -> None:
     window._post_load_config("config.json", {"physical_params": {}})
 
     assert "information" in dialogs
+
+
+def test_the_summary_patch_is_the_one_the_metal_windows_call(dialogs) -> None:
+    """Negative control: `_post_load_config` calls the name bound in certus_metal_base_app, not the real dialog."""
+    import certus.ui.certus_metal_base_app as base_app
+
+    assert base_app.show_load_summary_dialog.__module__ != "certus.utils.certus_load_summary"

@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import functools
+import logging
+import os
 import time
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
+from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS
 from certus.ui.certus_qt_widgets import QCheckBox
 from certus.utils.certus_re_helpers import (
     _RE_CANONICAL_SHEETS,
@@ -244,3 +247,62 @@ def populate_re_targets_and_table(host: Any, wls_meas: Any, spectra_columns: Any
         f"RE: {n_pts} measurement points stored ({ch_summ}). 1 display row per channel.",
         "INFO",
     )
+
+
+def handle_re_header_warnings(host: Any, re_header_warnings: Any) -> None:
+    if re_header_warnings:
+        try:
+            host.set_validation_status("OK")
+            for _w in re_header_warnings:
+                host.add_validation_warning(f"RE header inference: {_w}")
+        except NUMERICAL_FAULT_EXCEPTIONS as exc:
+            host.logger.warning("RE validation status/warnings update skipped: %s", exc)
+
+        if os.environ.get("CERTUS_RE_HEADLESS") == "1":
+            logging.warning(
+                "RE header warnings (headless): %s",
+                " | ".join(re_header_warnings),
+            )
+
+        else:
+            from PyQt6.QtWidgets import QMessageBox
+
+            QMessageBox.warning(
+                cast("Any", host),
+                "RE  column header interpretation",
+                "The file was loaded, but some settings were **inferred automatically**. "
+                "Please verify they match your intent:\n\n " + "\n\n ".join(re_header_warnings),
+            )
+    else:
+        try:
+            host.set_validation_status("OK")
+        except NUMERICAL_FAULT_EXCEPTIONS as exc:
+            host.logger.warning("RE validation status update skipped: %s", exc)
+
+
+def init_re_fit_window(host: Any) -> None:
+    if (
+        host._re_meas_lambda_min_nm is not None
+        and host._re_meas_lambda_max_nm is not None
+        and hasattr(host, "re_fit_lambda_min_spin")
+        and hasattr(host, "re_fit_lambda_max_spin")
+    ):
+        host.re_fit_lambda_min_spin.blockSignals(True)
+
+        host.re_fit_lambda_max_spin.blockSignals(True)
+
+        try:
+            host.re_fit_lambda_min_spin.setValue(float(host._re_meas_lambda_min_nm))
+
+            host.re_fit_lambda_max_spin.setValue(float(host._re_meas_lambda_max_nm))
+
+        finally:
+            host.re_fit_lambda_min_spin.blockSignals(False)
+
+            host.re_fit_lambda_max_spin.blockSignals(False)
+
+        host.log(
+            "RE: fit lambda window initialized from workbook measurement range "
+            f"[{float(host._re_meas_lambda_min_nm):.1f}, {float(host._re_meas_lambda_max_nm):.1f}] nm.",
+            "INFO",
+        )

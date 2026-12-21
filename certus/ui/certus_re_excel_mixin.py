@@ -38,6 +38,8 @@ from certus.ui.certus_qt_widgets import (
     QWidget,
 )
 from certus.ui.certus_re_excel_load_helpers import (
+    handle_re_header_warnings,
+    init_re_fit_window,
     populate_re_targets_and_table,
     read_re_workbook_sheets,
 )
@@ -971,34 +973,7 @@ class CertusREExcelMixin(_REHost):
                 re_header_warnings is not None
             )
 
-            if re_header_warnings:
-                try:
-                    self.set_validation_status("OK")
-                    for _w in re_header_warnings:
-                        self.add_validation_warning(f"RE header inference: {_w}")
-                except NUMERICAL_FAULT_EXCEPTIONS as exc:
-                    self.logger.warning("RE validation status/warnings update skipped: %s", exc)
-
-                if os.environ.get("CERTUS_RE_HEADLESS") == "1":
-                    logging.warning(
-                        "RE header warnings (headless): %s",
-                        " | ".join(re_header_warnings),
-                    )
-
-                else:
-                    from PyQt6.QtWidgets import QMessageBox
-
-                    QMessageBox.warning(
-                        cast("Any", self),
-                        "RE  column header interpretation",
-                        "The file was loaded, but some settings were **inferred automatically**. "
-                        "Please verify they match your intent:\n\n " + "\n\n ".join(re_header_warnings),
-                    )
-            else:
-                try:
-                    self.set_validation_status("OK")
-                except NUMERICAL_FAULT_EXCEPTIONS as exc:
-                    self.logger.warning("RE validation status update skipped: %s", exc)
+            handle_re_header_warnings(self, re_header_warnings)
 
             col_desc = ", ".join(
                 f"{s.raw_header}->{s.target_type} ={s.angle_deg} pol={s.pol} "
@@ -1104,31 +1079,7 @@ class CertusREExcelMixin(_REHost):
 
             self._re_workbook_path = str(Path(path).resolve())
 
-            if (
-                self._re_meas_lambda_min_nm is not None
-                and self._re_meas_lambda_max_nm is not None
-                and hasattr(self, "re_fit_lambda_min_spin")
-                and hasattr(self, "re_fit_lambda_max_spin")
-            ):
-                self.re_fit_lambda_min_spin.blockSignals(True)
-
-                self.re_fit_lambda_max_spin.blockSignals(True)
-
-                try:
-                    self.re_fit_lambda_min_spin.setValue(float(self._re_meas_lambda_min_nm))
-
-                    self.re_fit_lambda_max_spin.setValue(float(self._re_meas_lambda_max_nm))
-
-                finally:
-                    self.re_fit_lambda_min_spin.blockSignals(False)
-
-                    self.re_fit_lambda_max_spin.blockSignals(False)
-
-                self.log(
-                    "RE: fit lambda window initialized from workbook measurement range "
-                    f"[{float(self._re_meas_lambda_min_nm):.1f}, {float(self._re_meas_lambda_max_nm):.1f}] nm.",
-                    "INFO",
-                )
+            init_re_fit_window(self)
 
             self._apply_re_excel_readout_from_file(lambda_ref, spectra_columns)
 

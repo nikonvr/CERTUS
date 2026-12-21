@@ -412,6 +412,141 @@ QPushButton#{OBJ.ICON_BUTTON}:hover {{
 }}"""
 
 
+def _controls_overrides_css(
+    primary: str, primary_soft: str, danger: str, border: str, surface: str,
+    surface_hover: str, text_sub: str, font_xs: int | float, font_sm: int | float,
+    r_sm: int, r_md: int, sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Subtle text (captions, hints, timestamps) ------------------------- */
+QLabel#{OBJ.SUBTLE_TEXT} {{
+    color: {text_sub};
+    font-size: {font_sm}pt;
+}}
+
+/* -- Keyboard key indicator (Ctrl+K, Esc, ...) ------------------------- */
+QLabel#{OBJ.KBD} {{
+    background-color: {surface_hover};
+    color: {text_sub};
+    border: 1px solid {border};
+    border-radius: {r_sm}px;
+    padding: 1px 6px;
+    font-family: {Typography.FAMILY_MONO};
+    font-size: {font_xs}pt;
+    font-weight: 600;
+}}
+
+/* -- Divider --------------------------------------------------------- */
+QFrame#{OBJ.DIVIDER} {{
+    background-color: {border};
+    border: none;
+    max-height: 1px;
+    min-height: 1px;
+}}
+
+/* -- Search input (Command palette, filter bars) ----------------------- */
+QLineEdit#{OBJ.SEARCH_INPUT} {{
+    background-color: {surface};
+    border: 1px solid {border};
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_md}px {sp_sm}px {sp_lg * 2}px;
+    font-size: 11pt;
+    min-height: 34px;
+}}
+QLineEdit#{OBJ.SEARCH_INPUT}:focus {{
+    border-color: {primary};
+}}
+
+/* -- Modern scrollbars ------------------------------------------------- */
+QScrollBar:vertical {{
+    background: transparent;
+    width: 10px;
+    margin: 0;
+    border: none;
+}}
+QScrollBar::handle:vertical {{
+    background: {border};
+    border-radius: 4px;
+    min-height: 32px;
+}}
+QScrollBar::handle:vertical:hover {{
+    background: {text_sub};
+}}
+QScrollBar::handle:vertical:pressed {{
+    background: {primary};
+}}
+QScrollBar::add-line:vertical,
+QScrollBar::sub-line:vertical {{
+    height: 0px;
+    background: transparent;
+    border: none;
+}}
+QScrollBar:horizontal {{
+    background: transparent;
+    height: 10px;
+    margin: 0;
+    border: none;
+}}
+QScrollBar::handle:horizontal {{
+    background: {border};
+    border-radius: 4px;
+    min-width: 32px;
+}}
+QScrollBar::handle:horizontal:hover {{
+    background: {text_sub};
+}}
+QScrollBar::handle:horizontal:pressed {{
+    background: {primary};
+}}
+QScrollBar::add-line:horizontal,
+QScrollBar::sub-line:horizontal {{
+    width: 0px;
+    background: transparent;
+    border: none;
+}}
+
+/* -- Table headers ----------------------------------------------------- */
+QHeaderView::section {{
+    background-color: {surface_hover};
+    color: {text_sub};
+    border: none;
+    border-right: 1px solid {border};
+    border-bottom: 1px solid {border};
+    padding: {sp_sm}px {sp_md}px;
+    font-weight: 600;
+    font-size: {font_sm}pt;
+}}
+QHeaderView::section:hover {{
+    background-color: {primary_soft};
+    color: {primary};
+}}
+
+/* -- Combo chevron (needs themed PNG/SVG ideally; we rely on default)  */
+QComboBox {{
+    padding-right: {sp_lg}px;
+}}
+
+/* -- Dock / splitter handle ------------------------------------------- */
+QSplitter::handle {{
+    background-color: transparent;
+}}
+QSplitter::handle:hover {{
+    background-color: {primary_soft};
+}}
+QSplitter::handle:horizontal {{
+    width: 6px;
+}}
+QSplitter::handle:vertical {{
+    height: 6px;
+}}
+
+/* -- Error emphasis (QLineEdit[error="true"]) ------------------------- */
+QLineEdit[error="true"],
+QSpinBox[error="true"],
+QDoubleSpinBox[error="true"] {{
+    border: 1px solid {danger};
+}}"""
+
+
 def build_premium_overrides(_theme: str | None = None) -> str:
     """Build the premium QSS overrides string.
 
@@ -571,134 +706,11 @@ QPushButton:disabled {{
     sp_sm, sp_md, sp_lg,
 )}
 
-/* -- Subtle text (captions, hints, timestamps) ------------------------- */
-QLabel#{OBJ.SUBTLE_TEXT} {{
-    color: {text_sub};
-    font-size: {font_sm}pt;
-}}
-
-/* -- Keyboard key indicator (Ctrl+K, Esc, ...) ------------------------- */
-QLabel#{OBJ.KBD} {{
-    background-color: {surface_hover};
-    color: {text_sub};
-    border: 1px solid {border};
-    border-radius: {r_sm}px;
-    padding: 1px 6px;
-    font-family: {Typography.FAMILY_MONO};
-    font-size: {font_xs}pt;
-    font-weight: 600;
-}}
-
-/* -- Divider --------------------------------------------------------- */
-QFrame#{OBJ.DIVIDER} {{
-    background-color: {border};
-    border: none;
-    max-height: 1px;
-    min-height: 1px;
-}}
-
-/* -- Search input (Command palette, filter bars) ----------------------- */
-QLineEdit#{OBJ.SEARCH_INPUT} {{
-    background-color: {surface};
-    border: 1px solid {border};
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_md}px {sp_sm}px {sp_lg * 2}px;
-    font-size: 11pt;
-    min-height: 34px;
-}}
-QLineEdit#{OBJ.SEARCH_INPUT}:focus {{
-    border-color: {primary};
-}}
-
-/* -- Modern scrollbars ------------------------------------------------- */
-QScrollBar:vertical {{
-    background: transparent;
-    width: 10px;
-    margin: 0;
-    border: none;
-}}
-QScrollBar::handle:vertical {{
-    background: {border};
-    border-radius: 4px;
-    min-height: 32px;
-}}
-QScrollBar::handle:vertical:hover {{
-    background: {text_sub};
-}}
-QScrollBar::handle:vertical:pressed {{
-    background: {primary};
-}}
-QScrollBar::add-line:vertical,
-QScrollBar::sub-line:vertical {{
-    height: 0px;
-    background: transparent;
-    border: none;
-}}
-QScrollBar:horizontal {{
-    background: transparent;
-    height: 10px;
-    margin: 0;
-    border: none;
-}}
-QScrollBar::handle:horizontal {{
-    background: {border};
-    border-radius: 4px;
-    min-width: 32px;
-}}
-QScrollBar::handle:horizontal:hover {{
-    background: {text_sub};
-}}
-QScrollBar::handle:horizontal:pressed {{
-    background: {primary};
-}}
-QScrollBar::add-line:horizontal,
-QScrollBar::sub-line:horizontal {{
-    width: 0px;
-    background: transparent;
-    border: none;
-}}
-
-/* -- Table headers ----------------------------------------------------- */
-QHeaderView::section {{
-    background-color: {surface_hover};
-    color: {text_sub};
-    border: none;
-    border-right: 1px solid {border};
-    border-bottom: 1px solid {border};
-    padding: {sp_sm}px {sp_md}px;
-    font-weight: 600;
-    font-size: {font_sm}pt;
-}}
-QHeaderView::section:hover {{
-    background-color: {primary_soft};
-    color: {primary};
-}}
-
-/* -- Combo chevron (needs themed PNG/SVG ideally; we rely on default)  */
-QComboBox {{
-    padding-right: {sp_lg}px;
-}}
-
-/* -- Dock / splitter handle ------------------------------------------- */
-QSplitter::handle {{
-    background-color: transparent;
-}}
-QSplitter::handle:hover {{
-    background-color: {primary_soft};
-}}
-QSplitter::handle:horizontal {{
-    width: 6px;
-}}
-QSplitter::handle:vertical {{
-    height: 6px;
-}}
-
-/* -- Error emphasis (QLineEdit[error="true"]) ------------------------- */
-QLineEdit[error="true"],
-QSpinBox[error="true"],
-QDoubleSpinBox[error="true"] {{
-    border: 1px solid {danger};
-}}
+{_controls_overrides_css(
+    primary, primary_soft, danger, border, surface,
+    surface_hover, text_sub, font_xs, font_sm,
+    r_sm, r_md, sp_sm, sp_md, sp_lg,
+)}
 
 /* -- Input Fields (Unified, modern layout) ---------------------------- */
 QLineEdit,

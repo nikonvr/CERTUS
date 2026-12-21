@@ -30,7 +30,6 @@ from certus.ui.certus_ui_utils import notify
 from certus.utils.certus_progress_tracker import StepState, build_progress_snapshot
 from certus.utils.certus_skeleton import install_skeleton
 
-
 if TYPE_CHECKING:
     from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
 else:

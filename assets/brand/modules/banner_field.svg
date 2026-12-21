@@ -15,7 +15,7 @@
     <text x="3" y="126"
           font-family="Segoe UI, Arial, Helvetica, sans-serif"
           font-weight="600" font-size="18"
-          fill="#1995ae" letter-spacing="3.2">FIELD & LIDT</text>
+          fill="#1995ae" letter-spacing="3.2">FIELD &amp; LIDT</text>
     <text x="3" y="153"
           font-family="Segoe UI, Arial, Helvetica, sans-serif"
           font-weight="400" font-size="14"

@@ -40,6 +40,12 @@ from certus.spline.certus_corridor_utils import (
     _extract_knots_and_nodes_from_result,
     _x_nodes0_from_mesh_x_if_consistent,
 )
+from certus.spline.certus_corridor_walk_steps import (
+    _walk_adapt_step,
+    _walk_log_point,
+    _walk_spike_check,
+    _walk_stop,
+)
 
 log = logging.getLogger('CERTUS')
 _LOG_PREFIX = "INDEX_SPLINE [CORRIDOR EXPLORE]"
@@ -252,125 +258,47 @@ def _corridor_profile_walk_side(
             y_v = rm - rmse_thresh_active
             ok = rm <= rmse_thresh_active
 
-        if use_lr:
-            log.info(
-                "%s Walk %s: d=%.6f nm | chi2=%.8f | Deltachi2=%+.8f | RMSE=%.8f | nit=%d nfev=%d",
-                _LOG_PREFIX,
-                dir_lbl,
-                float(d_try),
-                float(chi_v),
-                float(chi_v - chi2_min) if np.isfinite(chi2_min) else float("nan"),
-                float(rm),
-                int(fit.get("nit", 0)),
-                int(fit.get("nfev", 0)),
-            )
-
-        else:
-            log.info(
-                "%s Walk %s: d=%.6f nm | RMSE=%.8f | DeltaRMSE(vs_ref_best)=%+.8f | seed_gate=%s | DeltaRMSE(refit-seed)=%s | nit=%d nfev=%d",
-                _LOG_PREFIX,
-                dir_lbl,
-                float(d_try),
-                float(rm),
-                float(rm - rmse_opt) if np.isfinite(rmse_opt) else float("nan"),
-                "kept" if bool(fit.get("seed_kept_over_refit", False)) else "refit",
-                (f"{(float(rmse_refit_fit) - float(rmse_seed_fit)):+.8f}" if has_seed_gate else "n/a"),  # type: ignore[arg-type]
-                int(fit.get("nit", 0)),
-                int(fit.get("nfev", 0)),
-            )
-
-        # --- Spike detection vs local parabola ---
-        # B4 FIX: use all_d_vals/all_rmse_vals (every evaluated point) instead of
-        # d_vals/rmse_vals (accepted-only). This prevents the parabola from being
-        # biased toward low-RMSE points and incorrectly flagging natural RMSE rises.
-        # Detection MUST occur BEFORE adding the current point to the history.
-        #
-        # The two append() calls preceded the invocation: the tested point was thus included in
-        # the parabola meant to PREDICT it. A point always fits a fit that
-        # contains it — spike detection was thus largely neutralized, especially
-        # since the history is short (at the beginning of the corridor, the parabola passed
-        # exactly through the point and the deviation was zero by construction).
-        parab_tol_abs = float(getattr(pconf, "parabola_spike_tolerance_abs", 2e-5))
-        is_spike, rm_pred, _tol_eff, _sigma = _detect_corridor_spike(
-            all_d_vals, all_rmse_vals, d_try, rm, float(d0), parab_tol_abs
+        _walk_log_point(
+            dir_lbl=dir_lbl,
+            d_try=d_try,
+            rm=rm,
+            fit=fit,
+            use_lr=use_lr,
+            chi_v=chi_v,
+            chi2_min=chi2_min,
+            rmse_opt=rmse_opt,
+            has_seed_gate=has_seed_gate,
+            rmse_seed_fit=rmse_seed_fit,
+            rmse_refit_fit=rmse_refit_fit,
         )
 
-        all_d_vals.append(float(d_try))
-        all_rmse_vals.append(float(rm))
-
-        # Smart escalation: if the points are too dispersed vs parabola, the optimizations
-        # are insufficiently pushed. Increase rigor globally for this corridor side.
-        if np.isfinite(_sigma) and _sigma > max(parab_tol_abs, 2e-5) * 1.5:
-            if maxfun_prof < 2000:
-                _old_maxfun = maxfun_prof
-                maxfun_prof = int(maxfun_prof * 1.5)
-                pconf = pconf.replace(n_starts=max(4, int(pconf.n_starts) + 1))
-                log.warning(
-                    "%s Walk %s: high dispersion vs parabola (sigma=%.6f > tol). "
-                    "Intelligently pushing optimizations further: maxfun %d -> %d, n_starts -> %d.",
-                    _LOG_PREFIX, dir_lbl, _sigma, _old_maxfun, maxfun_prof, pconf.n_starts
-                )
-                if not is_spike and rm > rm_pred:
-                    # Point might be slightly off but not a massive spike, still force a retry
-                    # to clean it up under the new rigorous settings.
-                    is_spike = True
-
-        if is_spike:
-            log.info(
-                "%s Walk %s: spike/noise detected at d=%.6f nm (RMSE=%.8f vs pred=%.8f). Retrying with jitter...",
-                _LOG_PREFIX,
-                dir_lbl,
-                d_try,
-                rm,
-                rm_pred,
-            )
-            pconf_retry = pconf.replace(n_starts=max(4, int(pconf.n_starts) + 2))
-
-            fit_retry, _, _ = _best_fit_at_d(
-                cfg,
-                sk=sk,
-                d_nm=float(d_try),
-                x_seed_primary=x_smart_seed,
-                x_seed_secondary=x_nodes_center,
-                x_seed_default=x0_default,
-                bounds_nodes=bounds_nodes,
-                maxfun=maxfun_prof * 2,
-                use_lr=use_lr,
-                sig_t=sig_t,
-                sig_r=sig_r,
-                chi2_min_ref=chi2_min if use_lr else None,
-                delta_chi2=delta_chi2,
-                pconf=pconf_retry,
-                stage_label=f"Retry {dir_lbl}",
-                sigma_t_f=sigma_t_f_hetero,
-                sigma_r_f=sigma_r_f_hetero,
-            )
-
-            if fit_retry is not None:
-                rm_retry = float(fit_retry.get("rmse", float("inf")))
-                if rm_retry < rm:
-                    log.info("%s Walk %s: retry improved RMSE %.8f -> %.8f", _LOG_PREFIX, dir_lbl, rm, rm_retry)
-                    fit = fit_retry
-                    rm = rm_retry
-                    all_rmse_vals[-1] = rm  # P0.3 FIX: Update the tracked history with the improved value
-                    # Re-check after retry
-                    if rm <= rm_pred + _tol_eff:
-                        is_spike = False
-                        log.info("%s Walk %s: retry recovered point at d=%.6f nm", _LOG_PREFIX, dir_lbl, d_try)
+        fit, rm, is_spike, maxfun_prof, pconf = _walk_spike_check(
+            fit_at_d=_best_fit_at_d,
+            cfg=cfg,
+            sk=sk,
+            pconf=pconf,
+            maxfun_prof=maxfun_prof,
+            d0=d0,
+            d_try=d_try,
+            rm=rm,
+            fit=fit,
+            all_d_vals=all_d_vals,
+            all_rmse_vals=all_rmse_vals,
+            dir_lbl=dir_lbl,
+            x_smart_seed=x_smart_seed,
+            x_nodes_center=x_nodes_center,
+            x0_default=x0_default,
+            bounds_nodes=bounds_nodes,
+            use_lr=use_lr,
+            sig_t=sig_t,
+            sig_r=sig_r,
+            chi2_min=chi2_min,
+            delta_chi2=delta_chi2,
+            sigma_t_f_hetero=sigma_t_f_hetero,
+            sigma_r_f_hetero=sigma_r_f_hetero,
+        )
 
         if is_spike:
-            log.warning(
-                "%s Walk %s: rejecting point at d=%.6f nm (persistent spike RMSE=%.8f vs pred=%.8f).",
-                _LOG_PREFIX,
-                dir_lbl,
-                d_try,
-                rm,
-                rm_pred,
-            )
-            # Remove the rejected point from the history so it doesn't corrupt future parabola fits
-            all_d_vals.pop()
-            all_rmse_vals.pop()
-            
             # Advance thickness to avoid looping, but do not add the point to results
             # and do not validate the step.
             d_prev = float(d_try)
@@ -432,102 +360,48 @@ def _corridor_profile_walk_side(
 
             _span_hist.append(span)
             _rmse_hist.append(rm)
-            if len(_span_hist) >= 3 and rm < rmse_thresh_active and np.isfinite(rmse_thresh_active) and np.isfinite(rm):
-                _slope = float("nan")
-                _nm_remaining = float("nan")
-                _ds = _span_hist[-1] - _span_hist[-2]
-                _dr = _rmse_hist[-1] - _rmse_hist[-2]
-                if _ds > 1e-10 and _dr > 1e-15:
-                    _slope = _dr / _ds
-                    _nm_remaining = (rmse_thresh_active - rm) / _slope
-                    secant_step = float(np.clip(_nm_remaining, step, step_cap * 2.0))
-                    if secant_step > step:
-                        step = secant_step
-
-                # Parabolic prediction: fit quadratic on last 3 clean points to estimate
-                # distance to threshold more accurately than the linear secant.
-                if len(clean_d_vals) >= 3 and not use_lr:
-                    try:
-                        _cd = np.asarray(clean_d_vals[-3:], dtype=np.float64) - float(d0)
-                        _cr = np.asarray(clean_rmse_vals[-3:], dtype=np.float64)
-                        _pa, _pb, _pc = np.polyfit(_cd, _cr, 2)
-                        if np.isfinite(_pa) and _pa > 0.0:
-                            _disc = _pb**2 - 4.0 * _pa * (_pc - float(rmse_thresh_active))
-                            if _disc >= 0.0:
-                                _root = (-_pb + float(walk_sign) * np.sqrt(_disc)) / (2.0 * _pa)
-                                _d_pred = float(d0) + float(_root)
-                                _para_step = abs(_d_pred - float(d_prev)) * 0.85
-                                if np.isfinite(_para_step) and _para_step > step:
-                                    step = float(np.clip(_para_step, step, step_cap * 3.0))
-                                    log.debug(
-                                        "%s Walk %s: parabolic step prediction d_boundary~%.4f nm -> step %.4g nm",
-                                        _LOG_PREFIX,
-                                        dir_lbl,
-                                        float(_d_pred),
-                                        float(step),
-                                    )
-                    except (np.linalg.LinAlgError, ValueError):
-                        log.debug("%s parabola fit failed at d=%.6f nm (non-critical)", _LOG_PREFIX, float(d0))
-
-                if np.isfinite(_slope) and np.isfinite(_nm_remaining) and _nm_remaining > 0.0:
-                    _projected = span + _nm_remaining * 1.15
-                    if _projected > effective_max_span:
-                        _new_span = min(_projected, _max_span_safety)
-                        if _new_span > effective_max_span + 0.5:
-                            log.info(
-                                "%s Walk %s: auto-extend span %.1f -> %.1f nm "
-                                "(RMSE slope=%.3g /nm, ~%.1f nm to threshold)",
-                                _LOG_PREFIX,
-                                dir_lbl,
-                                effective_max_span,
-                                _new_span,
-                                _slope,
-                                _nm_remaining,
-                            )
-                        effective_max_span = max(effective_max_span, _new_span)
+            step, effective_max_span = _walk_adapt_step(
+                step=step,
+                step_cap=step_cap,
+                span=span,
+                rm=rm,
+                rmse_thresh_active=rmse_thresh_active,
+                span_hist=_span_hist,
+                rmse_hist=_rmse_hist,
+                clean_d_vals=clean_d_vals,
+                clean_rmse_vals=clean_rmse_vals,
+                use_lr=use_lr,
+                d0=d0,
+                d_prev=d_prev,
+                walk_sign=walk_sign,
+                effective_max_span=effective_max_span,
+                max_span_safety=_max_span_safety,
+                dir_lbl=dir_lbl,
+            )
 
             if ok:
                 n_valid_side += 1
 
             continue
 
-        if not ok and not force_points and last_good_d is not None and last_good_x is not None:
-            rb = ctx.refine_bracket(last_good_d, last_good_x, last_good_y, float(d_try), y_v, walk_sign)
-
-            if rb is not None:
-                n_refines += 1
-
-                log.info(
-                    "%s Walk %s: refined boundary on admissible side ~ d=%.6f nm",
-                    _LOG_PREFIX,
-                    dir_lbl,
-                    float(rb[0]),
-                )
-
-        if use_lr and np.isfinite(chi_v) and np.isfinite(chi2_min):
-            chi_lim = float(chi2_min) + float(delta_chi2)
-
-            log.info(
-                "%s Walk %s: stop (LR Deltaχ²) | d=%.6f nm χ²=%.6g > χ²_center+Delta=%.6g "
-                "(Deltaχ² vs center=%+.6g | RMSE=%.8f; the alpha×RMSE threshold logged above does not apply to the LR criterion)",
-                _LOG_PREFIX,
-                dir_lbl,
-                float(d_try),
-                float(chi_v),
-                float(chi_lim),
-                float(chi_v - chi2_min),
-                float(rm),
-            )
-
-        else:
-            log.info(
-                "%s Walk %s: stop (RMSE > threshold) | d=%.6f nm RMSE=%.8f > %.8f",
-                _LOG_PREFIX,
-                dir_lbl,
-                float(d_try),
-                float(rm),
-                float(rmse_thresh_active),
-            )
+        n_refines += _walk_stop(
+            ctx=ctx,
+            ok=bool(ok),
+            force_points=bool(force_points),
+            last_good_d=last_good_d,
+            last_good_x=last_good_x,
+            last_good_y=last_good_y,
+            d_try=d_try,
+            y_v=y_v,
+            walk_sign=walk_sign,
+            dir_lbl=dir_lbl,
+            use_lr=use_lr,
+            chi_v=chi_v,
+            chi2_min=chi2_min,
+            delta_chi2=delta_chi2,
+            rm=rm,
+            rmse_thresh_active=rmse_thresh_active,
+        )
 
         break
 

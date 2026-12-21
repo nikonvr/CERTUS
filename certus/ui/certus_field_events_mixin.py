@@ -4,6 +4,7 @@ import os
 import traceback
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import pandas as pd
 import pyqtgraph.exporters
@@ -16,8 +17,13 @@ from certus.utils.certus_atomic_io import atomic_excel_writer, atomic_open
 from certus.utils.certus_ux import Typography
 from certus.workers.certus_field_workers_dto import FieldWorkerRequest
 
+if TYPE_CHECKING:
+    from certus.ui.certus_field_common import _FieldHost
+else:
+    _FieldHost = object
 
-class CertusFieldEventsMixin:
+
+class CertusFieldEventsMixin(_FieldHost):
     """CertusFieldEventsMixin."""
 
     def _on_table_item_changed(self, item):
@@ -196,7 +202,7 @@ class CertusFieldEventsMixin:
     def _export_pareto_report(self) -> None:
         """Export a grouped HTML report summarizing the full Pareto front for Field."""
         if not self.pareto_history:
-            show_toast(self, "Pareto history is empty.", "warning")
+            show_toast(cast("Any", self), "Pareto history is empty.", "warning")
             return
 
         report_dir = os.path.join(get_resource_path("."), "reports")
@@ -274,7 +280,7 @@ class CertusFieldEventsMixin:
             with atomic_open(filename, "w", encoding="utf-8") as f:
                 f.write(html_template)
             self.logger.info(f"Pareto HTML report generated at {filename}")
-            show_toast(self, "Pareto report generated successfully.", "success")
+            show_toast(cast("Any", self), "Pareto report generated successfully.", "success")
         except Exception as e:
             self.logger.error(f"Failed to generate Pareto report: {e}")
-            show_toast(self, f"Generation failed: {e!s}", "error")
+            show_toast(cast("Any", self), f"Generation failed: {e!s}", "error")

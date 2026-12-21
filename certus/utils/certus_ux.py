@@ -284,6 +284,134 @@ QSlider::handle:horizontal:focus {{
 """
 
 
+def _button_overrides_css(
+    primary: str, primary_label: str, primary_hover: str, primary_pressed: str,
+    primary_soft: str, primary_stronger: str, danger: str, danger_label: str,
+    danger_hover: str, danger_pressed: str, success: str, success_hover: str,
+    success_pressed: str, secondary: str, border: str, surface_hover: str,
+    text_main: str, text_sub: str, r_sm: int, r_md: int,
+    sp_sm: int, sp_md: int, sp_lg: int,
+) -> str:
+    return f"""/* -- Primary button (opt-in) ------------------------------------------- */
+QPushButton#{OBJ.PRIMARY_BUTTON} {{
+    background-color: {primary};
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:hover {{
+    background-color: {primary_hover};
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:pressed {{
+    background-color: {primary_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.PRIMARY_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Danger button (opt-in) -------------------------------------------- */
+QPushButton#{OBJ.DANGER_BUTTON} {{
+    background-color: {danger};
+    color: {danger_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:hover {{
+    background-color: {danger_hover};
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:pressed {{
+    background-color: {danger_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.DANGER_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Success button (opt-in) ------------------------------------------- */
+QPushButton#{OBJ.SUCCESS_BUTTON} {{
+    background-color: {success};
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_lg}px;
+    font-weight: 600;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:hover {{
+    background-color: {success_hover};
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:pressed {{
+    background-color: {success_pressed};
+    padding-top: {sp_sm + 1}px;
+}}
+QPushButton#{OBJ.SUCCESS_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Featured button (opt-in) ------------------------------------------ */
+QPushButton#{OBJ.FEATURED_BUTTON} {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {primary}, stop:1 #2563eb);
+    color: {primary_label};
+    border: none;
+    border-radius: {r_md}px;
+    padding: {sp_sm + 2}px {sp_lg * 1.5}px;
+    font-weight: 700;
+    min-height: 32px;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2563eb, stop:1 {secondary});
+    border: 1px solid #bfdbfe;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:pressed {{
+    background: {secondary};
+    padding-top: {sp_sm + 3}px;
+}}
+QPushButton#{OBJ.FEATURED_BUTTON}:disabled {{
+    background-color: {border};
+    color: {text_sub};
+}}
+
+/* -- Ghost button (opt-in) --------------------------------------------- */
+QPushButton#{OBJ.GHOST_BUTTON} {{
+    background-color: transparent;
+    color: {text_main};
+    border: 1px solid transparent;
+    border-radius: {r_md}px;
+    padding: {sp_sm}px {sp_md}px;
+}}
+QPushButton#{OBJ.GHOST_BUTTON}:hover {{
+    background-color: {primary_soft};
+    color: {primary};
+}}
+QPushButton#{OBJ.GHOST_BUTTON}:pressed {{
+    background-color: {primary_stronger};
+}}
+
+/* -- Icon button (square, minimal) ------------------------------------- */
+QPushButton#{OBJ.ICON_BUTTON} {{
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: {r_sm}px;
+    padding: {sp_sm - 2}px;
+    min-width: 28px;
+    min-height: 28px;
+}}
+QPushButton#{OBJ.ICON_BUTTON}:hover {{
+    background-color: {surface_hover};
+    border-color: {border};
+}}"""
+
+
 def build_premium_overrides(_theme: str | None = None) -> str:
     """Build the premium QSS overrides string.
 
@@ -434,124 +562,14 @@ QPushButton:disabled {{
     border-color: {border};
 }}
 
-/* -- Primary button (opt-in) ------------------------------------------- */
-QPushButton#{OBJ.PRIMARY_BUTTON} {{
-    background-color: {primary};
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:hover {{
-    background-color: {primary_hover};
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:pressed {{
-    background-color: {primary_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.PRIMARY_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Danger button (opt-in) -------------------------------------------- */
-QPushButton#{OBJ.DANGER_BUTTON} {{
-    background-color: {danger};
-    color: {danger_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:hover {{
-    background-color: {danger_hover};
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:pressed {{
-    background-color: {danger_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.DANGER_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Success button (opt-in) ------------------------------------------- */
-QPushButton#{OBJ.SUCCESS_BUTTON} {{
-    background-color: {success};
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_lg}px;
-    font-weight: 600;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:hover {{
-    background-color: {success_hover};
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:pressed {{
-    background-color: {success_pressed};
-    padding-top: {sp_sm + 1}px;
-}}
-QPushButton#{OBJ.SUCCESS_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Featured button (opt-in) ------------------------------------------ */
-QPushButton#{OBJ.FEATURED_BUTTON} {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {primary}, stop:1 #2563eb);
-    color: {primary_label};
-    border: none;
-    border-radius: {r_md}px;
-    padding: {sp_sm + 2}px {sp_lg * 1.5}px;
-    font-weight: 700;
-    min-height: 32px;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:hover {{
-    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2563eb, stop:1 {secondary});
-    border: 1px solid #bfdbfe;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:pressed {{
-    background: {secondary};
-    padding-top: {sp_sm + 3}px;
-}}
-QPushButton#{OBJ.FEATURED_BUTTON}:disabled {{
-    background-color: {border};
-    color: {text_sub};
-}}
-
-/* -- Ghost button (opt-in) --------------------------------------------- */
-QPushButton#{OBJ.GHOST_BUTTON} {{
-    background-color: transparent;
-    color: {text_main};
-    border: 1px solid transparent;
-    border-radius: {r_md}px;
-    padding: {sp_sm}px {sp_md}px;
-}}
-QPushButton#{OBJ.GHOST_BUTTON}:hover {{
-    background-color: {primary_soft};
-    color: {primary};
-}}
-QPushButton#{OBJ.GHOST_BUTTON}:pressed {{
-    background-color: {primary_stronger};
-}}
-
-/* -- Icon button (square, minimal) ------------------------------------- */
-QPushButton#{OBJ.ICON_BUTTON} {{
-    background-color: transparent;
-    border: 1px solid transparent;
-    border-radius: {r_sm}px;
-    padding: {sp_sm - 2}px;
-    min-width: 28px;
-    min-height: 28px;
-}}
-QPushButton#{OBJ.ICON_BUTTON}:hover {{
-    background-color: {surface_hover};
-    border-color: {border};
-}}
+{_button_overrides_css(
+    primary, primary_label, primary_hover, primary_pressed,
+    primary_soft, primary_stronger, danger, danger_label,
+    danger_hover, danger_pressed, success, success_hover,
+    success_pressed, secondary, border, surface_hover,
+    text_main, text_sub, r_sm, r_md,
+    sp_sm, sp_md, sp_lg,
+)}
 
 /* -- Subtle text (captions, hints, timestamps) ------------------------- */
 QLabel#{OBJ.SUBTLE_TEXT} {{

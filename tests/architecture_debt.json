@@ -29,7 +29,7 @@
     "certus/ui/certus_re_excel_mixin.py::CertusREExcelMixin.load_reverse_engineering_from_path": 511,
     "certus/ui/certus_re_ui.py::CertusREResultsDialog.__init__": 457,
     "certus/ui/certus_strat_ui_state.py::CertusStratStateMixin.collect_params": 515,
-    "certus/utils/certus_ux.py::build_premium_overrides": 574
+    "certus/utils/certus_ux.py::build_premium_overrides": 464
   },
   "fonctions_complexes": {
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,

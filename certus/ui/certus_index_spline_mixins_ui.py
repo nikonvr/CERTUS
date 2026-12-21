@@ -44,128 +44,6 @@ else:
 # The logger of the whole window: the same object as `logger` of certus_index_spline_common (one name, one logger).
 logger = logging.getLogger("CERTUS_INDEX_SPLINE")
 
-def _build_corridor_opt_kwargs(host: Any) -> dict[str, Any]:
-    return dict(
-        corridor_profile_d_enabled=False,
-        corridor_profile_d_mode=str(host.cb_corr_mode.currentData() or "abs_delta_adaptive")
-        if hasattr(host, "cb_corr_mode")
-        else "abs_delta_adaptive",
-        corridor_profile_d_rmse_alpha=float(cast("Any", getattr(host, "sp_corr_alpha", None)).value())
-        if hasattr(host, "sp_corr_alpha")
-        else 1.05,
-        corridor_profile_d_rmse_abs_tolerance=float(cast("Any", getattr(host, "sp_corr_rmse_delta", None)).value())
-        if hasattr(host, "sp_corr_rmse_delta")
-        else float(__import__("certus.ui.certus_index_spline_common", fromlist=["_DEFAULT_CORRIDOR_RMSE_DELTA"])._DEFAULT_CORRIDOR_RMSE_DELTA),
-        corridor_scientific_nominal_enabled=(
-            not hasattr(host, "chk_corr_scientific_nominal") or bool(host.chk_corr_scientific_nominal.isChecked())
-        ),
-        corridor_profile_d_parabola_half_window_pts=int(
-            getattr(host, "_corridor_parabola_half_window_pts", 4) or 4
-        ),
-        corridor_profile_d_symmetric_center_mode=str(
-            getattr(host, "_corridor_symmetric_center_mode", "parabola") or "parabola"
-        ),
-        corridor_profile_d_adaptive_rmse_ref_half_width_nm=float(
-            getattr(host, "_corridor_adaptive_rmse_ref_half_width_nm", 1.5) or 1.5
-        ),
-        corridor_profile_d_adaptive_rmse_probe_steps_each_side=int(
-            getattr(host, "_corridor_adaptive_rmse_probe_steps_each_side", 3) or 3
-        ),
-        corridor_profile_d_adaptive_rmse_noise_factor=float(
-            getattr(host, "_corridor_adaptive_rmse_noise_factor", 3.0) or 3.0
-        ),
-        corridor_profile_d_adaptive_rmse_min=float(
-            getattr(host, "_corridor_adaptive_rmse_min", _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN)
-            or _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN
-        ),
-        corridor_profile_d_step_nm=float(cast("Any", getattr(host, "sp_corr_step", None)).value())
-        if hasattr(host, "sp_corr_step")
-        else 1.0,
-        corridor_profile_d_max_span_nm=float(cast("Any", getattr(host, "sp_corr_span", None)).value())
-        if hasattr(host, "sp_corr_span")
-        else 15.0,
-        corridor_profile_d_polish_maxfun=(
-            None
-            if (hasattr(host, "sp_corr_prof_maxfun") and int(host.sp_corr_prof_maxfun.value()) <= 0)
-            else int(host.sp_corr_prof_maxfun.value())
-        )
-        if hasattr(host, "sp_corr_prof_maxfun")
-        else None,
-        corridor_profile_d_lr_conf_level=float(cast("Any", getattr(host, "sp_corr_conf", None)).value())
-        if hasattr(host, "sp_corr_conf")
-        else 0.95,
-        corridor_profile_d_sigma_t=(
-            None
-            if (hasattr(host, "sp_corr_sigma") and float(host.sp_corr_sigma.value()) <= 0.0)
-            else float(host.sp_corr_sigma.value())
-        )
-        if hasattr(host, "sp_corr_sigma")
-        else None,
-        corridor_profile_d_sigma_r=(
-            None
-            if (hasattr(host, "sp_corr_sigma") and float(host.sp_corr_sigma.value()) <= 0.0)
-            else float(host.sp_corr_sigma.value())
-        )
-        if hasattr(host, "sp_corr_sigma")
-        else None,
-        corridor_profile_d_n_starts=int(cast("Any", getattr(host, "sp_corr_starts", None)).value())
-        if hasattr(host, "sp_corr_starts")
-        else 1,
-        corridor_profile_d_jitter_n=float(cast("Any", getattr(host, "sp_corr_jn", None)).value())
-        if hasattr(host, "sp_corr_jn")
-        else 0.02,
-        corridor_profile_d_jitter_L=float(cast("Any", getattr(host, "sp_corr_jL", None)).value())
-        if hasattr(host, "sp_corr_jL")
-        else 0.15,
-        corridor_profile_d_rng_seed=int(cast("Any", getattr(host, "sp_corr_seed", None)).value())
-        if hasattr(host, "sp_corr_seed")
-        else 0,
-        corridor_profile_d_sigma_hetero=bool(
-            getattr(host, "chk_corr_sigma_hetero", None) and host.chk_corr_sigma_hetero.isChecked()
-        )
-        if hasattr(host, "chk_corr_sigma_hetero")
-        else False,
-        corridor_profile_d_sigma_hetero_scale=float(cast("Any", getattr(host, "sp_corr_hetero_scale", None)).value())
-        if hasattr(host, "sp_corr_hetero_scale")
-        else 1.0,
-        corridor_reg_sensitivity_enabled=bool(
-            getattr(host, "chk_corr_reg_sens", None) and host.chk_corr_reg_sens.isChecked()
-        ),
-        corridor_reg_sensitivity_points=int(cast("Any", getattr(host, "sp_corr_reg_pts", None)).value())
-        if hasattr(host, "sp_corr_reg_pts")
-        else 5,
-        corridor_reg_sensitivity_decades=int(cast("Any", getattr(host, "sp_corr_reg_dec", None)).value())
-        if hasattr(host, "sp_corr_reg_dec")
-        else 2,
-        corridor_bootstrap_enabled=bool(getattr(host, "chk_corr_boot", None) and host.chk_corr_boot.isChecked()),
-        corridor_bootstrap_n=int(cast("Any", getattr(host, "sp_corr_boot_n", None)).value())
-        if hasattr(host, "sp_corr_boot_n")
-        else 40,
-        corridor_bootstrap_seed=int(cast("Any", getattr(host, "sp_corr_boot_seed", None)).value())
-        if hasattr(host, "sp_corr_boot_seed")
-        else 0,
-        corridor_bootstrap_percentile=float(cast("Any", getattr(host, "sp_corr_boot_p", None)).value())
-        if hasattr(host, "sp_corr_boot_p")
-        else 0.95,
-        corridor_bootstrap_mode=str(cast("Any", getattr(host, "cb_corr_boot_mode", None)).currentData() or "parametric")
-        if hasattr(host, "cb_corr_boot_mode")
-        else "parametric",
-        corridor_bootstrap_block_len=int(cast("Any", getattr(host, "sp_corr_boot_block", None)).value())
-        if hasattr(host, "sp_corr_boot_block")
-        else 1,
-        corridor_bootstrap_quick_refit=bool(
-            getattr(host, "chk_corr_boot_refit", None) and host.chk_corr_boot_refit.isChecked()
-        )
-        if hasattr(host, "chk_corr_boot_refit")
-        else False,
-        corridor_bootstrap_quick_refit_maxfun=int(cast("Any", getattr(host, "sp_corr_boot_maxfun", None)).value())
-        if hasattr(host, "sp_corr_boot_maxfun")
-        else 4000,
-        corridor_bootstrap_n_workers=int(cast("Any", getattr(host, "sp_corr_boot_workers", None)).value())
-        if hasattr(host, "sp_corr_boot_workers")
-        else 1,
-    )
-
 
 class _ConfigBuilderMixin:
     """Mixin extracting _build_opt_config logic."""
@@ -175,6 +53,130 @@ class _MeshOptimizationMixin(_IndexSplineHost):
 
     def _build_basic_step4_mesh_optimizer(self, parent_layout: QVBoxLayout, style: str) -> None:
         Step4MeshOptimizerBuilder(self, parent_layout, style).build()
+
+    def _build_corridor_opt_kwargs(self) -> dict[str, Any]:
+        """The corridor settings of the run, read from the widgets that exist."""
+        return dict(
+            corridor_profile_d_enabled=False,
+            corridor_profile_d_mode=str(self.cb_corr_mode.currentData() or "abs_delta_adaptive")
+            if hasattr(self, "cb_corr_mode")
+            else "abs_delta_adaptive",
+            corridor_profile_d_rmse_alpha=float(cast("Any", getattr(self, "sp_corr_alpha", None)).value())
+            if hasattr(self, "sp_corr_alpha")
+            else 1.05,
+            corridor_profile_d_rmse_abs_tolerance=float(cast("Any", getattr(self, "sp_corr_rmse_delta", None)).value())
+            if hasattr(self, "sp_corr_rmse_delta")
+            else float(__import__("certus.ui.certus_index_spline_common", fromlist=["_DEFAULT_CORRIDOR_RMSE_DELTA"])._DEFAULT_CORRIDOR_RMSE_DELTA),
+            corridor_scientific_nominal_enabled=(
+                not hasattr(self, "chk_corr_scientific_nominal") or bool(self.chk_corr_scientific_nominal.isChecked())
+            ),
+            corridor_profile_d_parabola_half_window_pts=int(
+                getattr(self, "_corridor_parabola_half_window_pts", 4) or 4
+            ),
+            corridor_profile_d_symmetric_center_mode=str(
+                getattr(self, "_corridor_symmetric_center_mode", "parabola") or "parabola"
+            ),
+            corridor_profile_d_adaptive_rmse_ref_half_width_nm=float(
+                getattr(self, "_corridor_adaptive_rmse_ref_half_width_nm", 1.5) or 1.5
+            ),
+            corridor_profile_d_adaptive_rmse_probe_steps_each_side=int(
+                getattr(self, "_corridor_adaptive_rmse_probe_steps_each_side", 3) or 3
+            ),
+            corridor_profile_d_adaptive_rmse_noise_factor=float(
+                getattr(self, "_corridor_adaptive_rmse_noise_factor", 3.0) or 3.0
+            ),
+            corridor_profile_d_adaptive_rmse_min=float(
+                getattr(self, "_corridor_adaptive_rmse_min", _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN)
+                or _DEFAULT_CORRIDOR_ADAPTIVE_RMSE_MIN
+            ),
+            corridor_profile_d_step_nm=float(cast("Any", getattr(self, "sp_corr_step", None)).value())
+            if hasattr(self, "sp_corr_step")
+            else 1.0,
+            corridor_profile_d_max_span_nm=float(cast("Any", getattr(self, "sp_corr_span", None)).value())
+            if hasattr(self, "sp_corr_span")
+            else 15.0,
+            corridor_profile_d_polish_maxfun=(
+                None
+                if (hasattr(self, "sp_corr_prof_maxfun") and int(self.sp_corr_prof_maxfun.value()) <= 0)
+                else int(self.sp_corr_prof_maxfun.value())
+            )
+            if hasattr(self, "sp_corr_prof_maxfun")
+            else None,
+            corridor_profile_d_lr_conf_level=float(cast("Any", getattr(self, "sp_corr_conf", None)).value())
+            if hasattr(self, "sp_corr_conf")
+            else 0.95,
+            corridor_profile_d_sigma_t=(
+                None
+                if (hasattr(self, "sp_corr_sigma") and float(self.sp_corr_sigma.value()) <= 0.0)
+                else float(self.sp_corr_sigma.value())
+            )
+            if hasattr(self, "sp_corr_sigma")
+            else None,
+            corridor_profile_d_sigma_r=(
+                None
+                if (hasattr(self, "sp_corr_sigma") and float(self.sp_corr_sigma.value()) <= 0.0)
+                else float(self.sp_corr_sigma.value())
+            )
+            if hasattr(self, "sp_corr_sigma")
+            else None,
+            corridor_profile_d_n_starts=int(cast("Any", getattr(self, "sp_corr_starts", None)).value())
+            if hasattr(self, "sp_corr_starts")
+            else 1,
+            corridor_profile_d_jitter_n=float(cast("Any", getattr(self, "sp_corr_jn", None)).value())
+            if hasattr(self, "sp_corr_jn")
+            else 0.02,
+            corridor_profile_d_jitter_L=float(cast("Any", getattr(self, "sp_corr_jL", None)).value())
+            if hasattr(self, "sp_corr_jL")
+            else 0.15,
+            corridor_profile_d_rng_seed=int(cast("Any", getattr(self, "sp_corr_seed", None)).value())
+            if hasattr(self, "sp_corr_seed")
+            else 0,
+            corridor_profile_d_sigma_hetero=bool(
+                getattr(self, "chk_corr_sigma_hetero", None) and self.chk_corr_sigma_hetero.isChecked()
+            )
+            if hasattr(self, "chk_corr_sigma_hetero")
+            else False,
+            corridor_profile_d_sigma_hetero_scale=float(cast("Any", getattr(self, "sp_corr_hetero_scale", None)).value())
+            if hasattr(self, "sp_corr_hetero_scale")
+            else 1.0,
+            corridor_reg_sensitivity_enabled=bool(
+                getattr(self, "chk_corr_reg_sens", None) and self.chk_corr_reg_sens.isChecked()
+            ),
+            corridor_reg_sensitivity_points=int(cast("Any", getattr(self, "sp_corr_reg_pts", None)).value())
+            if hasattr(self, "sp_corr_reg_pts")
+            else 5,
+            corridor_reg_sensitivity_decades=int(cast("Any", getattr(self, "sp_corr_reg_dec", None)).value())
+            if hasattr(self, "sp_corr_reg_dec")
+            else 2,
+            corridor_bootstrap_enabled=bool(getattr(self, "chk_corr_boot", None) and self.chk_corr_boot.isChecked()),
+            corridor_bootstrap_n=int(cast("Any", getattr(self, "sp_corr_boot_n", None)).value())
+            if hasattr(self, "sp_corr_boot_n")
+            else 40,
+            corridor_bootstrap_seed=int(cast("Any", getattr(self, "sp_corr_boot_seed", None)).value())
+            if hasattr(self, "sp_corr_boot_seed")
+            else 0,
+            corridor_bootstrap_percentile=float(cast("Any", getattr(self, "sp_corr_boot_p", None)).value())
+            if hasattr(self, "sp_corr_boot_p")
+            else 0.95,
+            corridor_bootstrap_mode=str(cast("Any", getattr(self, "cb_corr_boot_mode", None)).currentData() or "parametric")
+            if hasattr(self, "cb_corr_boot_mode")
+            else "parametric",
+            corridor_bootstrap_block_len=int(cast("Any", getattr(self, "sp_corr_boot_block", None)).value())
+            if hasattr(self, "sp_corr_boot_block")
+            else 1,
+            corridor_bootstrap_quick_refit=bool(
+                getattr(self, "chk_corr_boot_refit", None) and self.chk_corr_boot_refit.isChecked()
+            )
+            if hasattr(self, "chk_corr_boot_refit")
+            else False,
+            corridor_bootstrap_quick_refit_maxfun=int(cast("Any", getattr(self, "sp_corr_boot_maxfun", None)).value())
+            if hasattr(self, "sp_corr_boot_maxfun")
+            else 4000,
+            corridor_bootstrap_n_workers=int(cast("Any", getattr(self, "sp_corr_boot_workers", None)).value())
+            if hasattr(self, "sp_corr_boot_workers")
+            else 1,
+        )
+
     def _build_opt_config(self, *, notify: bool = True) -> SplineOptConfig | None:
 
         if self.df is None:
@@ -318,7 +320,7 @@ class _MeshOptimizationMixin(_IndexSplineHost):
             rmse_fit_lambda_nm=rmse_fit_lambda_nm,
             nk_profile_interp="smooth",
             spline_min_delta_lambda_over_lambda_mean=float(_mesh_mdl),
-            **_build_corridor_opt_kwargs(self),
+            **self._build_corridor_opt_kwargs(),
         )
 
         if rmse_fit_lambda_nm is not None:

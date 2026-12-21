@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any, cast
+
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QSplitter, QVBoxLayout, QWidget
@@ -18,8 +20,13 @@ from certus.ui.certus_index_spline_corridor_ui import (
 from certus.utils.certus_atomic_io import atomic_open
 from certus.utils.certus_ux import Typography
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorNkMixin:
+
+class _CorridorNkMixin(_IndexSplineHost):
     """The n/k envelope tab and its data table. A slice of the window: `CertusIndexSplineCorridorUIMixin` inherits it; what it reads on the window is declared in certus_index_spline_corridor_host.py."""
 
     @staticmethod
@@ -93,12 +100,12 @@ class _CorridorNkMixin:
             t = self.table_corridor
             lines = []
             cols = t.columnCount()
-            hdr = [t.horizontalHeaderItem(c).text() if t.horizontalHeaderItem(c) else "" for c in range(cols)]
+            hdr = [hi.text() if (hi := t.horizontalHeaderItem(c)) is not None else "" for c in range(cols)]
             lines.append("\t".join(hdr))
             for r in range(t.rowCount()):
-                row = [t.item(r, c).text() if t.item(r, c) else "" for c in range(cols)]
+                row = [ti.text() if (ti := t.item(r, c)) is not None else "" for c in range(cols)]
                 lines.append("\t".join(row))
-            QApplication.clipboard().setText("\n".join(lines))
+            cast("Any", QApplication.clipboard()).setText("\n".join(lines))
 
     def _export_corridor_csv(self) -> None:
         if not self._ensure_complete_manifest_for_secondary_export():
@@ -107,20 +114,20 @@ class _CorridorNkMixin:
             return
         from PyQt6.QtWidgets import QFileDialog
 
-        path, _ = QFileDialog.getSaveFileName(self, "Export Corridor CSV", "", "CSV Files (*.csv);;All Files (*)")
+        path, _ = QFileDialog.getSaveFileName(cast("Any", self), "Export Corridor CSV", "", "CSV Files (*.csv);;All Files (*)")
         if path:
             import csv
 
             with atomic_open(path, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f)
                 headers = [
-                    self.table_corridor.horizontalHeaderItem(i).text() for i in range(self.table_corridor.columnCount())
+                    cast("Any", self.table_corridor.horizontalHeaderItem(i)).text() for i in range(self.table_corridor.columnCount())
                 ]
                 writer.writerow(headers)
                 for r in range(self.table_corridor.rowCount()):
                     writer.writerow(
                         [
-                            self.table_corridor.item(r, c).text() if self.table_corridor.item(r, c) else ""
+                            ti.text() if (ti := self.table_corridor.item(r, c)) is not None else ""
                             for c in range(self.table_corridor.columnCount())
                         ]
                     )
@@ -265,8 +272,8 @@ class _CorridorNkMixin:
         self.plot_k_corridor._certus_crosshair_vertical_only = True
 
         spl = QSplitter(Qt.Orientation.Vertical)
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_n_corridor))
-        spl.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_k_corridor))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_n_corridor))
+        spl.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_k_corridor))
         spl.setStretchFactor(0, 1)
         spl.setStretchFactor(1, 1)
 

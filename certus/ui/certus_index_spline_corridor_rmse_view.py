@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -21,8 +21,13 @@ from certus.ui.certus_index_spline_corridor_ui import (
 )
 from certus.utils.certus_ux import Typography
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _CorridorRmseViewMixin:
+
+class _CorridorRmseViewMixin(_IndexSplineHost):
     """The RMSE(d) tab as a view. A slice of the window: `_CorridorControlMixin` and `CertusIndexSplineCorridorUIMixin` inherit it; what it reads on the window is declared in certus_index_spline_corridor_host.py."""
 
     def _build_tab_corridor_rmse(self) -> QWidget:
@@ -77,7 +82,7 @@ class _CorridorRmseViewMixin:
             _scene.sigMouseClicked.connect(self._on_corridor_rmse_plot_clicked)
 
         # Plot area on the LEFT
-        lay.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_corridor_rmse_d), 1)
+        lay.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_corridor_rmse_d), 1)
 
         self._apply_corridor_preset_auto_robust()
         ctx_lay.addStretch(1)

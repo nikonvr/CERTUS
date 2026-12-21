@@ -111,7 +111,26 @@ def _lignes_de_balisage(source: str) -> set[int]:
         jetons = list(tokenize.generate_tokens(io.StringIO(source).readline))
     except (tokenize.TokenError, IndentationError, SyntaxError):
         return balisage
+    # 🔴 Depuis Python 3.12, une f-string n'est plus UN jeton STRING : elle arrive en
+    # FSTRING_START / FSTRING_MIDDLE / FSTRING_END (TSTRING_* pour les t-strings). Ne lire que
+    # STRING laissait passer tout rapport ecrit en f-string, classe alors « feuille de style ».
+    # On recolle donc le texte du bloc entier, imbrications comprises, avant de chercher.
+    debuts = {getattr(tokenize, n) for n in ("FSTRING_START", "TSTRING_START") if hasattr(tokenize, n)}
+    fins = {getattr(tokenize, n) for n in ("FSTRING_END", "TSTRING_END") if hasattr(tokenize, n)}
+    pile: list[tuple[int, list[str]]] = []
     for jeton in jetons:
+        if jeton.type in debuts:
+            pile.append((jeton.start[0], []))
+            continue
+        if pile:
+            pile[-1][1].append(jeton.string)
+            if jeton.type in fins:
+                debut, morceaux = pile.pop()
+                if pile:
+                    pile[-1][1].extend(morceaux)
+                if any(m in "".join(morceaux).lower() for m in MARQUEURS_HTML):
+                    balisage.update(range(debut, jeton.end[0] + 1))
+            continue
         if jeton.type != tokenize.STRING:
             continue
         minuscule = jeton.string.lower()

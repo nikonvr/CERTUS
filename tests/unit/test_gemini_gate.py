@@ -125,6 +125,12 @@ def test_a_file_outside_the_lot_is_refused(repo: Path) -> None:
     assert _codes(repo) == ["perimetre"]
 
 
+def test_a_file_the_lot_denies_is_refused_even_inside_its_allow_list(repo: Path) -> None:
+    lots = {"L1": dict(LOTS["L1"], deny=["certus/ui/w.py"])}
+    _commit(repo, "L1: edit the denied file", {"certus/ui/w.py": "def f(x):\n    return x + 0\n"})
+    assert {v.code for v in gate.run_gate(repo, "base", "HEAD", "L1", lots, tools=False)} == {"perimetre"}
+
+
 def test_pyproject_may_only_lose_ui_exclude_lines(repo: Path) -> None:
     shorter = PYPROJECT.replace('  "certus[/\\\\\\\\]ui[/\\\\\\\\]b\\\\.py$",\n', "")
     _commit(repo, "L1: type b", {"pyproject.toml": shorter})

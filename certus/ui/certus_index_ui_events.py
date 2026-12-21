@@ -1,6 +1,7 @@
 import functools
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pandas as pd
@@ -49,14 +50,19 @@ from certus.workers.certus_index_workers import (
     _spectrum_visibility_target_traces,
 )
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_ui_state import _IndexHost
+else:
+    _IndexHost = object
 
-class CertusIndexEventsMixin:
+
+class CertusIndexEventsMixin(_IndexHost):
     _COMPUTATION_THREADS = ("_thread", "_beam_thread")
     def _setup_shortcuts(self) -> None:
         """Install premium cross-window shortcuts."""
         try:
             install_standard_shortcuts(
-                self,
+                cast("Any", self),
                 # F5 / Esc were missing entirely: INDEX declared no QShortcut at
                 # all, so the operator had no keyboard way to start or abort a run.
                 run=getattr(self, "run_optimization", None),
@@ -448,10 +454,11 @@ class CertusIndexEventsMixin:
         self._update_plot_exclusion()
 
     def _update_plot_exclusion(self) -> None:
+        self_any: Any = self
 
-        if self.exclude_region is not None:
+        if self_any.exclude_region is not None:
             try:
-                self.plot_spectrum.removeItem(self.exclude_region)
+                self.plot_spectrum.removeItem(self_any.exclude_region)
 
             except (AttributeError, RuntimeError) as e:
                 # Non-critical: exclude_region may not exist or already removed
@@ -460,7 +467,7 @@ class CertusIndexEventsMixin:
 
                 pass
 
-            self.exclude_region = None
+            self_any.exclude_region = None
 
         if self.chk_exclude.isChecked():
             min_v = self.sb_ex_min.value()
@@ -508,6 +515,8 @@ class CertusIndexEventsMixin:
         if dialog.exec() != QDialog.DialogCode.Accepted or dialog.selected_entry() is None:
             return False
         entry, partner = dialog.selected_entry(), dialog.selected_pair()
+        if entry is None:
+            return False
         if partner is None:
             return self.load_file(str(measurement_path(entry)))
         import tempfile
@@ -795,7 +804,7 @@ class CertusIndexEventsMixin:
         Without an answer in 5 s the smoothed traces were kept: an absent operator had the measurement replaced, with no
         trace. Now the measurement is kept as measured, and the choice is logged (audit 2026-11-15, L5-m6).
         """
-        msg_box = QMessageBox(self)
+        msg_box = QMessageBox(cast("Any", self))
         msg_box.setWindowTitle("Noise Filtering")
         msg_box.setText(
             "IR Noise detected in 4000-5200nm band.\n"
@@ -861,7 +870,10 @@ class CertusIndexEventsMixin:
         # 2. OPTION : TAB N_K -> Split into two windows!
 
         elif _tab_owns(getattr(self, "plot_nk", None)):
-            screen = QApplication.primaryScreen().availableGeometry()
+            prim_screen = QApplication.primaryScreen()
+            if prim_screen is None:
+                return
+            screen = prim_screen.availableGeometry()
 
             win_w = screen.width() // 2 - 10
 
@@ -1006,16 +1018,17 @@ class CertusIndexEventsMixin:
 
         # Shutdown ThreadPoolExecutor if exists
 
-        if hasattr(self, "_executor") and self._executor is not None:
+        executor: Any = getattr(self, "_executor", None)
+        if executor is not None:
             try:
-                self._executor.shutdown(wait=True, cancel_futures=True)
+                executor.shutdown(wait=True, cancel_futures=True)
 
             except NUMERICAL_FAULT_EXCEPTIONS as e:
                 if hasattr(self, "logger") and self.logger:
                     self.logger.warning(f"Error shutting down executor: {e}")
 
             finally:
-                self._executor = None
+                cast("Any", self)._executor = None
 
         # Cleanup optimization worker and thread
 
@@ -1044,4 +1057,4 @@ class CertusIndexEventsMixin:
 
         self.logger.info("[INDEX.STATE] application closed")
 
-        super().closeEvent(event)
+        cast("Any", super()).closeEvent(event)

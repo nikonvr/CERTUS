@@ -187,8 +187,6 @@ files = [
 exclude = [
   "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_ui_events\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_ui_export\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_layout\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui_worker\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_manual_sigma_knot_dialog\\.py$",

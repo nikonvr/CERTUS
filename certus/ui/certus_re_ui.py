@@ -299,96 +299,10 @@ class CertusREResultsDialog(QDialog):
 
         self._populate_spline_rows(results, n)
 
-        if _n_rmse_rows:
-
-            def _fmt_rmse_cell(v: float) -> str:
-
-                return f"{float(v):.6f}" if np.isfinite(v) else ""
-
-            for kr, (rmse_lbl, rmse_v) in enumerate(
-                [
-                    ("RMSE initial (spectral Deltaln(lambda) trap + ×QWOT)  start thicknesses", re_rmse_initial),
-                    ("RMSE after phase 1 (same definition)", re_rmse_phase1),
-                    ("RMSE final (spectral + ×QWOT)  thicknesses + Re H/L splines", re_rmse_final),
-                ]
-            ):
-                row_idx = n + _n_spline_param_rows + kr
-
-                self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
-
-                li = QTableWidgetItem(rmse_lbl)
-
-                li.setForeground(QColor("#a78bfa"))
-
-                self.tbl.setItem(row_idx, 1, li)
-
-                self.tbl.setItem(row_idx, 2, QTableWidgetItem(""))
-
-                rv = QTableWidgetItem(_fmt_rmse_cell(rmse_v) if rmse_v is not None else "")
-
-                rv.setForeground(QColor("#a78bfa"))
-
-                self.tbl.setItem(row_idx, 3, rv)
-
-                self.tbl.setItem(row_idx, 4, QTableWidgetItem(""))
-
-                for j in range(1, n_runs):
-                    self.tbl.setItem(row_idx, 3 + 2 * j, QTableWidgetItem(""))
-
-                    self.tbl.setItem(row_idx, 4 + 2 * j, QTableWidgetItem(""))
-
-                for col in range(self.n_cols):
-                    item = self.tbl.item(row_idx, col)
-
-                    if item:
-                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        if _n_rank_row:
-            row_idx = n + _n_spline_param_rows + _n_rmse_rows
-
-            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
-
-            _ar_tbl = float(results[0].get("re_ranking_alpha_ref", RE_RANKING_ALPHA_REF))
-
-            li = QTableWidgetItem(f"Ranking RMSE (√(sp2+_refQWOT_raw2), _ref={_ar_tbl:g})")
-
-            li.setForeground(QColor("#f472b6"))
-
-            self.tbl.setItem(row_idx, 1, li)
-
-            self.tbl.setItem(row_idx, 2, QTableWidgetItem(""))
-
-            for j, r in enumerate(results):
-                rs = r.get("re_ranking_score")
-
-                qrw = r.get("re_rmse_qwot_raw")
-
-                col_fin = 3 + 2 * j
-
-                col_d = 4 + 2 * j
-
-                if rs is not None:
-                    rv = QTableWidgetItem(f"{float(rs):.6f}")
-
-                    rv.setForeground(QColor("#f472b6"))
-
-                    rv.setToolTip(
-                        f"RMSE_sp={float(r['rmse']):.6f}\n"
-                        f"QWOT_raw (RMS |DeltaQ|)={float(qrw) if qrw is not None else 0.0:.6f}"
-                    )
-
-                    self.tbl.setItem(row_idx, col_fin, rv)
-
-                else:
-                    self.tbl.setItem(row_idx, col_fin, QTableWidgetItem(""))
-
-                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
-
-            for col in range(self.n_cols):
-                item = self.tbl.item(row_idx, col)
-
-                if item:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._populate_rmse_and_ranking_rows(
+            results, n, _n_spline_param_rows, _n_rmse_rows, _n_rank_row, n_runs,
+            re_rmse_initial, re_rmse_phase1, re_rmse_final,
+        )
 
         self._append_sigma_column(results)
 
@@ -491,6 +405,102 @@ class CertusREResultsDialog(QDialog):
                 val_item.setForeground(QColor("#34d399"))
 
                 self.tbl.setItem(row_idx, col_fin, val_item)
+
+                self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
+
+            for col in range(self.n_cols):
+                item = self.tbl.item(row_idx, col)
+
+                if item:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def _populate_rmse_and_ranking_rows(
+        self, results: list, n: int, _n_spline_param_rows: int, _n_rmse_rows: int,
+        _n_rank_row: int, n_runs: int, re_rmse_initial: float | None,
+        re_rmse_phase1: float | None, re_rmse_final: float | None,
+    ) -> None:
+        if _n_rmse_rows:
+
+            def _fmt_rmse_cell(v: float) -> str:
+
+                return f"{float(v):.6f}" if np.isfinite(v) else ""
+
+            for kr, (rmse_lbl, rmse_v) in enumerate(
+                [
+                    ("RMSE initial (spectral Deltaln(lambda) trap + ×QWOT)  start thicknesses", re_rmse_initial),
+                    ("RMSE after phase 1 (same definition)", re_rmse_phase1),
+                    ("RMSE final (spectral + ×QWOT)  thicknesses + Re H/L splines", re_rmse_final),
+                ]
+            ):
+                row_idx = n + _n_spline_param_rows + kr
+
+                self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
+
+                li = QTableWidgetItem(rmse_lbl)
+
+                li.setForeground(QColor("#a78bfa"))
+
+                self.tbl.setItem(row_idx, 1, li)
+
+                self.tbl.setItem(row_idx, 2, QTableWidgetItem(""))
+
+                rv = QTableWidgetItem(_fmt_rmse_cell(rmse_v) if rmse_v is not None else "")
+
+                rv.setForeground(QColor("#a78bfa"))
+
+                self.tbl.setItem(row_idx, 3, rv)
+
+                self.tbl.setItem(row_idx, 4, QTableWidgetItem(""))
+
+                for j in range(1, n_runs):
+                    self.tbl.setItem(row_idx, 3 + 2 * j, QTableWidgetItem(""))
+
+                    self.tbl.setItem(row_idx, 4 + 2 * j, QTableWidgetItem(""))
+
+                for col in range(self.n_cols):
+                    item = self.tbl.item(row_idx, col)
+
+                    if item:
+                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        if _n_rank_row:
+            row_idx = n + _n_spline_param_rows + _n_rmse_rows
+
+            self.tbl.setItem(row_idx, 0, QTableWidgetItem(""))
+
+            _ar_tbl = float(results[0].get("re_ranking_alpha_ref", RE_RANKING_ALPHA_REF))
+
+            li = QTableWidgetItem(f"Ranking RMSE (√(sp2+_refQWOT_raw2), _ref={_ar_tbl:g})")
+
+            li.setForeground(QColor("#f472b6"))
+
+            self.tbl.setItem(row_idx, 1, li)
+
+            self.tbl.setItem(row_idx, 2, QTableWidgetItem(""))
+
+            for j, r in enumerate(results):
+                rs = r.get("re_ranking_score")
+
+                qrw = r.get("re_rmse_qwot_raw")
+
+                col_fin = 3 + 2 * j
+
+                col_d = 4 + 2 * j
+
+                if rs is not None:
+                    rv = QTableWidgetItem(f"{float(rs):.6f}")
+
+                    rv.setForeground(QColor("#f472b6"))
+
+                    rv.setToolTip(
+                        f"RMSE_sp={float(r['rmse']):.6f}\n"
+                        f"QWOT_raw (RMS |DeltaQ|)={float(qrw) if qrw is not None else 0.0:.6f}"
+                    )
+
+                    self.tbl.setItem(row_idx, col_fin, rv)
+
+                else:
+                    self.tbl.setItem(row_idx, col_fin, QTableWidgetItem(""))
 
                 self.tbl.setItem(row_idx, col_d, QTableWidgetItem(""))
 

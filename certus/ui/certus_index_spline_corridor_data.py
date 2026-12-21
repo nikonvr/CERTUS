@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from PyQt6.QtCore import QTimer
@@ -20,15 +20,20 @@ from certus.spline.spline_pipeline import _sync_theoretical_tr_from_nk_dict
 from certus.ui.certus_index_spline_corridor_ui import CertusScientificPlot, ManualSigmaKnotDialog, notify
 from certus.utils.certus_index_utils import _get_substrate_n_array_spline
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class _DataMixin:
+
+class _DataMixin(_IndexSplineHost):
     """Mixin containing data table and nk data preparation methods."""
 
     def _prepare_nk_data_tab_series(
         self, r: dict[str, Any]
     ) -> (
         tuple[
-            np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray
+            np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray
         ]
         | None
     ):
@@ -329,7 +334,7 @@ class _DataMixin:
     def _copy_nk_to_clipboard(self) -> None:
 
         if self._last_result is None:
-            notify(self, "Clipboard", "Run an optimization first.")
+            notify(cast("Any", self), "Clipboard", "Run an optimization first.")
 
             return
 
@@ -338,7 +343,7 @@ class _DataMixin:
         ser = self._prepare_nk_data_tab_series(r)
 
         if ser is None:
-            notify(self, "Clipboard", "Empty grid.")
+            notify(cast("Any", self), "Clipboard", "Empty grid.")
 
             return
 
@@ -378,7 +383,7 @@ class _DataMixin:
         cb = QApplication.clipboard()
 
         if cb is None:
-            QMessageBox.warning(self, "Clipboard", "Clipboard unavailable.")
+            QMessageBox.warning(cast("Any", self), "Clipboard", "Clipboard unavailable.")
 
             return
 
@@ -397,7 +402,7 @@ class _DataMixin:
 
         t = self.table_data_th
         if t.rowCount() <= 0 or t.columnCount() <= 0:
-            notify(self, "Clipboard", "Theory data table is empty.")
+            notify(cast("Any", self), "Clipboard", "Theory data table is empty.")
             return
 
         headers = [
@@ -411,7 +416,7 @@ class _DataMixin:
 
         cb = QApplication.clipboard()
         if cb is None:
-            QMessageBox.warning(self, "Clipboard", "Clipboard unavailable.")
+            QMessageBox.warning(cast("Any", self), "Clipboard", "Clipboard unavailable.")
             return
 
         cb.setText("\n".join(lines))

@@ -186,8 +186,6 @@ files = [
 # Legacy multi-mixin UI files pending typing cleanup (shrinking ratchet; new UI files are checked automatically).
 exclude = [
   "certus[/\\\\]ui[/\\\\]certus_depots_dialog\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_data\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_gen\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_corridor_worker\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_eventsextras_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_execution\\.py$",

@@ -86,6 +86,8 @@ _RE_SKIP = re.compile(r"pytest\.mark\.(skip|skipif|xfail|slow)\b|pytest\.(skip|x
 _RE_NOQA = re.compile(r"#\s*noqa\b", re.IGNORECASE)
 _RE_IGNORE_BARE = re.compile(r"#\s*type:\s*ignore(?!\[)")
 _RE_IGNORE_ANY = re.compile(r"#\s*type:\s*ignore")
+# The convention certus/ already uses for the PyQt6 stubs: not counted against a lot's ceiling.
+_RE_IGNORE_SIGNAL = re.compile(r"\bpyqtSignal\(.*\)\s*#\s*type:\s*ignore\[call-arg\]")
 _RE_FRENCH = re.compile("[\u00e0\u00e2\u00e7\u00e8\u00e9\u00ea\u00eb\u00ee\u00ef\u00f4\u00f9\u00fb\u00fc\u0153]")
 _RE_TEST_DEF = r"^\s*(async\s+)?def test_"
 _EM_DASH = "\u2014"
@@ -252,7 +254,7 @@ def check_added_lines(repo: Path, base: str, head: str, lot: dict[str, Any]) -> 
             out.append(Violation("noqa", f"{path} : {text.strip()}"))
         if is_py and _RE_IGNORE_BARE.search(text):
             out.append(Violation("type-ignore", f"{path} : ignore sans code d'erreur : {text.strip()}"))
-        if is_py and _RE_IGNORE_ANY.search(text):
+        if is_py and _RE_IGNORE_ANY.search(text) and not _RE_IGNORE_SIGNAL.search(text):
             n_ignores += 1
         if _EM_DASH in text:
             out.append(Violation("tiret", f"{path} : tiret cadratin ajoute"))

@@ -35,6 +35,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -238,6 +239,12 @@ def check_test_count(repo: Path, base: str, head: str) -> list[Violation]:
     return []
 
 
+def _removed_lines(repo: Path, base: str, head: str) -> Counter[str]:
+    """How many times each line leaves the tree: a line moved verbatim leaves one place and enters another."""
+    diff = _git(repo, "diff", "-U0", "--no-color", base, head).splitlines()
+    return Counter(line[1:].strip() for line in diff if line.startswith("-") and not line.startswith("--- "))
+
+
 def _added_lines(repo: Path, base: str, head: str) -> list[tuple[str, str]]:
     rows, current = [], ""
     for line in _git(repo, "diff", "-U0", "--no-color", base, head).splitlines():
@@ -251,6 +258,7 @@ def _added_lines(repo: Path, base: str, head: str) -> list[tuple[str, str]]:
 def check_added_lines(repo: Path, base: str, head: str, lot: dict[str, Any]) -> list[Violation]:
     out = []
     n_ignores = 0
+    moved = _removed_lines(repo, base, head)
     for path, text in _added_lines(repo, base, head):
         is_py = path.endswith(".py")
         if is_py and _RE_SKIP.search(text):
@@ -261,7 +269,9 @@ def check_added_lines(repo: Path, base: str, head: str, lot: dict[str, Any]) -> 
             out.append(Violation("type-ignore", f"{path} : ignore sans code d'erreur : {text.strip()}"))
         if is_py and _RE_IGNORE_ANY.search(text) and not _RE_IGNORE_SIGNAL.search(text):
             n_ignores += 1
-        if _EM_DASH in text:
+        if _EM_DASH in text and moved[text.strip()] > 0:
+            moved[text.strip()] -= 1
+        elif _EM_DASH in text:
             out.append(Violation("tiret", f"{path} : tiret cadratin ajoute"))
         in_code = path.startswith("certus/") or (path.startswith("CERTUS_") and is_py)
         if in_code and not lot.get("allow_french") and _RE_FRENCH.search(text):

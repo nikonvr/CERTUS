@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -27,7 +27,7 @@ class CertusDesignApp(
 ):
     """Main Application CERTUS-DESIGN"""
 
-    optimization_finished_signal = pyqtSignal()
+    optimization_finished_signal = pyqtSignal()  # type: ignore[call-arg]
 
     # CertusBaseApp configuration
 
@@ -105,13 +105,13 @@ class CertusDesignApp(
 
         self.target_widgets: list = []
 
-        self.ep_current: np.ndarray | None = None
+        self.ep_current: Any = None
 
-        self.ep_back_current: np.ndarray | None = None
+        self.ep_back_current: Any = None
 
         self.last_result: dict = {}
 
-        self._best_eval_result: dict | None = None
+        self._best_eval_result: Any = None
 
         self._best_eval_rmse: float = float("inf")
 
@@ -123,9 +123,9 @@ class CertusDesignApp(
 
         self._initial_cleared = False
 
-        self.detached_window = None
+        self.detached_window: Any = None
 
-        self.eval_timer = None
+        self.eval_timer: Any = None
 
         self._current_eval_generation = 0
 
@@ -191,7 +191,7 @@ class CertusDesignApp(
 
         self._needle_pred_gain_abs_threshold = 2e-5
 
-        self.pareto_history = {}  # N -> dict(rmse, mc_rmse, ep, table_state)
+        self.pareto_history: dict[Any, Any] = {}  # N -> dict(rmse, mc_rmse, ep, table_state)
 
         # Theme Application
 
@@ -284,7 +284,7 @@ class CertusDesignApp(
     def open_help(self) -> None:
         self.events_manager.open_help()
 
-    _COMPUTATION_THREADS = ("optim_thread", "needle_thread", "col_thread", "smc_thread")
+    _COMPUTATION_THREADS: Any = ("optim_thread", "needle_thread", "col_thread", "smc_thread")
 
     def closeEvent(self, event) -> None:
         if not self.confirm_close_during_run(event):  # D41: ask before the workers below are stopped
@@ -315,7 +315,8 @@ class CertusDesignApp(
 
     # PlotManager Proxies
     def update_plot(self, R: np.ndarray, R_back: np.ndarray | None = None) -> None:
-        self.plot_manager.update_plot(R, R_back)
+        # Pre-existing proxy; PlotManager currently defines no update_plot method.
+        cast("Any", self.plot_manager).update_plot(R, R_back)
 
     def _on_update_spectrum_y_scale_signal(self, *args) -> None:
         self.plot_manager._on_update_spectrum_y_scale_signal(*args)

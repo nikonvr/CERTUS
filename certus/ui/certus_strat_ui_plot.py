@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import queue
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from PyQt6.QtCore import Qt, QThread, pyqtSlot
@@ -27,7 +27,13 @@ from certus.utils.errors import describe_error
 from certus.workers.certus_strat_workers import PlotRenderWorker
 
 
-class CertusStratPlotMixin:
+if TYPE_CHECKING:
+    from certus.ui.certus_strat_mixins_ui import _StratHost
+else:
+    _StratHost = object
+
+
+class CertusStratPlotMixin(_StratHost):
     def on_plot_ready(self, fig: Any, fig_type: str) -> None:
         self.logger.debug(
             "[SPY-PLOT-READY] on_plot_ready entered: fig_type=%s | fig_id=%s | thread=%s",
@@ -36,9 +42,10 @@ class CertusStratPlotMixin:
 
         if fig_type == "pyqtgraph_heatmap":
             try:
-                if hasattr(self, "heatmap_window") and self.heatmap_window:
+                self_any: Any = self
+                if hasattr(self_any, "heatmap_window") and self_any.heatmap_window:
                     self.logger.debug("[SPY-PLOT-READY] Closing existing heatmap window.")
-                    self.heatmap_window.close()
+                    self_any.heatmap_window.close()
 
                 self.logger.debug(
                     "[STRAT-UI] on_plot_ready(heatmap) fig_type=%s queue_size=%d plot_windows=%d",
@@ -47,18 +54,18 @@ class CertusStratPlotMixin:
                     len(self.plot_windows),
                 )
 
-                self.heatmap_window = InteractiveHeatmapWindow(self, fig)
+                self_any.heatmap_window = InteractiveHeatmapWindow(self_any, fig)
 
                 # Keep a strong reference before show(): the heatmap may be emitted
                 # from a worker path where the event loop turn matters.
-                self.plot_windows.append(self.heatmap_window)
-                self.logger.debug("[STRAT-UI] heatmap_window stored id=%s plot_windows=%d", id(self.heatmap_window), len(self.plot_windows))
+                self.plot_windows.append(self_any.heatmap_window)
+                self.logger.debug("[STRAT-UI] heatmap_window stored id=%s plot_windows=%d", id(self_any.heatmap_window), len(self.plot_windows))
 
-                self.heatmap_window.show()
+                self_any.heatmap_window.show()
 
-                self.heatmap_window.raise_()
+                self_any.heatmap_window.raise_()
 
-                self.heatmap_window.activateWindow()
+                self_any.heatmap_window.activateWindow()
 
                 return
 
@@ -93,8 +100,9 @@ class CertusStratPlotMixin:
 
                 if fig_type == "clues_check_plot":
                     try:
-                        if hasattr(self, "clues_window") and self.clues_window:
-                            self.clues_window.close()
+                        self_any: Any = self
+                        if hasattr(self_any, "clues_window") and self_any.clues_window:
+                            self_any.clues_window.close()
 
                         self.logger.info(
                             "[STRAT-UI] process_plot_queue(clues) plot_windows=%d queue_size=%d",
@@ -102,11 +110,11 @@ class CertusStratPlotMixin:
                             plot_queue.qsize() if hasattr(plot_queue, "qsize") else -1,
                         )
 
-                        self.clues_window = InteractiveIndicesWindow(self, data_obj)
+                        self_any.clues_window = InteractiveIndicesWindow(self_any, data_obj)
 
-                        self.plot_windows.append(self.clues_window)
-                        self.clues_window.show()
-                        self.logger.info("[STRAT-UI] clues_window opened id=%s plot_windows=%d", id(self.clues_window), len(self.plot_windows))
+                        self.plot_windows.append(self_any.clues_window)
+                        self_any.clues_window.show()
+                        self.logger.info("[STRAT-UI] clues_window opened id=%s plot_windows=%d", id(self_any.clues_window), len(self.plot_windows))
 
                     except (RuntimeError, AttributeError) as e:
                         logging.getLogger("CERTUS").warning("[STRAT-UI] clues plot creation failed: %s", e, exc_info=True)
@@ -115,8 +123,9 @@ class CertusStratPlotMixin:
 
                 if fig_type == "pyqtgraph_heatmap":
                     try:
-                        if hasattr(self, "heatmap_window") and self.heatmap_window:
-                            self.heatmap_window.close()
+                        self_any = self
+                        if hasattr(self_any, "heatmap_window") and self_any.heatmap_window:
+                            self_any.heatmap_window.close()
 
                         self.logger.info(
                             "[STRAT-UI] process_plot_queue(heatmap) plot_windows=%d queue_size=%d",
@@ -124,11 +133,11 @@ class CertusStratPlotMixin:
                             plot_queue.qsize() if hasattr(plot_queue, "qsize") else -1,
                         )
 
-                        self.heatmap_window = UniversalPlotWindow(self, data_obj, "pyqtgraph_heatmap")
+                        self_any.heatmap_window = UniversalPlotWindow(self_any, data_obj, "pyqtgraph_heatmap")
 
-                        self.plot_windows.append(self.heatmap_window)
-                        self.heatmap_window.show()
-                        self.logger.info("[STRAT-UI] heatmap_window opened id=%s plot_windows=%d", id(self.heatmap_window), len(self.plot_windows))
+                        self.plot_windows.append(self_any.heatmap_window)
+                        self_any.heatmap_window.show()
+                        self.logger.info("[STRAT-UI] heatmap_window opened id=%s plot_windows=%d", id(self_any.heatmap_window), len(self.plot_windows))
 
                     except (RuntimeError, AttributeError) as e:
                         logging.getLogger("CERTUS").warning("[STRAT-UI] heatmap plot creation failed: %s", e, exc_info=True)
@@ -232,7 +241,7 @@ class CertusStratPlotMixin:
 
             # Start Worker Thread
 
-            thread = QThread(self)
+            thread = QThread(cast("Any", self))
 
             worker = PlotRenderWorker(fig, target_w, target_h, plot_hash)
 
@@ -246,14 +255,15 @@ class CertusStratPlotMixin:
 
             worker.finished.connect(worker.deleteLater)
 
-            def _on_render_done(*_args: object, t: object = thread, h: object = plot_hash) -> None:
+            def _on_render_done(*_args: object, t: QThread = thread, h: object = plot_hash) -> None:
                 self._on_render_thread_finished(t, h)
 
             thread.finished.connect(_on_render_done)
 
             # Keep ref to prevent GC while the async render is running
 
-            self._active_render_thread = thread
+            self_any: Any = self
+            self_any._active_render_thread = thread
 
             thread.start()
             self.logger.info("[STRAT-UI] update_main_plot thread started (running=%s).", thread.isRunning())
@@ -263,11 +273,12 @@ class CertusStratPlotMixin:
 
     def _on_render_thread_finished(self, thread: QThread, plot_hash: Any) -> None:
         self.logger.info("[STRAT-UI] render thread finished hash=%s", str(plot_hash)[:32])
-        if getattr(self, "_active_render_thread", None) == thread:
-            self._active_render_thread = None
-        if not hasattr(self, "_stopping_threads"):
-            self._stopping_threads = []
-        self._stopping_threads.append(thread)
+        self_any: Any = self
+        if getattr(self_any, "_active_render_thread", None) == thread:
+            self_any._active_render_thread = None
+        if not hasattr(self_any, "_stopping_threads"):
+            self_any._stopping_threads = []
+        self_any._stopping_threads.append(thread)
         thread.deleteLater()
 
     @pyqtSlot(bytes, str)
@@ -317,15 +328,16 @@ class CertusStratPlotMixin:
 
     def update_stack_plot(self, fig) -> None:
 
-        if hasattr(self, "stack_visual_window") and self.stack_visual_window:
-            self.stack_visual_window.close()
+        self_any: Any = self
+        if hasattr(self_any, "stack_visual_window") and self_any.stack_visual_window:
+            self_any.stack_visual_window.close()
 
         try:
             # Replaced dedicated StackStructureWindow with UniversalPlotWindow for consistency
 
-            self.stack_visual_window = UniversalPlotWindow(self, fig, "stack_visual")
+            self_any.stack_visual_window = UniversalPlotWindow(self_any, fig, "stack_visual")
 
-            self.stack_visual_window.show()
+            self_any.stack_visual_window.show()
 
         except NUMERICAL_FAULT_EXCEPTIONS as e:
             self.logger.error(f"Failed to update stack plot: {e}")
@@ -381,7 +393,7 @@ class CertusStratPlotMixin:
 
         except Exception as e:
             self.logger.error(f"[GUI] Error in on_live_growth_update: {e}", exc_info=True)
-            QMessageBox.critical(self, "CERTUS-STRAT Live Strategy Error", f"A live strategy popup/update failed.\n\n{describe_error(e)}")
+            QMessageBox.critical(cast("Any", self), "CERTUS-STRAT Live Strategy Error", f"A live strategy popup/update failed.\n\n{describe_error(e)}")
 
     def on_strategy_visualization_requested(self, row_idx: int, strategy_result: dict[str, Any]) -> None:
         # SAFETY — worker.isRunning() guard
@@ -404,12 +416,13 @@ class CertusStratPlotMixin:
             except RuntimeError:
                 worker_running = False
 
+        self_any: Any = self
         self.logger.info(
             "[STRAT-UI] on_strategy_visualization_requested row=%s strategy_id=%s current_windows=%d plot_windows=%d worker_running=%s worker_alive=%s",
             row_idx,
             strategy_result.get("strategy", {}).get("strategy_id", "unknown"),
-            len(self.transmission_windows),
-            len(self.plot_windows),
+            len(self_any.transmission_windows),
+            len(self_any.plot_windows),
             worker_running,
             bool(worker),
         )
@@ -417,11 +430,11 @@ class CertusStratPlotMixin:
         try:
             strategy = strategy_result["strategy"]
 
-            if not self.opti_results:
+            if not self_any.opti_results:
                 # Rebuild a minimal context so detail windows remain available
                 try:
                     params_boot = self.collect_params()
-                    self.opti_results = rebuild_visualization_context(params_boot, self.logger)
+                    self_any.opti_results = rebuild_visualization_context(params_boot, self.logger)
 
                     self.logger.info("ℹ️ Visualization context rebuilt after workflow error.")
 
@@ -435,7 +448,7 @@ class CertusStratPlotMixin:
             )
             self.logger.info(
                 "[STRAT-UI] transmission_windows(before_cleanup)=%d strategy_has_results=%s detailed_growth=%s",
-                len(self.transmission_windows),
+                len(self_any.transmission_windows),
                 bool(strategy_result.get("results_per_noise")),
                 "detailed_growth_data" in strategy_result,
             )
@@ -444,7 +457,7 @@ class CertusStratPlotMixin:
 
             alive_windows = []
 
-            for w in self.transmission_windows:
+            for w in self_any.transmission_windows:
                 try:
                     if w is not None and w.isVisible():
                         alive_windows.append(w)
@@ -452,7 +465,7 @@ class CertusStratPlotMixin:
                 except RuntimeError:
                     continue
 
-            self.transmission_windows = alive_windows
+            self_any.transmission_windows = alive_windows
 
             try:
                 params = self.collect_params()
@@ -507,21 +520,22 @@ class CertusStratPlotMixin:
 
     def on_show_strategies_table(self, strategies_results: list[dict[str, Any]]) -> None:
 
+        self_any: Any = self
         self.logger.info(
             "[STRAT-UI] on_show_strategies_table called: count=%d refreshing=%s current_window=%s visible=%s worker_running=%s worker_alive=%s",
             len(strategies_results),
-            getattr(self, "_strategies_table_refreshing", False),
-            bool(getattr(self, "strategies_table_window", None)),
-            bool(getattr(self, "strategies_table_window", None) and self.strategies_table_window.isVisible()),
-            bool(getattr(self, "worker", None) and self.worker.isRunning()),
-            bool(getattr(self, "worker", None)),
+            getattr(self_any, "_strategies_table_refreshing", False),
+            bool(getattr(self_any, "strategies_table_window", None)),
+            bool(getattr(self_any, "strategies_table_window", None) and self_any.strategies_table_window.isVisible()),
+            bool(getattr(self_any, "worker", None) and self_any.worker.isRunning()),
+            bool(getattr(self_any, "worker", None)),
         )
 
-        if getattr(self, "_strategies_table_refreshing", False):
+        if getattr(self_any, "_strategies_table_refreshing", False):
             self.logger.info("[STRAT-UI] Ignoring table refresh because a refresh is already in progress.")
             return
 
-        self._strategies_table_refreshing = True
+        self_any._strategies_table_refreshing = True
         try:
             current_p_thick = []
 
@@ -533,8 +547,8 @@ class CertusStratPlotMixin:
             except (KeyError, TypeError, ValueError):
                 include_secondary_rmse_stats = False
 
-            if self.opti_results and "p_thick_nominal" in self.opti_results:
-                current_p_thick = self.opti_results["p_thick_nominal"]
+            if self_any.opti_results and "p_thick_nominal" in self_any.opti_results:
+                current_p_thick = self_any.opti_results["p_thick_nominal"]
 
             if not current_p_thick:
                 try:
@@ -547,19 +561,19 @@ class CertusStratPlotMixin:
                 except (KeyError, TypeError, ValueError):
                     current_p_thick = []
 
-            if self.strategies_table_window and self.strategies_table_window.isVisible():
-                self.strategies_table_window.p_thick_nominal = np.array(current_p_thick, dtype=np.float64)
+            if self_any.strategies_table_window and self_any.strategies_table_window.isVisible():
+                self_any.strategies_table_window.p_thick_nominal = np.array(current_p_thick, dtype=np.float64)
 
-                self.strategies_table_window.include_secondary_rmse_stats = include_secondary_rmse_stats
+                self_any.strategies_table_window.include_secondary_rmse_stats = include_secondary_rmse_stats
 
-                self.strategies_table_window.update_data(strategies_results)
+                self_any.strategies_table_window.update_data(strategies_results)
 
             else:
-                if self.strategies_table_window:
-                    self.strategies_table_window.close()
+                if self_any.strategies_table_window:
+                    self_any.strategies_table_window.close()
 
-                self.strategies_table_window = StrategiesTableWindow(
-                    self,
+                self_any.strategies_table_window = StrategiesTableWindow(
+                    self_any,
                     strategies_results,
                     current_p_thick,
                     include_secondary_rmse_stats=include_secondary_rmse_stats,

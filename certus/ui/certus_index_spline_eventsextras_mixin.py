@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from threading import Event
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 import pyqtgraph as pg
@@ -57,6 +57,11 @@ from certus.utils.certus_qsettings import certus_settings
 from certus.utils.certus_skeleton import uninstall_skeleton
 from certus.utils.certus_ux import Typography
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
+
 # Registry of workers that did not respond to cooperative stop. It maintains a
 # STRONG reference until QThread.finished() is emitted, which prevents Python from
 # destroying an still living QThread (Qt qFatal, process killed). Intentionally at the
@@ -64,7 +69,7 @@ from certus.utils.certus_ux import Typography
 _ORPHAN_WORKERS: list = []
 
 
-class CertusIndexSplineEventsExtrasMixin:
+class CertusIndexSplineEventsExtrasMixin(_IndexSplineHost):
     """CertusIndexSplineEventsExtrasMixin."""
 
     #: The warm-up writes its state to the INDEX SPLINE status label (CertusAppEngineMixin).
@@ -252,7 +257,7 @@ class CertusIndexSplineEventsExtrasMixin:
             )
             manual_dlg.append_runtime_log(f"Re-optimization error: {s_msg}")
 
-        QMessageBox.critical(self, "Optimization error", s_msg)
+        QMessageBox.critical(cast("Any", self), "Optimization error", s_msg)
 
         self._worker_role = "idle"
         self._corridor_auto_refine_plan = None
@@ -261,10 +266,11 @@ class CertusIndexSplineEventsExtrasMixin:
 
     def _wire_worker_signals(self, progress_fn) -> None:
         """Wire the standard progress/live callbacks for a worker run."""
-        self._worker.kwargs["progress_cb"] = progress_fn
-        self._worker.kwargs["live_cb"] = self._worker.signals.live.emit
-        self._worker.signals.progress.connect(self._on_progress)
-        self._worker.signals.live.connect(self._on_live_update)
+        worker: Any = self._worker
+        worker.kwargs["progress_cb"] = progress_fn
+        worker.kwargs["live_cb"] = worker.signals.live.emit
+        worker.signals.progress.connect(self._on_progress)
+        worker.signals.live.connect(self._on_live_update)
 
         def _manual_live_metrics(payload: object) -> None:
             if not isinstance(payload, dict):
@@ -276,7 +282,7 @@ class CertusIndexSplineEventsExtrasMixin:
                 dialog.set_runtime_metrics(d_live, rmse_live)
                 self._refresh_manual_dialog_preview(dialog, payload)
 
-        self._worker.signals.live.connect(_manual_live_metrics)
+        worker.signals.live.connect(_manual_live_metrics)
 
     def _set_worker_running_state(self, running: bool) -> None:
         """Toggle UI controls between running/idle state."""
@@ -356,7 +362,7 @@ class CertusIndexSplineEventsExtrasMixin:
 
         from certus.core.certus_core import QueueHandler
 
-        super()._setup_logger(name)
+        cast("Any", super())._setup_logger(name)
 
         qh = next(
             (h for h in (self.logger.handlers or []) if isinstance(h, QueueHandler)),
@@ -437,9 +443,10 @@ class CertusIndexSplineEventsExtrasMixin:
 
         self._rmse_fit_lambda_hi = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
 
-        self._rmse_fit_lambda_lo_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_LO_NM)
+        self_any: Any = self
+        self_any._rmse_fit_lambda_lo_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_LO_NM)
 
-        self._rmse_fit_lambda_hi_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
+        self_any._rmse_fit_lambda_hi_default = float(SIO2_DEFAULT_RMSE_FIT_LAMBDA_HI_NM)
 
     def _update_epured_visibility(self) -> None:
 
@@ -481,7 +488,7 @@ class CertusIndexSplineEventsExtrasMixin:
         self.plot_T.showGrid(x=True, y=True, alpha=0.25)
         self.plot_T._certus_context_menu_augment_fn = self._spectrum_plot_context_menu_augment
         self.plot_T._certus_crosshair_label_fn = self._spectrum_T_crosshair_formatter
-        lay.addWidget(wrap_scientific_plot_with_toolbar(self, self.plot_T), 1)
+        lay.addWidget(wrap_scientific_plot_with_toolbar(cast("Any", self), self.plot_T), 1)
 
         # Empty context page so sync logic collapses the bottom panel
         self._add_context_page(self._create_empty_context_widget("Spectrum T / R"))
@@ -498,7 +505,7 @@ class CertusIndexSplineEventsExtrasMixin:
         plots = w.findChildren(CertusScientificPlot)
 
         if not plots:
-            notify(self, "Detach", "No scientific plot in this tab.")
+            notify(cast("Any", self), "Detach", "No scientific plot in this tab.")
 
             return
 
@@ -739,9 +746,10 @@ class CertusIndexSplineEventsExtrasMixin:
 
         lo, hi = float(np.min(lam)), float(np.max(lam))
 
-        self._rmse_fit_lambda_lo_default = lo
+        self_any: Any = self
+        self_any._rmse_fit_lambda_lo_default = lo
 
-        self._rmse_fit_lambda_hi_default = hi
+        self_any._rmse_fit_lambda_hi_default = hi
 
         if not self._rmse_fit_lambda_enabled:
             self._rmse_fit_lambda_lo = lo

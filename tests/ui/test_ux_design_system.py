@@ -124,10 +124,12 @@ def test_no_new_hardcoded_hex_outside_the_theme() -> None:
     📏 217 le 2026-10-06 (257 avant) : les 40 hexadecimaux des palettes de repli du suivi d'etapes, des infobulles et des
     badges, qui ne servaient que derriere des jetons absents (`MID`, `TEXT_MUTED`) ou jamais (branche
     claude/charming-wright-43077a, portee).
+
+    📏 208 le 2026-12-21 : le compte avait baisse sans que le plafond suive (9 de mou), resserre avant le lot L2.
     """
     count = count_hex_outside_theme()
-    assert count <= 217, (
-        f"Hardcoded hex colors ratchet violated! Found {count} > 217. "
+    assert count <= 208, (
+        f"Hardcoded hex colors ratchet violated! Found {count} > 208. "
         "Use CertusTheme tokens instead of hardcoded hex values."
     )
 

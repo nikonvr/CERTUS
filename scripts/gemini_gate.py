@@ -170,7 +170,9 @@ def check_paths(changed: list[tuple[str, list[str]]], lot: dict[str, Any]) -> li
             if status.startswith("D") and path.startswith("tests/"):
                 out.append(Violation("tests-supprimes", f"{path} : fichier de test supprime"))
         # G6: an existing test changes only when the lot names it.
-        if status[:1] in ("M", "R") and paths[0].startswith("tests/") and paths[0].endswith(".py"):
+        # A frozen reference (`*_reference.json`) is the expected output of a characterization test: moving it
+        # would let the code change and the test follow. It is guarded like the test itself.
+        if status[:1] in ("M", "R") and paths[0].startswith("tests/") and paths[0].endswith((".py", "_reference.json")):
             if paths[0] not in lot.get("tests_modifiables", ()):
                 out.append(Violation("test-modifie", f"{paths[0]} : test existant modifie sans que le lot le nomme"))
     return out

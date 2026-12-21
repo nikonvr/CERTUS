@@ -125,7 +125,7 @@ Chantiers ouverts : [`CHANTIERS_RESTANTS.md`](CHANTIERS_RESTANTS.md). Limites : 
 | **paquet `certus_re`** | mise à jour Zenodo avec citation saphir (Malitson & Dodge 1972) |
 | **publication** | vitrine, autorisation écrite Tikhonravov 1996 (`example/example_design/JSON-design-reference-tikhonravov-1996-published-design.json`) |
 | **hors-IA** | 5 PR Dependabot CI #10–#14 (41) sur GitHub ; essais humains U13 (33) bloqués sur date/testeurs |
-| **bancs et cache Numba** | repères STRAT reproductibles au bit seulement à état de cache égal : bancs sur cache vierge, ou cache propre à la validation ([chantier 8](../../CERTUS-reports/chantier08_2026-11-20/bilan.md)) |
+| **bancs et cache Numba** | repères STRAT reproductibles au bit seulement à état de cache égal : bancs sur cache vierge, ou cache propre à la validation ([chantier 8](../../CERTUS-reports/chantier08_2026-11-20/bilan.md)). Même chose pour le profil RMSE(d) de SPLINE, amplifié : un gradient décalé de 4e-17 envoie L-BFGS-B dans un autre minimum local, 9 points à chaud contre 31 à froid sur un cas réel ; décider s'il faut un profil robuste (multi-départ) ([mesure](../../CERTUS-reports/plan_amelioration_2026-12-20/sensibilite_spline_cache.md)) |
 | **contrôle de la recherche locale** | défaut de `strat_local_search_check_seeds` : garder 2 (proposé) ou passer à 6, qui coûte la recherche locale au 36c ([bilan](../../CERTUS-reports/chantier07_2026-11-20/bilan.md)) |
 
 ## 6. Ordre de travail

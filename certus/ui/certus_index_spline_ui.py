@@ -115,7 +115,7 @@ class CertusIndexSplineApp(  # type: ignore[misc]  # mixin bases infer differing
 
         self_any._last_worker_result = None
 
-        self_any._corridor_rmse_base_snapshot = None
+        self._corridor_rmse_base_snapshot: dict | None = None
 
         self_any._last_run_cfg = None
 
@@ -144,7 +144,7 @@ class CertusIndexSplineApp(  # type: ignore[misc]  # mixin bases infer differing
         self._auto_best_two_stage_refine: bool = False
 
         self_any._auto_best_second_stage_pending = None
-        self_any._corridor_auto_refine_plan = None
+        self._corridor_auto_refine_plan: dict[str, Any] | None = None
 
         self_any._preview_wait_event = None
 

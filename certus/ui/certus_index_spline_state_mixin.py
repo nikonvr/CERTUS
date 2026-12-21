@@ -103,12 +103,12 @@ class CertusIndexSplineStateMixin(_IndexSplineHost):
         self._last_worker_result = None
         self._last_run_cfg = None
 
-        self._corridor_rmse_base_snapshot = None
+        self._corridor_rmse_base_snapshot: Any = None
 
         self._best_live_rmse = float("inf")
 
         self._best_live_result = None
-        self._corridor_auto_refine_plan = None
+        self._corridor_auto_refine_plan: Any = None
 
         self._live_best_detail_log_mono = 0.0
 

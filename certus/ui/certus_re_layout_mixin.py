@@ -90,6 +90,7 @@ if TYPE_CHECKING:
     from certus.ui.certus_re_state_mixin import _REHost
 else:
     _REHost = object
+
 class CertusRELayoutMixin(_REHost):
     """CertusRELayoutMixin for CERTUS_RE."""
 
@@ -304,11 +305,17 @@ class CertusRELayoutMixin(_REHost):
         hint.setStyleSheet(f"color: {CertusTheme.TEXT_SUB}; font-size: {Typography.BODY}pt;")
 
         lay.addWidget(hint)
+
         row = QHBoxLayout()
+
         row.addWidget(QLabel("Mode :"))
+
         _re_speed_btn_group = QButtonGroup(cast("Any", self))
+
         self.re_speed_slow_radio = QRadioButton("Slow")
+
         self.re_speed_slow_radio.setToolTip("Multistarts ×4, top-K 5, shakes 8, increased P1/2a/2b iterations.")
+
         self.re_speed_medium_radio = QRadioButton("Medium")
 
         self.re_speed_medium_radio.setToolTip(
@@ -466,21 +473,35 @@ class CertusRELayoutMixin(_REHost):
             return
 
         self.l0_spin = QDoubleSpinBox(cast("Any", self))
+
         self.l0_spin.setRange(200, 20000)
+
         self.l0_spin.setValue(CFG.DEFAULT_L0)
+
         self.l0_spin.setDecimals(1)
+
         self.l0_spin.setSuffix(" nm")
+
         self.l0_spin.valueChanged.connect(self._on_schedule_eval_signal)
+
         self.l0_spin.valueChanged.connect(self._on_l0_changed_refresh_front_table)
+
         self.l0_spin.valueChanged.connect(self._on_l0_changed_update_substrate_info)
+
         self.l0_spin.setToolTip(
             "λ₀ (nm) after loading RE, fixed by the <b>design</b> sheet (see Excel box above)."
         )
+
         self.l0_spin.setVisible(False)
+
         self.back_check = QCheckBox(cast("Any", self))
+
         self.back_check.setText("Substrate back face (Fresnel)")
+
         self.back_check.setToolTip("Back side substrate after RE loading, fixed by <b>measurement</b> headers.")
+
         self.back_check.stateChanged.connect(self._on_schedule_eval_instant_signal)
+
         self.back_check.setVisible(False)
 
     def _build_refine_group(self) -> CertusCard:
@@ -1053,8 +1074,11 @@ class CertusRELayoutMixin(_REHost):
         w_hi_pad = float(w_hi + pad)
 
         dlg = QDialog(parent or cast("Any", self))
+
         dlg.setWindowTitle("RE — ap(λ) (phase 4)")
+
         set_certus_window_icon(dlg)
+
         dlg.resize(820, 560)
 
         lay = QVBoxLayout(dlg)
@@ -1196,8 +1220,11 @@ class CertusRELayoutMixin(_REHost):
         """Continuous theory curves overlaid on RE experimental points (same idea as CERTUS_DESIGN)."""
 
         dlg = QDialog(parent or cast("Any", self))
+
         dlg.setWindowTitle(f"RE targets vs theory overlay ({best_r.get('label', 'best')})")
+
         set_certus_window_icon(dlg)
+
         dlg.resize(1000, 600)
 
         lay = QVBoxLayout(dlg)

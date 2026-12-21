@@ -49,8 +49,10 @@ FICHIERS_PALETTE = {"certus_theme.py", "certus_hub_config.py"}
 #: Marqueurs de HTML destine a un FICHIER, donc a survivre au theme de l'application.
 MARQUEURS_HTML = (
     "<html", "<!doctype", "<div", "<table", "<body", "<style>", "<tr", "<td", "<th",
-    "<p ", "<h1", "<h2", "<span", "style=",
+    "<p ", "<h1", "<h2", "<span", "style=\"", "style='", "style=\\\"",
 )
+# 🔴 `style=` seul prenait `pg.mkPen(..., style=Qt.PenStyle.DashLine)` pour du HTML (18 traces
+# classees « HTML exporte ») : l'attribut HTML se reconnait a la valeur entre guillemets qui suit.
 
 #: Marqueurs d'une feuille de style Qt : la couleur y habille un widget, donc elle DOIT
 #: suivre le theme. C'est le seul cas ou la sonde se permet de prescrire.

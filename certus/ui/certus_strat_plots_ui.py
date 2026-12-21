@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -91,7 +91,7 @@ class CertusScientificPlot(pg.PlotWidget):
 
         self.proxy = pg.SignalProxy(self.scene().sigMouseMoved, rateLimit=60, slot=self.on_mouse_move)
 
-        self._tracked_curves = []
+        self._tracked_curves: list[Any] = []
 
         self._copy_excel_shortcut = QShortcut(QKeySequence("Ctrl+Shift+C"), self)
 
@@ -100,9 +100,10 @@ class CertusScientificPlot(pg.PlotWidget):
         self._copy_excel_shortcut.activated.connect(self._on_copy_excel_clipboard)
         self._has_auto_ranged_on_show_x = False
         self._has_auto_ranged_on_show_y = False
-        self.setXRange = self._custom_setXRange
-        self.setYRange = self._custom_setYRange
-        self.setRange = self._custom_setRange
+        self_any: Any = self
+        self_any.setXRange = self._custom_setXRange
+        self_any.setYRange = self._custom_setYRange
+        self_any.setRange = self._custom_setRange
 
     @property
     def _has_auto_ranged_on_show(self) -> bool:
@@ -445,9 +446,10 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
 
         self.setCentralWidget(self.central_widget)
 
-        self.layout = QVBoxLayout(self.central_widget)
+        self_any: Any = self
+        self_any.layout = QVBoxLayout(self.central_widget)
 
-        self.layout.setContentsMargins(0, 0, 0, 0)
+        self_any.layout.setContentsMargins(0, 0, 0, 0)
 
         if plot_type == "stack_visual":
             self._init_stack_plot(data_obj)
@@ -468,7 +470,7 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
             self._init_heatmap(data_obj)
 
         else:
-            self.layout.addWidget(QLabel(f"Unknown plot type: {plot_type}"))
+            cast("Any", self).layout.addWidget(QLabel(f"Unknown plot type: {plot_type}"))
 
     def _init_stack_plot(self, data) -> Any:
 
@@ -553,9 +555,9 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
 
         attach_excel_clipboard_context_menu(plot)
 
-        self.layout.addWidget(plot.get_toolbar(self))
+        cast("Any", self).layout.addWidget(plot.get_toolbar(self))
 
-        self.layout.addWidget(plot)
+        cast("Any", self).layout.addWidget(plot)
 
     def _init_sensitivity_plot(self, data) -> None:
 
@@ -617,11 +619,11 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
 
         plot.setYRange(0, 1.05)
 
-        self.layout.addWidget(plot.get_toolbar(self))
+        cast("Any", self).layout.addWidget(plot.get_toolbar(self))
 
-        self.layout.addWidget(plot)
+        cast("Any", self).layout.addWidget(plot)
 
-    def _init_seel_plot(self, data) -> list | None:
+    def _init_seel_plot(self, data) -> Any:
 
         self.setWindowTitle("Statistical Equivalent Error per Layer Analysis")
 
@@ -801,9 +803,9 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
 
                 plot.addItem(txt)
 
-        self.layout.addWidget(plot.get_toolbar(self))
+        cast("Any", self).layout.addWidget(plot.get_toolbar(self))
 
-        self.layout.addWidget(plot)
+        cast("Any", self).layout.addWidget(plot)
 
     def _init_strategies_plot(self, data) -> None:
         from certus.ui.certus_strat_heatmap_ui import InteractiveHeatmapWindow
@@ -939,9 +941,9 @@ class UniversalPlotWindow(CertusWindowSpyMixin, QMainWindow):
 
         plot.addItem(info)
 
-        self.layout.addWidget(plot.get_toolbar(self))
+        cast("Any", self).layout.addWidget(plot.get_toolbar(self))
 
-        self.layout.addWidget(plot)
+        cast("Any", self).layout.addWidget(plot)
 
     def _init_heatmap(self, data) -> None:
         from certus.ui.certus_strat_heatmap_ui import InteractiveHeatmapWindow

@@ -37,7 +37,10 @@ from certus.ui.certus_qt_widgets import (
     QVBoxLayout,
     QWidget,
 )
-from certus.ui.certus_re_excel_load_helpers import read_re_workbook_sheets
+from certus.ui.certus_re_excel_load_helpers import (
+    populate_re_targets_and_table,
+    read_re_workbook_sheets,
+)
 from certus.ui.certus_re_snapshot import retained_report_for, write_front_stack
 from certus.ui.certus_ui import (
     ExcelTableWidget,
@@ -1095,115 +1098,7 @@ class CertusREExcelMixin(_REHost):
 
             self._update_target_table_headers()
 
-            #  Build ObliqueTarget list (stored internally, not in widget)
-
-            windows = re_target_windows(wls_meas)  # local, sorted half-widths (L6-m5)
-
-            self._re_targets = []
-
-            self._re_target_col_groups = []
-
-            for spec, vals in spectra_columns:
-                group = []
-
-                for (lo, hi), val in zip(windows, vals, strict=False):
-                    if np.isnan(val):
-                        continue
-
-                    t = ObliqueTarget(
-                        angle=float(spec.angle_deg),
-                        pol=spec.pol,
-                        target_type=spec.target_type,
-                        lmin=max(1.0, lo),
-                        lmax=hi,
-                        tmin=float(val),
-                        tmax=float(val),
-                        w=1.0,
-                        on=True,
-                        include_backside=spec.include_backside,
-                    )
-
-                    self._re_targets.append(t)
-
-                    group.append(t)
-
-                self._re_target_col_groups.append(group)
-
-            #  Populate target table: ONE display row per spectral column
-
-            self.target_table.blockSignals(True)
-
-            self.target_table.setRowCount(0)
-
-            self.target_table.blockSignals(False)
-
-            for i_col, (spec, _) in enumerate(spectra_columns):
-                self.add_target()
-
-                r = self.target_table.rowCount() - 1
-
-                for col, value in [
-                    (1, float(spec.angle_deg)),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setValue(value)
-
-                for col, text in [
-                    (2, spec.pol),
-                    (3, spec.target_type),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setCurrentText(text)
-
-                for col, value in [
-                    (4, float(wls_meas[0])),
-                    (5, float(wls_meas[-1])),
-                    (6, 1.0),
-                ]:
-                    w = self.target_table.cellWidget(r, col)
-
-                    if w:
-                        w.setValue(value)
-
-                cw = self.target_table.cellWidget(r, 0)
-
-                if cw:
-                    chk = cw.findChild(QCheckBox)
-
-                    if chk:
-                        chk.setChecked(True)
-
-                        # Disconnect existing slot to prevent duplicate signals/default UI behavior breaking our override
-
-                        try:
-                            chk.stateChanged.disconnect()
-
-                        except (TypeError, RuntimeError):
-                            pass
-
-                        import functools
-                        chk.stateChanged.connect(functools.partial(self._on_target_group_toggled, self._re_target_col_groups[i_col], chk))
-
-                tip = f"{spec.raw_header}\nBackside (inconsistent plate): {'yes' if spec.include_backside else 'no'}"
-
-                for c in range(1, 7):
-                    w = self.target_table.cellWidget(r, c)
-
-                    if w:
-                        w.setToolTip(tip)
-
-            n_pts = sum(int(np.sum(~np.isnan(v))) for _, v in spectra_columns)
-
-            ch_summ = ", ".join(f"{int(np.sum(~np.isnan(v)))} pts ({s.raw_header})" for s, v in spectra_columns)
-
-            self.log(
-                f"RE: {n_pts} measurement points stored ({ch_summ}). 1 display row per channel.",
-                "INFO",
-            )
+            populate_re_targets_and_table(self, wls_meas, spectra_columns)
 
             self._re_loaded = True
 

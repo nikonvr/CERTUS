@@ -190,6 +190,14 @@ def test_a_commit_over_three_code_files_is_refused(repo: Path) -> None:
     assert _codes(repo) == ["taille"]
 
 
+def test_three_ui_files_with_their_exclude_lines_make_one_commit(repo: Path) -> None:
+    """The L1 unit of work: pyproject.toml loses lines, it is not a fourth code file."""
+    files = {f"certus/ui/m{i}.py": f"V: int = {i}\n" for i in range(3)}
+    files["pyproject.toml"] = PYPROJECT.replace('  "certus[/\\\\\\\\]ui[/\\\\\\\\]b\\\\.py$",\n', "")
+    _commit(repo, "L1: type three files", files)
+    assert _codes(repo) == []
+
+
 def test_a_fix_without_a_test_commit_before_it_is_refused(repo: Path) -> None:
     _commit(repo, "L1: Fix f", {"certus/ui/w.py": "def f(x):\n    return x + 1\n"})
     assert _codes(repo) == ["test-rouge"]

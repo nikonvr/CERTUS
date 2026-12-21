@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from PyQt6.QtWidgets import QApplication, QMessageBox
@@ -24,8 +24,13 @@ from certus.ui.certus_ui import CertusTheme, get_certus_last_dir, set_certus_las
 from certus.ui.certus_ui_utils import notify
 from certus.utils.certus_qsettings import certus_settings
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class CertusIndexSplineSpectrumUIMixin:
+
+class CertusIndexSplineSpectrumUIMixin(_IndexSplineHost):
     """CertusIndexSplineSpectrumUIMixin."""
 
     def _persist_spectrum_fit_settings(self) -> None:
@@ -283,7 +288,7 @@ class CertusIndexSplineSpectrumUIMixin:
 
         if lam is None:
             notify(
-                self,
+                cast("Any", self),
                 "Spectrum",
                 "Invalid click abscissa (λ ≤ 0 or coordinate not convertible to wavelength).",
             )
@@ -301,7 +306,7 @@ class CertusIndexSplineSpectrumUIMixin:
                 d_line = f"\nd displayed = {float(d_o):.4f} nm" if d_o is not None and np.isfinite(float(d_o)) else ""
 
                 notify(
-                    self,
+                    cast("Any", self),
                     "Spectrum",
                     (
                         f"λ = {res.get('lambda_nm', float('nan')):.4f} nm is outside model grid "
@@ -314,7 +319,7 @@ class CertusIndexSplineSpectrumUIMixin:
 
             else:
                 notify(
-                    self,
+                    cast("Any", self),
                     "Spectrum",
                     "No n,k,T model grid available for this plot. Load a fit result or plot the model spectrum.",
                 )
@@ -346,7 +351,7 @@ class CertusIndexSplineSpectrumUIMixin:
 
         lines.append(f"Abscissa mode : {xm} | x_view = {view_x:.8g} | y_view ≈ {view_y:.8g}")
 
-        notify(self, "Model at point (spectrum)", "\n".join(lines))
+        notify(cast("Any", self), "Model at point (spectrum)", "\n".join(lines))
 
     def _spectrum_copy_theory_probe_tsv(self, view_x: float, view_y: float) -> None:
 
@@ -354,7 +359,7 @@ class CertusIndexSplineSpectrumUIMixin:
 
         if lam is None:
             notify(
-                self,
+                cast("Any", self),
                 "Spectrum",
                 "Invalid click abscissa; nothing to copy.",
             )
@@ -368,13 +373,13 @@ class CertusIndexSplineSpectrumUIMixin:
 
             if rsn == "outside":
                 notify(
-                    self,
+                    cast("Any", self),
                     "Spectrum",
                     'λ outside model grid: copy cancelled (see "Display n, k...").',
                 )
 
             else:
-                notify(self, "Spectrum", "No model data to copy.")
+                notify(cast("Any", self), "Spectrum", "No model data to copy.")
 
             return
 
@@ -391,14 +396,14 @@ class CertusIndexSplineSpectrumUIMixin:
 
             hdr += "\tr_model"
 
-        QApplication.clipboard().setText(hdr + "\n" + row + "\n")
+        cast("Any", QApplication.clipboard()).setText(hdr + "\n" + row + "\n")
 
-        notify(self, "Spectrum", "A TSV line (header + values) was copied.")
+        notify(cast("Any", self), "Spectrum", "A TSV line (header + values) was copied.")
 
     def _transform_spectrum_x(self, lam_nm: np.ndarray) -> tuple[np.ndarray, str]:
 
         mode = str(
-            getattr(self, "cb_spectrum_xmode", None).currentData() if hasattr(self, "cb_spectrum_xmode") else "lambda"
+            cast("Any", getattr(self, "cb_spectrum_xmode", None)).currentData() if hasattr(self, "cb_spectrum_xmode") else "lambda"
         )
 
         lam = np.asarray(lam_nm, dtype=np.float64).ravel()

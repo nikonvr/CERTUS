@@ -193,8 +193,6 @@ exclude = [
   "certus[/\\\\]ui[/\\\\]certus_index_spline_mixins_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_rendering\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_settings\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_smartinit_mixin\\.py$",
-  "certus[/\\\\]ui[/\\\\]certus_index_spline_spectrumui_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_state_mixin\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_spline_ui\\.py$",
   "certus[/\\\\]ui[/\\\\]certus_index_ui\\.py$",

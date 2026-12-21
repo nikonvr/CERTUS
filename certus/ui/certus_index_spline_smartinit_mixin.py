@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PyQt6.QtCore import QThread, pyqtSlot
@@ -34,8 +34,13 @@ from certus.ui.certus_index_spline_state_ui import SmartInitPayload, _SmartInitS
 from certus.utils.certus_qsettings import certus_settings
 from certus.utils.errors import describe_error
 
+if TYPE_CHECKING:
+    from certus.ui.certus_index_spline_corridorui_mixin import _IndexSplineHost
+else:
+    _IndexSplineHost = object
 
-class CertusIndexSplineSmartInitMixin:
+
+class CertusIndexSplineSmartInitMixin(_IndexSplineHost):
     """CertusIndexSplineSmartInitMixin."""
 
     def _on_smart_init_keep(
@@ -157,11 +162,12 @@ class CertusIndexSplineSmartInitMixin:
         state.n_phys = new_n.copy()
         state.L_nodes = new_L.copy()
 
-        if getattr(self, "sk_sorted", None) is not None:
+        self_any: Any = self
+        if getattr(self_any, "sk_sorted", None) is not None:
             try:
-                _ss = np.asarray(self.sk_sorted, dtype=np.float64).ravel()
+                _ss = np.asarray(self_any.sk_sorted, dtype=np.float64).ravel()
                 if _ss.size == state.sk.size:
-                    self.sk_sorted[:] = state.sk
+                    self_any.sk_sorted[:] = state.sk
             except (TypeError, ValueError, IndexError):
                 logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
 
@@ -444,10 +450,11 @@ class CertusIndexSplineSmartInitMixin:
 
         try:
             if type(payload).__name__ == "SmartInitPayload":
+                p_any: Any = payload
                 logger.info(
                     "Smart Init GUI slot: opening dialog | K_sigma=%d | incoming_d_best_nm=%.6f | preview_shown=%s",
-                    int(np.asarray(payload.sigma_knots, dtype=np.float64).size),
-                    float(payload.d_best_nm),
+                    int(np.asarray(p_any.sigma_knots, dtype=np.float64).size),
+                    float(p_any.d_best_nm),
                     bool(getattr(self, "_preview_result", None) is not None),
                 )
 

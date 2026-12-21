@@ -187,6 +187,17 @@ def test_each_weakening_line_is_refused(repo: Path, line: str, code: str) -> Non
     assert code in _codes(repo)
 
 
+def test_a_line_moved_as_it_stands_does_not_add_its_em_dash(repo: Path) -> None:
+    """A split copies its blocks verbatim: the dash was there before, and asking for its removal would ask for a change."""
+    line = "# an old comment \u2014 with its dash\n"
+    _commit(repo, "L1: Fix nothing", {"certus/ui/a.py": "x = 1\n" + line})
+    _git(repo, "tag", "-f", "base")
+    _commit(repo, "L1: Split the comment out", {"certus/ui/a.py": "x = 1\n", "certus/ui/b.py": line})
+    assert "tiret" not in _codes(repo)
+    _commit(repo, "L1: Split it twice", {"certus/ui/c.py": line})
+    assert "tiret" in _codes(repo)
+
+
 def test_type_ignores_above_the_lot_ceiling_are_refused(repo: Path) -> None:
     body = "a: int = 'a'  # type: ignore[assignment]\nb: int = 'b'  # type: ignore[assignment]\n"
     _commit(repo, "L1: add", {"certus/ui/w.py": body})

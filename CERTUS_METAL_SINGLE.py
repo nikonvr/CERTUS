@@ -100,7 +100,7 @@ if __name__ == "__main__":
 
     app = QApplication(sys.argv)
 
-    init_certus_app("CERTUS-METAL", app=app)
+    init_certus_app("CERTUS-METAL-SINGLE", app=app)
 
     # --- SPLASH SCREEN ---
 

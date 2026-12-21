@@ -1365,9 +1365,12 @@ class SplashScreen(QWidget):
         for logo_path in logo_paths:
             if SVG_AVAILABLE and QSvgWidget and Path(logo_path).exists():
                 try:
-                    logo_widget = QSvgWidget(logo_path)
+                    from certus.ui.certus_icons import set_themed_logo
 
-                    logo_widget.setFixedSize(400, 85)  # Ratio adapted for splash
+                    logo_widget = QSvgWidget()
+                    set_themed_logo(logo_widget, logo_path)
+
+                    logo_widget.setFixedSize(400, 90)  # Matches 840x190 viewBox ratio
 
                     lay.addWidget(logo_widget, alignment=Qt.AlignmentFlag.AlignCenter)
 

@@ -357,7 +357,7 @@ class CertusREApp(
 def main():
 
     # RE starts WarmupWorker itself; the global JIT warmup thread would compile the same kernels a second time.
-    app = init_certus_app(jit_warmup=False)
+    app = init_certus_app("CERTUS-RE", jit_warmup=False)
     certus_app = CertusREApp()
     certus_app.show()
     open_command_line_file(certus_app)

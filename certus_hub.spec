@@ -44,6 +44,7 @@ datas = [
     ("certus.ico", "."),
     ("certus.svg", "."),
     ("certus2.svg", "."),
+    ("assets/brand", "assets/brand"),
     ("data", "data"),
     ("pages", "pages"),
     ("example", "example"),

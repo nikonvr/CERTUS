@@ -1,0 +1,24 @@
+<svg width="840" height="190" viewBox="0 0 840 190" xmlns="http://www.w3.org/2000/svg">
+  <g>
+    <path d="M 153.20,48.46 A 67.00,67.00 0 1,0 153.20,141.54" fill="none" stroke="#05103b" stroke-width="11" stroke-linecap="round"/>
+    <path d="M 139.53,61.66 A 48.00,48.00 0 1,0 139.53,128.34" fill="none" stroke="#d66b1f" stroke-width="8" stroke-linecap="round"/>
+    <path d="M 127.30,73.47 A 31.00,31.00 0 1,0 127.30,116.53" fill="none" stroke="#05103b" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M 20.00,95.00 L 21.70,93.23 L 23.40,91.40 L 25.10,89.57 L 26.80,87.74 L 28.50,85.96 L 30.20,84.27 L 31.90,82.69 L 33.60,81.25 L 35.30,80.00 L 37.00,78.95 L 38.70,78.13 L 40.40,77.57 L 42.10,77.28 L 43.80,77.27 L 45.50,77.57 L 47.20,78.16 L 48.90,79.05 L 50.60,80.24 L 52.30,81.70 L 54.00,83.43 L 55.70,85.39 L 57.40,87.56 L 59.10,89.92 L 60.80,92.41 L 62.50,95.00 L 64.20,97.65 L 65.90,100.31 L 67.60,102.94 L 69.30,105.49 L 71.00,107.92 L 72.70,110.17 L 74.40,112.22 L 76.10,114.02 L 77.80,115.53 L 79.50,116.72 L 81.20,117.58 L 82.90,118.08 L 84.60,118.21 L 86.30,117.96 L 88.00,117.33 L 89.70,116.33 L 91.40,114.98 L 93.10,113.29 L 94.80,111.30 L 96.50,109.03 L 98.20,106.52 L 99.90,103.82 L 101.60,100.96 L 103.30,98.01 L 105.00,95.00 L 106.70,91.99 L 108.40,89.04 L 110.10,86.18 L 111.80,83.48 L 113.50,80.97 L 115.20,78.70 L 116.90,76.71 L 118.60,75.02 L 120.30,73.67 L 122.00,72.67 L 123.70,72.04 L 125.40,71.79 L 127.10,71.92 L 128.80,72.42 L 130.50,73.28 L 132.20,74.47 L 133.90,75.98 L 135.60,77.78 L 137.30,79.83 L 139.00,82.08 L 140.70,84.51 L 142.40,87.06 L 144.10,89.69 L 145.80,92.35 L 147.50,95.00 L 149.20,97.59 L 150.90,100.08 L 152.60,102.44 L 154.30,104.61 L 156.00,106.57 L 157.70,108.30 L 159.40,109.76 L 161.10,110.95 L 162.80,111.84 L 164.50,112.43 L 166.20,112.73 L 167.90,112.72 L 169.60,112.43 L 171.30,111.87 L 173.00,111.05 L 174.70,110.00 L 176.40,108.75 L 178.10,107.31 L 179.80,105.73 L 181.50,104.04 L 183.20,102.26 L 184.90,100.43 L 186.60,98.60 L 188.30,96.77 L 190.00,95.00" fill="none" stroke="#c99a2e" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="105" cy="95" r="5.5" fill="#c99a2e"/>
+  </g>
+  <g transform="translate(215, 0)">
+    <text x="0" y="88"
+          font-family="Segoe UI, Arial, Helvetica, sans-serif"
+          font-weight="800" font-size="72"
+          fill="#05103b" letter-spacing="3">CERTUS <tspan fill="#d66b1f">RE</tspan></text>
+    <line x1="3" y1="101" x2="396" y2="101" stroke="#c99a2e" stroke-width="2" stroke-linecap="round"/>
+    <text x="3" y="126"
+          font-family="Segoe UI, Arial, Helvetica, sans-serif"
+          font-weight="600" font-size="18"
+          fill="#d66b1f" letter-spacing="3.2">REVERSE ENGINEERING</text>
+    <text x="3" y="153"
+          font-family="Segoe UI, Arial, Helvetica, sans-serif"
+          font-weight="400" font-size="14"
+          fill="#334155" letter-spacing="0.3">Calculated Error Reduction Through Unbiased Simulation</text>
+  </g>
+</svg>

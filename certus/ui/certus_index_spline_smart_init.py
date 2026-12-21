@@ -136,84 +136,7 @@ class SmartInitPreviewManager:
         self.L_hi_g = float(self.grids["L_hi"])
         self._relax_si_mono = self.cfg.n_mono_band_nm is not None
 
-        if self.sk.size == SPLINE_PWL_K_NODES:
-            # Check if multiple points are above 1.01 (101%) in t_exp
-            t_exp_arr = np.asarray(payload.t_exp, dtype=np.float64).ravel()
-            is_above_101 = np.sum(t_exp_arr > 1.01) >= 2
-            if is_above_101:
-                self.sk, self.n_phys, self.L_nodes, d_total = _project_sio2_preset_to_sigma_knots(self.sk)
-                self.effective_d_best_nm = float(d_total)
-                self.open_preset_name = "sio2"
-            else:
-                self.sk, self.n_phys, self.L_nodes, d_total = _project_nb2o5_preset_to_sigma_knots(self.sk)
-                self.effective_d_best_nm = float(d_total)
-                self.open_preset_name = "nb2o5"
-        else:
-            self.effective_d_best_nm = float(payload.d_best_nm)
-            self.open_preset_name = "none"
-
-        if getattr(self.cfg, "rmse_fit_lambda_nm", None) is not None:
-            sig_f_g = np.asarray(self.grids["sig_f"], dtype=np.float64).ravel()
-            if int(sig_f_g.size) >= 2:
-                self.sk_win = build_smart_manual_sigma_knots_from_preview_grid(sig_f_g, n_uniform_in_sigma2=11)
-                self.n_phys, self.L_nodes = interp_n_L_pwlnk_to_sigmas(self.sk, self.n_phys, self.L_nodes, self.sk_win)
-                self.sk = self.sk_win
-                self.k_n = int(self.sk.size)
-
-        self.parent_worker.smart_preview_sk_arr = np.asarray(self.sk, dtype=np.float64).ravel().copy()
-        self.parent_worker.smart_preview_n_phys = np.asarray(self.n_phys, dtype=np.float64).ravel().copy()
-        self.parent_worker.smart_preview_L_nodes = np.asarray(self.L_nodes, dtype=np.float64).ravel().copy()
-        self.parent_worker._si_mesh_sk_snap = self.parent_worker.smart_preview_sk_arr.copy()
-        self._d0 = self.effective_d_best_nm
-
-        if self._d0 is None or not np.isfinite(float(self._d0)):
-            self.preview_d_nm = float(0.5 * (float(self.cfg.d_lo) + float(self.cfg.d_hi)))
-        else:
-            self.preview_d_nm = float(self._d0)
-
-        logger.info(
-            "Smart Init dialog mesh prepared | sigma_knots_count=%d | rmse_fit_window_nm=%s | preset_applied_on_open=%s | preview_d=%.6f",
-            int(np.asarray(self.parent_worker.smart_preview_sk_arr, dtype=np.float64).size),
-            str(getattr(self.cfg, "rmse_fit_lambda_nm", None)),
-            str(self.open_preset_name),
-            float(self.preview_d_nm),
-        )
-
-        if str(self.open_preset_name) in ("nb2o5", "sio2"):
-            logger.info(
-                "Smart Init dialog seed transformation | incoming_payload_d_best_nm=%.6f | preset_d_total_nm=%.6f | "
-                "preset_replaces_incoming_d_for_dialog_preview | preset=%s",
-                float(payload.d_best_nm),
-                float(self.preview_d_nm),
-                str(self.open_preset_name),
-            )
-        else:
-            logger.info(
-                "Smart Init dialog initial seed | incoming_d_best_nm=%.6f | effective_preview_d_nm=%.6f | preset=%s",
-                float(payload.d_best_nm),
-                float(self.preview_d_nm),
-                str(self.open_preset_name),
-            )
-
-        _, rm0 = rmse_at_spline_stage_x0_init(
-            self.cfg,
-            self.sk,
-            self.n_phys,
-            self.L_nodes,
-            self.preview_d_nm,
-            relax_n_mono=self._relax_si_mono,
-        )
-
-        best_rmse = float(rm0)
-        best_n = self.n_phys.copy()
-        best_L = self.L_nodes.copy()
-        current_rmse = float(rm0)
-
-        logger.info(
-            "Smart Init dialog RMSE-at-seed | dialog_d_nm=%.6f | initial_rmse=%.8f",
-            float(self.preview_d_nm),
-            float(current_rmse),
-        )
+        best_rmse, best_n, best_L, current_rmse = self._prepare_seed_and_initial_rmse(payload)
 
         self.dlg = QDialog(self.parent_worker)
         logger.info("Smart Init dialog QDialog created")
@@ -653,6 +576,87 @@ class SmartInitPreviewManager:
         self.btn_recall.clicked.connect(self.recall_best)
         h_recall.addWidget(self.btn_recall)
         card_tools.body.addLayout(h_recall)
+
+    def _prepare_seed_and_initial_rmse(self, payload: Any) -> tuple[float, np.ndarray, np.ndarray, float]:
+        if self.sk.size == SPLINE_PWL_K_NODES:
+            # Check if multiple points are above 1.01 (101%) in t_exp
+            t_exp_arr = np.asarray(payload.t_exp, dtype=np.float64).ravel()
+            is_above_101 = np.sum(t_exp_arr > 1.01) >= 2
+            if is_above_101:
+                self.sk, self.n_phys, self.L_nodes, d_total = _project_sio2_preset_to_sigma_knots(self.sk)
+                self.effective_d_best_nm = float(d_total)
+                self.open_preset_name = "sio2"
+            else:
+                self.sk, self.n_phys, self.L_nodes, d_total = _project_nb2o5_preset_to_sigma_knots(self.sk)
+                self.effective_d_best_nm = float(d_total)
+                self.open_preset_name = "nb2o5"
+        else:
+            self.effective_d_best_nm = float(payload.d_best_nm)
+            self.open_preset_name = "none"
+
+        if getattr(self.cfg, "rmse_fit_lambda_nm", None) is not None:
+            sig_f_g = np.asarray(self.grids["sig_f"], dtype=np.float64).ravel()
+            if int(sig_f_g.size) >= 2:
+                self.sk_win = build_smart_manual_sigma_knots_from_preview_grid(sig_f_g, n_uniform_in_sigma2=11)
+                self.n_phys, self.L_nodes = interp_n_L_pwlnk_to_sigmas(self.sk, self.n_phys, self.L_nodes, self.sk_win)
+                self.sk = self.sk_win
+                self.k_n = int(self.sk.size)
+
+        self.parent_worker.smart_preview_sk_arr = np.asarray(self.sk, dtype=np.float64).ravel().copy()
+        self.parent_worker.smart_preview_n_phys = np.asarray(self.n_phys, dtype=np.float64).ravel().copy()
+        self.parent_worker.smart_preview_L_nodes = np.asarray(self.L_nodes, dtype=np.float64).ravel().copy()
+        self.parent_worker._si_mesh_sk_snap = self.parent_worker.smart_preview_sk_arr.copy()
+        self._d0 = self.effective_d_best_nm
+
+        if self._d0 is None or not np.isfinite(float(self._d0)):
+            self.preview_d_nm = float(0.5 * (float(self.cfg.d_lo) + float(self.cfg.d_hi)))
+        else:
+            self.preview_d_nm = float(self._d0)
+
+        logger.info(
+            "Smart Init dialog mesh prepared | sigma_knots_count=%d | rmse_fit_window_nm=%s | preset_applied_on_open=%s | preview_d=%.6f",
+            int(np.asarray(self.parent_worker.smart_preview_sk_arr, dtype=np.float64).size),
+            str(getattr(self.cfg, "rmse_fit_lambda_nm", None)),
+            str(self.open_preset_name),
+            float(self.preview_d_nm),
+        )
+
+        if str(self.open_preset_name) in ("nb2o5", "sio2"):
+            logger.info(
+                "Smart Init dialog seed transformation | incoming_payload_d_best_nm=%.6f | preset_d_total_nm=%.6f | "
+                "preset_replaces_incoming_d_for_dialog_preview | preset=%s",
+                float(payload.d_best_nm),
+                float(self.preview_d_nm),
+                str(self.open_preset_name),
+            )
+        else:
+            logger.info(
+                "Smart Init dialog initial seed | incoming_d_best_nm=%.6f | effective_preview_d_nm=%.6f | preset=%s",
+                float(payload.d_best_nm),
+                float(self.preview_d_nm),
+                str(self.open_preset_name),
+            )
+
+        _, rm0 = rmse_at_spline_stage_x0_init(
+            self.cfg,
+            self.sk,
+            self.n_phys,
+            self.L_nodes,
+            self.preview_d_nm,
+            relax_n_mono=self._relax_si_mono,
+        )
+
+        best_rmse = float(rm0)
+        best_n = self.n_phys.copy()
+        best_L = self.L_nodes.copy()
+        current_rmse = float(rm0)
+
+        logger.info(
+            "Smart Init dialog RMSE-at-seed | dialog_d_nm=%.6f | initial_rmse=%.8f",
+            float(self.preview_d_nm),
+            float(current_rmse),
+        )
+        return best_rmse, best_n, best_L, current_rmse
 
     def plot_exp_data(self) -> None:
         try:

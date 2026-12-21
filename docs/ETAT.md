@@ -11,7 +11,7 @@
 
 **Répertoire unique (consigne absolue 👤 2026-11-19)** : travailler **exclusivement** dans le dépôt Drive `certus1111` (`D:\drivfl\...\CERTUS\certus1111`) — jamais de clone ni de déplacement ailleurs (ex. `C:\dev`).
 
-**Dernière validation complète** : le 2026-12-21 sous Windows sur `4be3aab0` (fusion du lot L1 de Gemini, typage mypy de toute l'UI, [verdict](../../CERTUS-reports/gemini_L1/verdict.md), puis retrait de son remplissage de plafonds), `validate_parallel.py` : oracle 1 458, unit 6 620 (un artefact de charge, vert seul en série), ui 1 712, reste 325, performance 41, ruff, mypy et contrôles documentaires verts, `VALIDATION=GO` ([journal](../../CERTUS-reports/plan_gemini_2026-12-21/validation_fusion_L1.txt)). Ensuite, outillage et cliquet seulement (`7214b008` à `eed53af5`), vérifiés par leurs tests, ruff, mypy et contrôles documentaires.
+**Dernière validation complète** : le 2026-12-21 sous Windows sur `f0baeb35` (étiquette `depart-gemini-4` : sonde des couleurs corrigée, porte des lots confiés à un agent exécutant renforcée ; avant, fusion du lot L1 de Gemini, [verdict](../../CERTUS-reports/gemini_L1/verdict.md)), `validate_parallel.py` : oracle 1 458, unit 6 626 (deux artefacts de charge, verts seuls en série), ui 1 712, reste 325, performance 41, ruff, mypy et contrôles documentaires verts, `VALIDATION=GO` ([journal](../../CERTUS-reports/plan_gemini_2026-12-21/validation_pre_L9.txt)).
 
 En cas d'écart au bit : rejouer sur [cache Numba vierge](../../CERTUS-reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md). **Décisions réservées à 👤** : §5.
 

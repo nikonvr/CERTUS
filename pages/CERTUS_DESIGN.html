@@ -151,7 +151,7 @@
                 <tbody>
                     <tr><th scope="row">Evaluate (Ctrl+E)</th><td>Calculate the current stack spectrum with the selected materials, targets and rear-face settings.</td></tr>
                     <tr><th scope="row">Polish local (+/-2 nm)</th><td>Fine-tune the variable thicknesses near their current values with bounded L-BFGS-B. Start here when the existing stack is close to its targets.</td></tr>
-                    <tr><th scope="row">PGLOBAL (global)</th><td>Explore a wider range of thicknesses. The normal-incidence default evolves a population and polishes its members. Oblique mode uses <a href="#design-pglobal">PGLOBAL sampling and clustering</a>. Enabling layer growth allows Needle insertions during the workflow.</td></tr>
+                    <tr><th scope="row">PGLOBAL (global)</th><td>Explore a wider range of thicknesses. By default the search evolves a population and polishes its members, at normal and oblique incidence. Enabling layer growth allows Needle insertions during the workflow.</td></tr>
                 </tbody>
             </table>
             <table>
@@ -160,8 +160,8 @@
                 <tbody>
                     <tr><td>Global exploration</td><td>1,000 memetic children, population 30. The worker raises the
                         per-layer search ceiling to 3 QWOT; the PGLOBAL branch retains its 1.2 QWOT ceiling.</td></tr>
-                    <tr><td>Memetic polishing</td><td>L-BFGS-B followed by Nielsen's Levenberg–Marquardt method where the
-                        normal-incidence residuals reproduce the merit. L-BFGS-B handles the remaining cases.</td></tr>
+                    <tr><td>Memetic polishing</td><td>Levenberg–Marquardt or Newton's method with exact second derivatives,
+                        at any incidence, for layers without absorption. L-BFGS-B handles the remaining cases.</td></tr>
                     <tr><td>Thin layers and champion</td><td>At the final cleanup, each variable layer below its floor is
                         tried both removed and raised to the floor. Each trial is polished and compared, followed by
                         a final polish. Fixed thin layers are reported. The default physical floor is 5 nm.</td></tr>
@@ -192,7 +192,7 @@
             <h2>Optimization and wavelength sampling</h2>
             <p>Each memetic child inherits parts of its parents' thickness vectors and receives a perturbation.
                 Local polishing evaluates the child before it can replace a population member. The descent chooses its
-                own step: at normal incidence without absorption it alternates Levenberg–Marquardt and Newton's method
+                own step: without absorption, at any incidence, it alternates Levenberg–Marquardt and Newton's method
                 with exact second derivatives, whichever lowers the merit faster for the same work. L-BFGS-B polishes
                 the other cases. The log names the method. The separate PGLOBAL branch samples and clusters candidates
                 before refining representatives.</p>

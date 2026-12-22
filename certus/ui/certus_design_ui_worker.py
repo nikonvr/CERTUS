@@ -577,7 +577,7 @@ class WorkerManager:
                 "stack_back": self.ui._get_back_stack(),
                 "max_clusters": g_max_clusters,
                 # Memetic global stage by default (owner's decision, 2026-10-23): 1000 children, population 30.
-                # The window's `_memetic_children = 0` brings back PGLOBAL. Oblique mode always uses PGLOBAL.
+                # The window's `_memetic_children = 0` brings back PGLOBAL. Same choice for oblique runs since 2026-12-22.
                 "memetic_children": int(getattr(self.ui, "_memetic_children", 1000)),
                 "memetic_population": int(getattr(self.ui, "_memetic_population", 30)),
                 "memetic_qwot_max": getattr(self.ui, "_max_total_qwot", None),  # the file's max_total_qwot

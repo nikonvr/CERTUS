@@ -141,6 +141,59 @@ def lossless_least_squares(
     return res_jac, curvature
 
 
+def lossless_oblique_least_squares(
+    oblique_configs: list[dict], has_back: bool, ep_full: np.ndarray, var_idx: np.ndarray,
+) -> tuple[ResJac, Callable[[np.ndarray, np.ndarray], np.ndarray]] | None:
+    """The oblique merit of a run as a sum of squares, as `lossless_least_squares` does at normal incidence.
+
+    `oblique_configs` are those of the worker, with their `precomputed_targets`. Without absorption R = 1 - T: a target on
+    R is one on T. None when a layer, the substrate or the back coating absorbs, or when a layer or the exit totally reflects.
+    """
+    from certus.physics.design_fast_hessian import lossless_lines_curvature, lossless_lines_res_jac
+
+    targets = [t for config in oblique_configs for t in config.get("precomputed_targets") or [] if t is not None]
+    if not targets or any(config.get("precomputed_targets") is None for config in oblique_configs):
+        return None
+    rows: dict[str, list[np.ndarray]] = {k: [] for k in ("beta", "eta", "eta_inc", "eta_sub", "rb", "tb", "value", "weight")}
+    for target in targets:
+        pre = target["pre"]
+        weight = np.asarray(target["tgt_w"], dtype=np.float64)
+        on = weight > 1e-12  # the threshold of the oblique cost
+        beta, eta, eta_sub = pre["beta_c128"][on], pre["eta_c128"][on], pre["eta_sub"][on]
+        if np.any(beta.imag) or np.any(eta.imag) or np.any(eta_sub.imag) or not np.all(pre["valid_wl"][on]):
+            return None
+        rb, tb = pre["rb_prime"][on], pre["tb"][on]
+        value = np.asarray(target["tgt_vals"], dtype=np.float64)[on]
+        if has_back and not np.all(pre["valid_rev_wl"][on]):
+            return None
+        if target["is_reflectance"]:
+            if has_back and not np.allclose(rb + tb, 1.0, rtol=0.0, atol=1e-10):
+                return None
+            value = 1.0 - value
+        for key, part in zip(rows, (beta.real, eta.real, pre["eta_inc"][on], eta_sub.real, rb, tb, value, weight[on]), strict=True):
+            rows[key].append(part)
+    line = {k: np.ascontiguousarray(np.concatenate(v), dtype=np.float64) for k, v in rows.items()}
+    if not np.all(np.isfinite(line["value"])) or float(np.sum(line["weight"])) <= 0.0:
+        return None
+    sqrt_w = np.sqrt(line["weight"] / np.sum(line["weight"]))
+    optics = (line["beta"], line["eta"], line["eta_inc"], line["eta_sub"], bool(has_back), line["rb"], line["tb"])
+    idx = np.asarray(var_idx, dtype=np.int64)
+    base = np.asarray(ep_full, dtype=np.float64).copy()
+
+    def full(x: np.ndarray) -> np.ndarray:
+        ep = base.copy()
+        ep[idx] = x
+        return ep
+
+    def res_jac(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        return lossless_lines_res_jac(full(x), *optics, line["value"], sqrt_w, idx)
+
+    def curvature(x: np.ndarray, r: np.ndarray) -> np.ndarray:
+        return lossless_lines_curvature(full(x), *optics, r[: len(sqrt_w)], sqrt_w, idx)
+
+    return res_jac, curvature
+
+
 def build_memetic_polisher(
     cost_and_grad: Callable[[np.ndarray], tuple[float, np.ndarray]],
     *,
@@ -156,6 +209,8 @@ def build_memetic_polisher(
     q_per_nm: np.ndarray | None = None,
     qwot_penalty: float = 0.0,
     robust_sigma_nm: float = 0.0,
+    oblique_configs: list[dict] | None = None,
+    has_back: bool = False,
 ) -> tuple[Polisher | None, str]:
     """The polisher of the memetic stage of DESIGN, or (None, why it cannot be used: L-BFGS-B then polishes).
 
@@ -163,8 +218,9 @@ def build_memetic_polisher(
     (certus_design_adaptive_descent). Owner's rule of 2026-12-22: keep the method that is nearly always the best, unplug
     the others; `lbfgs`, `lm` and `lbfgs_then_lm` were choices until then.
 
-    The residuals come from the normal-incidence lossless kernel of the Gauss-Newton refinement (ALG-07), with one
-    more residual for the ceiling on total QWOT. They are trusted only if, at `probe`, their squared sum equals the
+    The residuals come from the normal-incidence lossless kernel of the Gauss-Newton refinement (ALG-07), or from its
+    counterpart at any incidence when the run is oblique (`oblique_configs`, `has_back`), with one more residual for the
+    ceiling on total QWOT. They are trusted only if, at `probe`, their squared sum equals the
     memetic cost `cost_and_grad` to COST_AGREEMENT_RTOL: otherwise the two would optimize different merits. Each
     polish returns the memetic cost of its result, so the population is judged as before.
 
@@ -175,17 +231,21 @@ def build_memetic_polisher(
     """
     from certus.core.certus_design_adaptive_descent import adaptive_descent
 
-    if fast_ctx is None or not fast_ctx.get("use_real_approx"):
-        return None, "it needs normal incidence and real indices (the fast lossless context)"
+    if oblique_configs is None and (fast_ctx is None or not fast_ctx.get("use_real_approx")):
+        return None, "it needs real indices (the fast lossless context)"
     lo = np.asarray(bounds, dtype=np.float64)[:, 0]
     hi = np.asarray(bounds, dtype=np.float64)[:, 1]
     if np.any(lo < min_d):
         return None, f"a layer may go under {min_d:g} nm, where the memetic cost counts it as absent"
-    tv = np.asarray(tgt_vals, dtype=np.float64)
-    tw = np.asarray(tgt_weights, dtype=np.float64)
-    problem = lossless_least_squares(fast_ctx, ep_full, var_idx, tv, tw)
-    if problem is None:
-        return None, "its targets do not match the fast context"
+    if oblique_configs is not None:
+        problem = lossless_oblique_least_squares(oblique_configs, has_back, ep_full, var_idx)
+        if problem is None:
+            return None, "a layer, the substrate or the back coating absorbs or totally reflects at an angle of the targets"
+    else:
+        assert fast_ctx is not None  # checked above
+        problem = lossless_least_squares(fast_ctx, ep_full, var_idx, tgt_vals, tgt_weights)
+        if problem is None:
+            return None, "its targets do not match the fast context"
     spectral_res_jac, curvature = problem
     root_p = float(np.sqrt(qwot_penalty)) if qwot_max is not None else 0.0
 
@@ -209,7 +269,7 @@ def build_memetic_polisher(
         xs, _f, _work = adaptive_descent(res_jac, curvature, x, lo, hi, max_work=min(float(maxiter), MEMETIC_MAX_WORK))
         cost = float(cost_and_grad(xs)[0])
         if robust_sigma_nm > 0.0:
-            jac = res_jac(xs)[1][: len(tv)]
+            jac = spectral_res_jac(xs)[1]
             cost += float(robust_sigma_nm) ** 2 * float(np.sum(jac * jac))
         return xs, cost
 

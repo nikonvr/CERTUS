@@ -277,10 +277,12 @@ class OptimWorker(QObject):
 
         probe = np.asarray(x0_start, dtype=np.float64) if x0_start is not None and len(x0_start) == len(var_idx) \
             else wide.mean(axis=1)
+        oblique = getattr(self, '_oblique_configs', None) if getattr(self, '_oblique_mode', False) else None
         polisher, why = build_memetic_polisher(
             cost_and_grad, fast_ctx=getattr(self, '_normal_fast_ctx', None), ep_full=self._ep_buffer, var_idx=var_idx,
             tgt_vals=self._tgt_vals, tgt_weights=self._tgt_weights, bounds=wide, min_d=min_d, probe=probe,
-            qwot_max=qwot_max, q_per_nm=q_per_nm, qwot_penalty=QWOT_EXCESS_PENALTY, robust_sigma_nm=robust_sigma)
+            qwot_max=qwot_max, q_per_nm=q_per_nm, qwot_penalty=QWOT_EXCESS_PENALTY, robust_sigma_nm=robust_sigma,
+            oblique_configs=oblique, has_back=bool(getattr(self, '_has_back_calc', False)))
         logging.getLogger('CERTUS').info('[OPTIM] Memetic polisher: adaptive descent with the exact Hessian' if polisher is not None
                                          else f'[OPTIM] Memetic polisher: L-BFGS-B, the exact second derivatives cannot serve: {why}')
         try:
@@ -412,7 +414,7 @@ class OptimWorker(QObject):
             optimizer, opt_start_time = self._run_pglobal_setup(mode, max_iter_run, dim, objective_wrapper, bounds, pg_conf, x0_start, gradient_func_to_use)
             pglobal_progress = build_progress_callback(self.signals.progress_snapshot.emit, "DESIGN", "PGLOBAL")
             memetic_children = int(self.cfg.get('memetic_children', 0) or 0)
-            if mode == 'global' and memetic_children > 0 and not oblique_mode:
+            if mode == 'global' and memetic_children > 0:
                 best_sample_overall = self._run_memetic_global(bounds=bounds, x0_start=x0_start, var_idx=var_idx, stack=stack, mats=mats, l0=l0, children=memetic_children, gradient_func=gradient_func_to_use, callback=callback)
             else:
                 best_sample_overall = run_pglobal_restart_loop(mode=mode, optimizer=optimizer, objective_wrapper=objective_wrapper, bounds=bounds, pg_conf=pg_conf, gradient_func_to_use=gradient_func_to_use, max_iter_run=max_iter_run, callback=callback, opt_start_time=opt_start_time, stop_event=self._stop_event, progress_emit=pglobal_progress, cfg=self.cfg, callback_counter_getter=lambda: self._callback_counter, set_optimizer=lambda opt: setattr(self, '_optimizer', opt))

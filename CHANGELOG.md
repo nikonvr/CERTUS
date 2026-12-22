@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Levenberg-Marquardt or Newton's method with exact second derivatives. The
   option `memetic_polisher` is removed. The same seed gives other designs than
   before.
+- DESIGN: oblique runs use the memetic global search and the exact descent, as
+  normal incidence does, instead of PGLOBAL. On four oblique problems it ends
+  on a merit at least as good for 5 to 9 times less computing time.
 - Headless public Python SDK (`certus/api.py`): `simulate`,
   `substrate_dispersion`, `color_from_spectrum`, and interchange re-exports
   supporting `s`, `p`, and `avg` (unpolarized) modes with zero PyQt6 dependency.

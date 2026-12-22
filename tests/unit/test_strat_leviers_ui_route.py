@@ -19,19 +19,27 @@ import pytest
 
 from certus.core.certus_strat_leviers import LEVIERS
 
-UI_STATE = Path(__file__).resolve().parents[2] / "certus" / "ui" / "certus_strat_ui_state.py"
+UI = Path(__file__).resolve().parents[2] / "certus" / "ui"
+#: `collect_params`, and the two functions that build a part of its dictionary; they receive the readers as arguments.
+SOURCES = [UI / "certus_strat_ui_state.py", UI / "certus_strat_collect_helpers.py"]
 READERS = {"_config_flag", "_config_flag_default", "_config_float"}
+
+
+def _reader(call: ast.Call) -> str:
+    """`_config_flag`, whether it is called by its name or by the name of the argument that carries it (`config_flag`)."""
+    name = getattr(call.func, "id", "")
+    return name if name.startswith("_") else f"_{name}"
 
 
 def _routed_defaults() -> dict[str, list[tuple[str, object]]]:
     """Every setting read from the configuration with a literal default: `{key: [(reader, default), ...]}`."""
     found: dict[str, list[tuple[str, object]]] = {}
-    for node in ast.walk(ast.parse(UI_STATE.read_text(encoding="utf-8"))):
-        if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") in READERS):
+    for node in (n for source in SOURCES for n in ast.walk(ast.parse(source.read_text(encoding="utf-8")))):
+        if not (isinstance(node, ast.Call) and _reader(node) in READERS):
             continue
         if len(node.args) < 2 or not (isinstance(node.args[1], ast.Constant) and isinstance(node.args[1].value, str)):
             continue
-        reader = node.func.id
+        reader = _reader(node)
         if len(node.args) >= 3 and isinstance(node.args[2], ast.Constant):
             default = node.args[2].value
         else:

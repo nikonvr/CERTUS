@@ -29,6 +29,8 @@ import pytest
 # prouve pas ce qu'il annonce.
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "certus" / "ui" / "certus_strat_ui_state.py"
+#: Two parts of the dictionary of `collect_params` are built by functions of this module (L9).
+HELPERS = ROOT / "certus" / "ui" / "certus_strat_collect_helpers.py"
 
 #: Les leviers dont la mesure du 2026-08-20 a montre qu'ils n'atteignaient pas le calcul.
 #: 🔒 Chacun doit valoir sa valeur INACTIVE en l'absence de cle JSON -- regle d'or du §9.
@@ -55,17 +57,27 @@ def _cles_de_collect_params() -> set[str]:
     Lecture par AST plutot que par execution : `collect_params` a besoin d'une application
     Qt vivante, et ce controle doit rester utilisable sans afficheur.
     """
-    arbre = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    for noeud in ast.walk(arbre):
-        if isinstance(noeud, ast.FunctionDef) and noeud.name == "collect_params":
-            return {
-                cle.value
-                for sous in ast.walk(noeud)
-                if isinstance(sous, ast.Dict)
-                for cle in sous.keys
-                if isinstance(cle, ast.Constant) and isinstance(cle.value, str)
-            }
-    raise AssertionError("collect_params introuvable dans certus_strat_ui_state.py")
+    fonctions = {
+        noeud.name: noeud
+        for source in (SOURCE, HELPERS)
+        for noeud in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(noeud, ast.FunctionDef)
+    }
+    assert "collect_params" in fonctions, "collect_params introuvable dans certus_strat_ui_state.py"
+    # Only a function that `collect_params` really calls counts: a key built by a function nobody calls is not routed.
+    appelees = {
+        noeud.func.id
+        for noeud in ast.walk(fonctions["collect_params"])
+        if isinstance(noeud, ast.Call) and isinstance(noeud.func, ast.Name) and noeud.func.id.startswith("collect_")
+    }
+    return {
+        cle.value
+        for nom in {"collect_params"} | (appelees & fonctions.keys())
+        for sous in ast.walk(fonctions[nom])
+        if isinstance(sous, ast.Dict)
+        for cle in sous.keys
+        if isinstance(cle, ast.Constant) and isinstance(cle.value, str)
+    }
 
 
 @pytest.mark.parametrize("cle", LEVIERS_DE_RECHERCHE)

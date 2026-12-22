@@ -121,8 +121,8 @@ def test_the_pipeline_runs_the_stage_by_default_and_a_configuration_can_turn_it_
     assert "params: Any = worker.params" in pipeline
     assert "if is_armed(params):" in pipeline
     # the report goes into `final_results`, the dict the probe and the exports read, not onto the result object
-    ui = (root / "certus" / "ui" / "certus_strat_ui_state.py").read_text(encoding="utf-8")
-    assert '"strat_local_search": _config_flag_default(getattr(self, "_loaded_config", {}), "strat_local_search", True)' in ui
+    ui = (root / "certus" / "ui" / "certus_strat_collect_helpers.py").read_text(encoding="utf-8")
+    assert '"strat_local_search": config_flag_default(getattr(host, "_loaded_config", {}), "strat_local_search", True)' in ui
 
 
 def test_the_stage_searches_under_twice_the_nominal_index_uncertainty_never_less_than_configured() -> None:

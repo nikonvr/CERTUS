@@ -393,7 +393,7 @@ class TestLeRoutageDepuisUnFichierDeConfiguration:
     """
 
     def _routage(self, cfg: dict) -> dict:
-        from certus.ui import certus_strat_ui_state as etat
+        from certus.ui import certus_strat_collect_helpers as etat
         src = __import__("inspect").getsource(etat)
         assert '"enable_wl_coverage"' in src, "la cle n'est pas routee"
         assert '"wl_coverage_top_k"' in src, "le budget n'est pas route"

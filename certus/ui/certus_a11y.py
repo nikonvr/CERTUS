@@ -543,37 +543,37 @@ def keep_names_current(root, *, delay_ms: int = 1500, label_map: Mapping[str, st
     The first pass runs when the window is built: its tooltips are written after it, and its pages are built when they are
     first shown. The window is held by a weak reference: a pending timer or a connected signal must not keep it alive.
     """
+    import contextlib
     import weakref
 
     from PyQt6.QtCore import QTimer
     from PyQt6.QtWidgets import QStackedWidget, QTableWidget, QTabWidget
 
     ref = weakref.ref(root)
-    pending = False
+    # One pass for a burst of rows (a table of 99 layers inserts 99 of them): starting a timer that runs only restarts it.
+    soon = QTimer(root)
+    soon.setSingleShot(True)
+    soon.setInterval(0)
 
     def run(*_args) -> None:
-        nonlocal pending
-        pending = False
         target = ref()
         if target is None:
             return
         apply_accessibility_defaults(target, label_map=label_map)
         watch_tables(target)
 
-    def soon(*_args) -> None:
-        """One pass for a burst of rows: filling a table of 99 layers inserts 99 of them."""
-        nonlocal pending
-        if not pending:
-            pending = True
-            QTimer.singleShot(0, run)
+    def rows_changed(*_args) -> None:
+        with contextlib.suppress(RuntimeError):  # the window is being destroyed, its timer first
+            soon.start()
 
     def watch_tables(target) -> None:
         for table in target.findChildren(QTableWidget):
             if not table.property("certus_names_watched"):
                 table.setProperty("certus_names_watched", True)
-                table.model().rowsInserted.connect(soon)
-                table.model().rowsRemoved.connect(soon)
+                table.model().rowsInserted.connect(rows_changed)
+                table.model().rowsRemoved.connect(rows_changed)
 
+    soon.timeout.connect(run)
     watch_tables(root)
     QTimer.singleShot(delay_ms, run)
     def _on_page_changed(*_args: object) -> None:

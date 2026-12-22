@@ -267,6 +267,8 @@ def _sellmeier_polish_helpers(p_from_q: Callable[..., Any], wl_fit_um: np.ndarra
     def _jac_polish_q(qv: np.ndarray) -> np.ndarray:
         pv = p_from_q(qv)
         J_main = _sellmeier_2poles_jac(pv, wl_fit_um, w_fit_sell, scale=1000.0)
+        if log_l1l2:
+            J_main[:, [2, 4, 6]] *= pv[[2, 4, 6]]  # d/d(ln L) = L d/dL
         J_sep = np.zeros((1, 7), dtype=np.float64)
         _L_vals = np.array([pv[2], pv[4], pv[6]], dtype=np.float64)
         _orig_idx = np.array([2, 4, 6])
@@ -353,15 +355,16 @@ def _sellmeier_2poles_jac(
 
     J[:, 1] = c * t1  # r/B1
 
-    J[:, 2] = c * (2.0 * B1 * L1 * lam2 / (d1 * d1))  # r/L1
+    # A floored denominator no longer moves with its pole: its derivative is 0, not the free formula over the floor squared.
+    J[:, 2] = np.where(d1 > 1.0e-15, c * (2.0 * B1 * L1 * lam2 / (d1 * d1)), 0.0)  # r/L1
 
     J[:, 3] = c * t2  # r/B2
 
-    J[:, 4] = c * (2.0 * B2 * L2 * lam2 / (d2 * d2))  # r/L2
+    J[:, 4] = np.where(d2 > 1.0e-15, c * (2.0 * B2 * L2 * lam2 / (d2 * d2)), 0.0)  # r/L2
 
     J[:, 5] = c * t3  # r/B3
 
-    J[:, 6] = c * (2.0 * B3 * L3 * lam2 / (d3 * d3))  # r/L3
+    J[:, 6] = np.where(d3 > 1.0e-15, c * (2.0 * B3 * L3 * lam2 / (d3 * d3)), 0.0)  # r/L3
 
     return J
 

@@ -17,7 +17,9 @@ actually used is exposed as SI_SOURCE."""
 
 
 import logging
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import numpy as np
 from numba import njit
@@ -43,6 +45,8 @@ _log = logging.getLogger(__name__)
 
 
 _SI_XLSX_SHEET = "Si-substrate"
+_XLSX_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_XLSX_REL_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
 
 
 
@@ -100,6 +104,36 @@ def _find_materials_xlsx_path() -> str | None:
 
 
 
+def _read_plain_si_sheet(xlsx_path: str) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """The Si sheet read straight from the workbook, or None when anything about it is unusual.
+
+    This sheet is read at every start, of a window and of a worker process, and pandas with openpyxl cost it about 1.5 s
+    (2026-12-22). Only the plain layout of the versioned database is taken: a header of texts wl.., n, k, then full rows
+    of numbers in strictly increasing wavelength. Everything else is left to pandas, which also reports the errors.
+    """
+    try:
+        with zipfile.ZipFile(xlsx_path) as book:
+            sheets = ElementTree.fromstring(book.read("xl/workbook.xml")).iter(f"{_XLSX_NS}sheet")
+            rel_id = next(s.get(_XLSX_REL_ID) for s in sheets if s.get("name") == _SI_XLSX_SHEET)
+            rels = ElementTree.fromstring(book.read("xl/_rels/workbook.xml.rels"))
+            target = next(r.get("Target", "") for r in rels if r.get("Id") == rel_id)
+            member = target.lstrip("/") if target.startswith("/") else f"xl/{target}"
+            rows = [list(row) for row in ElementTree.fromstring(book.read(member)).iter(f"{_XLSX_NS}row")]
+        header = ["".join(cell.itertext()).strip().lower() for cell in rows[0] if cell.get("t") == "inlineStr"]
+        if len(rows[0]) != 3 or len(header) != 3 or "wl" not in header[0] or header[1:] != ["n", "k"]:
+            return None
+        for i, row in enumerate(rows[1:], start=2):
+            if [(cell.get("r"), cell.get("t", "n")) for cell in row] != [(f"{c}{i}", "n") for c in "ABC"]:
+                return None
+        data = np.array([[float(cell.findtext(f"{_XLSX_NS}v", "")) for cell in row] for row in rows[1:]], dtype=np.float64)
+    except (OSError, zipfile.BadZipFile, KeyError, StopIteration, IndexError, ValueError, ElementTree.ParseError):
+        return None
+    if len(data) < 2 or not np.all(np.isfinite(data)) or np.any(np.diff(data[:, 0]) <= 0):
+        return None
+    wl, n, k = (np.ascontiguousarray(data[:, j]) for j in range(3))
+    return wl, n, k
+
+
 def _load_si_from_xlsx(xlsx_path: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
@@ -132,6 +166,10 @@ def _load_si_from_xlsx(xlsx_path: str) -> tuple[np.ndarray, np.ndarray, np.ndarr
 
 
 
+
+    plain = _read_plain_si_sheet(xlsx_path)
+    if plain is not None:
+        return plain
 
     import pandas as pd
 

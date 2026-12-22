@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -33,8 +34,8 @@ def test_materials_data_graceful_fallback_on_corrupt_xlsx(caplog, file_to_simula
         return original_is_file(self)
 
     with patch.object(Path, "is_file", mock_is_file):
-        # Force pandas.read_excel to raise ValueError
-        with patch("pandas.read_excel", side_effect=ValueError("Mock Excel Corruption")):
+        # A corrupt workbook fails on both readings: the direct one, then pandas
+        with patch("zipfile.ZipFile", side_effect=zipfile.BadZipFile), patch("pandas.read_excel", side_effect=ValueError("Mock Excel Corruption")):
             caplog.clear()
             with caplog.at_level(logging.WARNING):
                 importlib.reload(md)

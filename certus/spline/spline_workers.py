@@ -33,12 +33,18 @@ from certus.spline.spline_free_knot_context import (  # moved there, still reada
     _build_live_dict,
     _build_spline_view_payload,
     _build_theoretical_outputs,
+    _check_sol2_alignment,
+    _finish_sol3,
+    _finish_sol3b,
     _free_knot_emit_phase_start,
     _free_knot_phase_budgets,
     _free_knot_phase_options,
     _free_knot_warm_state,
     _lbfgsb_phase_with_progress,
     _pack_spline_stage_result,
+    _projection_degrades,
+    _report_phase_1,
+    _run_phase_3,
     _sk_max_abs_delta,
     _snap_nk_mesh_sol3_split,
     _snap_nk_mesh_sol3b,
@@ -332,9 +338,16 @@ def _run_free_knot_stage(
     lam_lo = float(np.min(lam)) if lam.size else float("nan")
     lam_hi = float(np.max(lam)) if lam.size else float("nan")
 
-    skn_spacing_ref = np.asarray(skn0, dtype=np.float64).ravel().copy()
-
-    skL_spacing_ref = np.asarray(skL0, dtype=np.float64).ravel().copy()
+    # The spacing of the knots is reported against the mesh of the start, when the configuration asks for a minimum.
+    spacing = None
+    if min_dlam_ratio_req > 0.0 and np.isfinite(lam_lo) and np.isfinite(lam_hi) and lam_hi > lam_lo:
+        spacing = (
+            min_dlam_ratio_req,
+            lam_lo,
+            lam_hi,
+            np.asarray(skn0, dtype=np.float64).ravel().copy(),
+            np.asarray(skL0, dtype=np.float64).ravel().copy(),
+        )
 
     if min_dlam_ratio_req > 0.0:
         log.debug(
@@ -359,7 +372,7 @@ def _run_free_knot_stage(
             np.clip(LL0, L_lo, L_hi),
         ))
 
-        if min_dlam_ratio_req > 0.0 and np.isfinite(lam_lo) and np.isfinite(lam_hi) and lam_hi > lam_lo:
+        if spacing is not None:
             _r_sp_n = float(min_relative_lambda_spacing_ratio(skn0, lam_lo, lam_hi))
             _r_sp_L = float(min_relative_lambda_spacing_ratio(skL0, lam_lo, lam_hi))
             log.info(
@@ -383,7 +396,7 @@ def _run_free_knot_stage(
     else:
         z0 = np.concatenate(([d0], sigma_knots_encode(skL0, s_lo, s_hi), np.clip(LL0, L_lo, L_hi)))
 
-        if min_dlam_ratio_req > 0.0 and np.isfinite(lam_lo) and np.isfinite(lam_hi) and lam_hi > lam_lo:
+        if spacing is not None:
             _r_sp_Lb = float(min_relative_lambda_spacing_ratio(skL0, lam_lo, lam_hi))
             log.info(
                 "PIPELINE [%s] %s | SOL3b init: min(Delta lambda)/lambda_mean (sigma_L)=%.6f | cfg construction=%.6f "
@@ -443,64 +456,7 @@ def _run_free_knot_stage(
     )
 
     if optimize_n and x_sol2_for_check is not None:
-        try:
-            z0v = np.asarray(z0, dtype=np.float64).ravel()
-            _n2, _k2 = nk_from_x_pwlnk(
-                np.asarray(x_sol2_for_check, dtype=np.float64).ravel(),
-                lam_f,
-                sk0,
-                lo_k,
-                hi_k,
-                sig_pre=sig_f,
-                n_mono_band_nm=cfg.n_mono_band_nm,
-                profile_interp=str(cfg.nk_profile_interp),
-            )
-
-            _mse_sol2_sp = float(
-                spline_objective_mse_on_masked_grid(
-                    cfg,
-                    lam_f=lam_f,
-                    n_sub_f=n_sub_f_mg,
-                    w=w_f,
-                    inv_npix=inv_npix,
-                    t_exp_f=t_exp_f,
-                    r_exp_f=r_exp_f,
-                    n_l=_n2,
-                    k_l=_k2,
-                    d=float(x_sol2_for_check[0]),
-                )
-            )
-
-            # SOL3 decoded by its own decoder: the SOL2 one read the encoded sigmas as n and L, so the warning below fired
-            # every time and named a false cause (audit 2026-11-15, L3-m1).
-            _mse_sol3_z0_sp = float(ctx.spectral_mse(z0v))
-
-            _tol_m = 1e-6 * max(1.0, abs(_mse_sol2_sp))
-
-            if abs(_mse_sol2_sp - _mse_sol3_z0_sp) > _tol_m:
-                log.warning(
-                    "PIPELINE [%s] %s | initial deviation SOL2 vs SOL3(z0) (spectral MSE masked grid): "
-                    "%.6e vs %.6e (|Delta|=%.6e). Check n/L clip or sigma encoding.",
-                    seq_label,
-                    stage_name,
-                    _mse_sol2_sp,
-                    _mse_sol3_z0_sp,
-                    abs(_mse_sol2_sp - _mse_sol3_z0_sp),
-                )
-            else:
-                log.info(
-                    "PIPELINE [%s] %s | initial alignment: spectral MSE SOL2 ``x`` == SOL3(z0) (~%.6e).",
-                    seq_label,
-                    stage_name,
-                    _mse_sol2_sp,
-                )
-        except NUMERICAL_FAULT_EXCEPTIONS:
-            log.debug(
-                "PIPELINE [%s] %s | initial MSE SOL2/SOL3 check impossible",
-                seq_label,
-                stage_name,
-                exc_info=True,
-            )
+        _check_sol2_alignment(ctx, log, z0, x_sol2_for_check)
 
     # Best z by **spectral MSE** (same grid / same nk_from_x as SOL2): display RMSE
     # cannot worsen vs the warm start along the selected trajectory.
@@ -508,35 +464,8 @@ def _run_free_knot_stage(
 
     rmse_warm = float(np.sqrt(max(float(ctx.spectral_mse(z0)), 0.0)))
 
-    if not optimize_n:
-        rmse_ref = float(base_result.get("rmse", float("nan")))
-
-        if np.isfinite(rmse_ref):
-            min_gain = max(1e-7, 1e-4 * max(abs(rmse_ref), 1e-12))
-
-            if rmse_warm > rmse_ref + min_gain:
-                _log_spline_pipeline_json(
-                    log,
-                    "sol3b_projection_skip",
-                    seq=seq_label,
-                    rmse_before=float(rmse_ref),
-                    rmse_warm_projected=float(rmse_warm),
-                    delta_rmse=float(rmse_warm - rmse_ref),
-                )
-
-                log.info(
-                    "PIPELINE [%s] %s skipped: projected warm-start RMSE %.6f > incoming %.6f "
-                    "(Delta=%+.6f). Keeping previous solution.",
-                    seq_label,
-                    stage_name,
-                    float(rmse_warm),
-                    float(rmse_ref),
-                    float(rmse_warm - rmse_ref),
-                )
-
-                progress_cb(100, f"{stage_name}: skipped (warm projection degrades RMSE).")
-
-                return None
+    if not optimize_n and _projection_degrades(ctx, log, rmse_warm, float(base_result.get("rmse", float("nan")))):
+        return None
 
     ctx.mxf1, ctx.mxf2, ctx.mxf3, ctx.phase_maxfun_list, ctx.phase_weight_total = _free_knot_phase_budgets(cfg, optimize_n)
     opt_p1, opt_p2, opt_p3 = _free_knot_phase_options(ctx.mxf1, ctx.mxf2, ctx.mxf3)  # the context holds them (0b7f4f0d lost them)
@@ -544,364 +473,19 @@ def _run_free_knot_stage(
 
     _free_knot_emit_phase_start(log, seq_label, stage_name, optimize_n, K, z0, rmse_warm, d0, ctx.mxf1, ctx.mxf2, ctx.mxf3, progress_cb)
 
-    ctx.reset_obj_tracker(z0)
-
-    r1 = ctx.run_lbfgsb_phase_with_progress(z0, opt_p1, 0)
-
-    z1 = np.asarray(ctx.best_z[0], dtype=np.float64).ravel().copy()
-
-    mse_1_spec = float(ctx.spectral_mse(z1))
-
-    _x1_ret = np.asarray(getattr(r1, "x", z1), dtype=np.float64).ravel()
-
-    _mse1_ret_spec = float(ctx.spectral_mse(_x1_ret))
-
-    if _mse1_ret_spec > mse_1_spec + 1e-12 * max(1.0, abs(mse_1_spec)):
-        log.info(
-            "PIPELINE [%s] %s phase 1: last L-BFGS-B iterate worse (spectral MSE) than best seen; "
-            "keeping the best one (%.6e -> %.6e).",
-            seq_label,
-            stage_name,
-            _mse1_ret_spec,
-            mse_1_spec,
-        )
+    r1, z1, mse_1_spec, _ = ctx.run_phase(log, z0, opt_p1, 0)
 
     rmse_1 = float(np.sqrt(max(mse_1_spec, 0.0)))
 
-    if optimize_n:
-        _log_spline_pipeline_json(
-            log,
-            "sol3_minimize_phase1_done",
-            seq=seq_label,
-            success=bool(getattr(r1, "success", False)),
-            message=str(getattr(r1, "message", ""))[:160],
-            nit=int(getattr(r1, "nit", 0) or 0),
-            nfev=int(getattr(r1, "nfev", 0) or 0),
-            status=int(getattr(r1, "status", -1)),
-            rmse=float(rmse_1),
-        )
+    _report_phase_1(ctx, log, r1, rmse_1, opt_p1, int(z0.size))
 
-        log.info(
-            "PIPELINE [%s] %s phase 1 done | success=%s nit=%d | RMSE~%.6f | %s",
-            seq_label,
-            stage_name,
-            getattr(r1, "success", False),
-            int(getattr(r1, "nit", 0) or 0),
-            rmse_1,
-            str(getattr(r1, "message", ""))[:80],
-        )
-
-        _m1 = str(getattr(r1, "message", "")).upper()
-
-        if optimize_n and "EXCEEDS" in _m1 and "LIMIT" in _m1:
-            log.info(
-                "PIPELINE [%s] %s phase 1 hint: L-BFGS-B budget hit (maxfun=%d). "
-                "Increase sol3_phase1_maxfun (INDEX-SPLINE advanced panel) or SplineOptConfig.sol3_phase1_maxfun.",
-                seq_label,
-                stage_name,
-                int(opt_p1.get("maxfun", 0) or 0),
-            )
-
-        progress_cb(ctx.phase_progress_bounds(1)[0], f"{stage_name}: polish {int(z0.size)} vars...")
-
-    else:
-        _log_spline_pipeline_json(
-            log,
-            "sol3b_minimize_phase1_done",
-            seq=seq_label,
-            success=bool(getattr(r1, "success", False)),
-            message=str(getattr(r1, "message", ""))[:160],
-            nit=int(getattr(r1, "nit", 0) or 0),
-            nfev=int(getattr(r1, "nfev", 0) or 0),
-            rmse=float(rmse_1),
-        )
-
-        log.info(
-            "PIPELINE [%s] %s phase 1 | success=%s nit=%d | RMSE~%.6f",
-            seq_label,
-            stage_name,
-            getattr(r1, "success", False),
-            int(getattr(r1, "nit", 0) or 0),
-            rmse_1,
-        )
-
-        progress_cb(ctx.phase_progress_bounds(1)[0], f"{stage_name}: ln k spline + free sigma_L (polish)...")
-
-    ctx.reset_obj_tracker(z1)
-
-    r2 = ctx.run_lbfgsb_phase_with_progress(z1, opt_p2, 1)
-
-    zf = np.asarray(ctx.best_z[0], dtype=np.float64).ravel().copy()
-
-    mse_f_spec = float(ctx.spectral_mse(zf))
-
-    _x2_ret = np.asarray(getattr(r2, "x", zf), dtype=np.float64).ravel()
-
-    _mse2_ret_spec = float(ctx.spectral_mse(_x2_ret))
-
-    if _mse2_ret_spec > mse_f_spec + 1e-12 * max(1.0, abs(mse_f_spec)):
-        log.info(
-            "PIPELINE [%s] %s phase 2: last L-BFGS-B iterate worse (spectral MSE) than best seen; "
-            "keeping the best one (%.6e -> %.6e).",
-            seq_label,
-            stage_name,
-            _mse2_ret_spec,
-            mse_f_spec,
-        )
+    r2, zf, mse_f_spec, _x2_ret = ctx.run_phase(log, z1, opt_p2, 1)
 
     if optimize_n:
-        progress_cb(ctx.phase_progress_bounds(2)[0], f"{stage_name}: ultra-fine polish {int(z0.size)} vars...")
+        zf, mse_f_spec = _run_phase_3(ctx, log, zf, mse_f_spec, opt_p3, _x2_ret, rmse_warm)
 
-        ctx.reset_obj_tracker(zf)
-
-        r3 = ctx.run_lbfgsb_phase_with_progress(zf, opt_p3, 2)
-
-        z3 = np.asarray(ctx.best_z[0], dtype=np.float64).ravel().copy()
-
-        mse_3_spec = float(ctx.spectral_mse(z3))
-
-        _x3_ret = np.asarray(getattr(r3, "x", z3), dtype=np.float64).ravel()
-
-        _mse3_ret_spec = float(ctx.spectral_mse(_x3_ret))
-
-        if _mse3_ret_spec > mse_3_spec + 1e-12 * max(1.0, abs(mse_3_spec)):
-            log.info(
-                "PIPELINE [%s] %s phase 3: last L-BFGS-B iterate worse (spectral MSE) than best seen; "
-                "keeping the best one (%.6e -> %.6e).",
-                seq_label,
-                stage_name,
-                _mse3_ret_spec,
-                mse_3_spec,
-            )
-
-        if mse_3_spec < mse_f_spec - 1e-18:
-            zf = z3
-
-            mse_f_spec = float(mse_3_spec)
-
-        rmse_3 = float(np.sqrt(max(mse_3_spec, 0.0)))
-
-        _log_spline_pipeline_json(
-            log,
-            "sol3_minimize_phase3_done",
-            seq=seq_label,
-            success=bool(getattr(r3, "success", False)),
-            message=str(getattr(r3, "message", ""))[:160],
-            nit=int(getattr(r3, "nit", 0) or 0),
-            nfev=int(getattr(r3, "nfev", 0) or 0),
-            status=int(getattr(r3, "status", -1)),
-            rmse=float(rmse_3),
-            delta_rmse_vs_phase2=float(rmse_3 - float(np.sqrt(max(float(ctx.spectral_mse(_x2_ret)), 0.0)))),
-            delta_rmse_vs_warm=float(rmse_3 - rmse_warm),
-        )
-
-        log.info(
-            "PIPELINE [%s] %s phase 3 (ultra-fine) | success=%s nit=%d | RMSE~%.6f",
-            seq_label,
-            stage_name,
-            getattr(r3, "success", False),
-            int(getattr(r3, "nit", 0) or 0),
-            rmse_3,
-        )
-
-    if optimize_n:
-        d_f, skn_f, skL_f, nn_f, LL_f = ctx.unpack(zf)
-
-        skn_ff = np.asarray(skn_f, dtype=np.float64).ravel()
-
-        skL_ff = np.asarray(skL_f, dtype=np.float64).ravel()
-
-        nn_ff = np.asarray(nn_f, dtype=np.float64).ravel()
-
-        LL_ff = np.asarray(LL_f, dtype=np.float64).ravel()
-
-        sk_rf, nn_rf, LL_rf = _snap_nk_mesh_sol3_split(skn_ff, skL_ff, nn_ff, LL_ff, sk0, _sigma_snap_atol)
-
-        xi_ff = physical_nodes_to_x_slice_n(nn_rf, sk_rf, cfg.n_mono_band_nm)
-
-        x_f = np.concatenate((np.asarray([float(d_f)], dtype=np.float64), xi_ff.ravel(), LL_rf.ravel()))
-
-        n_lf, k_lf = nk_from_x_pwlnk(
-            x_f,
-            lam,
-            sk_rf,
-            lo_k,
-            hi_k,
-            sig_pre=sig,
-            n_mono_band_nm=cfg.n_mono_band_nm,
-            profile_interp=_nk_prof_sol3,
-        )
-
-        d_f = float(x_f[0])
-
-        if min_dlam_ratio_req > 0.0 and np.isfinite(lam_lo) and np.isfinite(lam_hi) and lam_hi > lam_lo:
-            _rf_n = float(min_relative_lambda_spacing_ratio(skn_f, lam_lo, lam_hi))
-
-            _rf_L = float(min_relative_lambda_spacing_ratio(skL_f, lam_lo, lam_hi))
-
-            log.info(
-                "PIPELINE [%s] %s | end: min(Delta lambda)/lambda_mean  sigma_n=%.6f  sigma_L=%.6f  (SOL2 start: %.6f / %.6f ; cfg=%.6f)",
-                seq_label,
-                stage_name,
-                _rf_n,
-                _rf_L,
-                float(min_relative_lambda_spacing_ratio(skn_spacing_ref, lam_lo, lam_hi)),
-                float(min_relative_lambda_spacing_ratio(skL_spacing_ref, lam_lo, lam_hi)),
-                min_dlam_ratio_req,
-            )
-
-        mse_report = float(mse_f_spec)
-
-        rmse_f = float(np.sqrt(max(mse_report, 0.0)))
-
-        _log_spline_pipeline_json(
-            log,
-            "sol3_minimize_phase2_done",
-            seq=seq_label,
-            success=bool(getattr(r2, "success", False)),
-            message=str(getattr(r2, "message", ""))[:160],
-            nit=int(getattr(r2, "nit", 0) or 0),
-            nfev=int(getattr(r2, "nfev", 0) or 0),
-            status=int(getattr(r2, "status", -1)),
-            rmse=float(rmse_f),
-            rmse_after_phase1=float(rmse_1),
-            delta_rmse_phases=float(rmse_f - rmse_1),
-            delta_rmse_vs_warm=float(rmse_f - rmse_warm),
-        )
-
-        log.info(
-            "PIPELINE [%s] %s phase 2 (polish) | success=%s nit=%d | RMSE %.6f -> %.6f (vs warm Delta=%+.6f)",
-            seq_label,
-            stage_name,
-            getattr(r2, "success", False),
-            int(getattr(r2, "nit", 0) or 0),
-            rmse_1,
-            rmse_f,
-            float(rmse_f - rmse_warm),
-        )
-
-    else:
-        d_f, skL_f, LL_f = ctx.unpack(zf)
-
-        if min_dlam_ratio_req > 0.0 and np.isfinite(lam_lo) and np.isfinite(lam_hi) and lam_hi > lam_lo:
-            _rf_L_end = float(min_relative_lambda_spacing_ratio(skL_f, lam_lo, lam_hi))
-
-            log.info(
-                "PIPELINE [%s] %s | end: min(Delta lambda)/lambda_mean (sigma_L)=%.6f (SOL2 start: %.6f ; cfg=%.6f)",
-                seq_label,
-                stage_name,
-                _rf_L_end,
-                float(min_relative_lambda_spacing_ratio(skL_spacing_ref, lam_lo, lam_hi)),
-                min_dlam_ratio_req,
-            )
-
-        rmse_fb = float(np.sqrt(max(mse_f_spec, 0.0)))
-
-        _log_spline_pipeline_json(
-            log,
-            "sol3b_minimize_phase2_done",
-            seq=seq_label,
-            success=bool(getattr(r2, "success", False)),
-            message=str(getattr(r2, "message", ""))[:160],
-            nit=int(getattr(r2, "nit", 0) or 0),
-            nfev=int(getattr(r2, "nfev", 0) or 0),
-            rmse=float(rmse_fb),
-            rmse_after_phase1=float(rmse_1),
-            delta_rmse_vs_warm=float(rmse_fb - rmse_warm),
-        )
-
-        log.info(
-            "PIPELINE [%s] %s phase 2 | RMSE %.6f -> %.6f (vs entry Delta=%+.6f)",
-            seq_label,
-            stage_name,
-            rmse_1,
-            rmse_fb,
-            float(rmse_fb - rmse_warm),
-        )
-
-        skL_fb = np.asarray(skL_f, dtype=np.float64).ravel()
-
-        LL_fb = np.asarray(LL_f, dtype=np.float64).ravel()
-
-        sk_rfb, n_at_f, LL_rfb = _snap_nk_mesh_sol3b(skL_fb, LL_fb, skL0, skn0, nn0, _sigma_snap_atol)
-
-        xi_fb = physical_nodes_to_x_slice_n(n_at_f, sk_rfb, cfg.n_mono_band_nm)
-
-        x_fb = np.concatenate((np.asarray([float(d_f)], dtype=np.float64), xi_fb.ravel(), LL_rfb))
-
-        n_lf, k_lf = nk_from_x_pwlnk(
-            x_fb,
-            lam,
-            sk_rfb,
-            lo_k,
-            hi_k,
-            sig_pre=sig,
-            n_mono_band_nm=cfg.n_mono_band_nm,
-            profile_interp=_nk_prof_sol3,
-        )
-
-        d_f = float(x_fb[0])
-
-    progress_cb(100, f"{stage_name}: done.")
-
-    t_th = (
-        _ratio_theoretical_from_nk(lam, n_lf, k_lf, d_f, cfg.n_sub)
-        if cfg.t_is_ratio
-        else _transmittance_absolute_from_nk(lam, n_lf, k_lf, d_f, cfg.n_sub)
-    )
-
-    r_th = None
-
-    if cfg.data_type in (DataType.REFLECTION, DataType.BOTH) and cfg.r_exp is not None:
-        r_th = (
-            _reflectance_ratio_theoretical_from_nk(lam, n_lf, k_lf, d_f, cfg.n_sub)
-            if cfg.t_is_ratio
-            else _reflectance_absolute_backside_from_nk(lam, n_lf, k_lf, d_f, cfg.n_sub)
-        )
-
-    if optimize_n:
-        out = {
-            "x": zf,
-            "sigma_knots": 0.5 * (skn_f + skL_f),
-            "sigma_knots_n": skn_f,
-            "sigma_knots_L": skL_f,
-            "n_seg": K - 1,
-            "lam_nm": lam,
-            "n_lam": n_lf,
-            "k_lam": k_lf,
-            "d_nm": d_f,
-            "mse": mse_report,
-            "rmse": float(np.sqrt(max(mse_report, 0.0))),
-            "t_theo": t_th,
-            "r_theo": r_th,
-            "nfev_pglobal": 0,
-            "nit_polish": int(getattr(r2, "nit", 0)),
-            "x_encoding": "split_sigma_free_knots",
-            "n_nodes_physical": nn_f,
-            "L_nodes": LL_f,
-        }
-
-    else:
-        out = {
-            "x": zf,
-            "sigma_knots": 0.5 * (skn0 + skL_f) if skn0.size == skL_f.size else skL_f.copy(),
-            "sigma_knots_n": skn0.copy(),
-            "sigma_knots_L": skL_f.copy(),
-            "n_seg": max(1, int(skL_f.size) - 1),
-            "lam_nm": lam,
-            "n_lam": n_lf,
-            "k_lam": k_lf,
-            "d_nm": d_f,
-            "mse": float(mse_f_spec),
-            "rmse": float(np.sqrt(max(float(mse_f_spec), 0.0))),
-            "t_theo": t_th,
-            "r_theo": r_th,
-            "nfev_pglobal": 0,
-            "nit_polish": int(getattr(r2, "nit", 0)),
-            "x_encoding": "lnk_spline_free_knots",
-            "n_nodes_physical": nn0.copy(),
-            "L_nodes": LL_f.copy(),
-        }
+    finish = _finish_sol3 if optimize_n else _finish_sol3b
+    out = finish(ctx, log, zf, float(mse_f_spec), r2, rmse_1, rmse_warm, spacing)
 
     if apply_result_finalize:
         out = snapshot_result_with_rmse_fit_meta(cfg, out)
@@ -910,6 +494,7 @@ def _run_free_knot_stage(
             live_cb(out)
 
     return out
+
 
 def worker_auto_best_split_knot_refinement(
     base_result: dict,

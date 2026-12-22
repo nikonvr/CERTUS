@@ -17,12 +17,10 @@
     "certus/spline/certus_corridor_exploration.py::compute_regular_grid_rmse_profile": 419,
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 445,
     "certus/spline/spline_pipeline_mesh_insert.py::insert_manual_sigma_nodes": 480,
-    "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446,
-    "certus/spline/spline_workers.py::_run_free_knot_stage": 670
+    "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446
   },
   "fonctions_complexes": {
-    "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
-    "certus/spline/spline_workers.py::_run_free_knot_stage": 66
+    "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83
   },
   "fonctions_non_annotees": [],
   "fichiers_longs": {

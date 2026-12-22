@@ -680,6 +680,53 @@ def painted_role_fills(win) -> list[str]:
     return sorted(found)
 
 
+_CONFIRM_S = 1.5
+
+
+def wait_until_built(read, pump, floor_s: float = 1.5, budget_s: float = 30.0, step_s: float = 0.05) -> dict:
+    """Wait until the list of controls given by `read` stops changing, and stays unchanged for `_CONFIRM_S` more.
+
+    An unchanging count is NOT proof that the window finished building. Three
+    identical readings span 150 ms, while the startup timers deferred in this
+    suite reach 600 ms (1200 ms for the HUB splash) - and a window blocked in a
+    Numba compilation reports a perfectly constant count for as long as it is
+    blocked. Measured 2026-09-04 on CERTUS_DESIGN: the first worker of a cold
+    series returns 84 controls with stable=True and settle=1.53 s; warm, the
+    same code returns 86. So the count is read again after a pause that outlasts
+    those timers. A count that moved means the window was still building: wait for
+    it to settle again, within the budget. Until 2026-12-22 the worker gave up
+    there; on a busy machine its three attempts fell in the same trap (131
+    controls, then 141), one minute each.
+    """
+    started = time.monotonic()
+    limit = started + budget_s
+    rounds, delta, added = 0, 0, []
+    while time.monotonic() < limit:
+        rounds += 1
+        previous, same = -1, 0
+        # Three identical readings in a row, and never before the fixed floor
+        # that lets the 600 ms onboarding timer fire.
+        while (same < 3 or time.monotonic() < started + floor_s) and time.monotonic() < limit:
+            pump()
+            time.sleep(step_s)
+            count = len(read())
+            same = same + 1 if count == previous else 0
+            previous = count
+        settled = same >= 3
+        before = Counter(read())
+        confirm_until = time.monotonic() + _CONFIRM_S
+        while time.monotonic() < confirm_until:
+            pump()
+            time.sleep(step_s)
+        pump()
+        after = Counter(read())
+        delta = after.total() - before.total()
+        added = sorted((after - before).elements())
+        if settled and after == before:
+            return {"stable": True, "elapsed_s": round(time.monotonic() - started, 2), "rounds": rounds, "delta": 0, "last_added": []}
+    return {"stable": False, "elapsed_s": round(time.monotonic() - started, 2), "rounds": rounds, "delta": delta, "last_added": added}
+
+
 def _measure(tag: str, modname: str, clsname: str, width: int = 1920, height: int = 1080) -> dict:
     """Instantiate one app and collect every metric. Runs in a dedicated process."""
     # The offscreen plugin resolves NO font unless QT_QPA_FONTDIR points at a font
@@ -782,56 +829,16 @@ def _measure(tag: str, modname: str, clsname: str, width: int = 1920, height: in
     # same modules had not finished building, and CERTUS-DESIGN reported a missing
     # tab that is present when the test runs alone. So wait for the control count
     # to STOP CHANGING - the interface itself says when it is done.
-    _started = time.monotonic()
-    _minimum = _started + 1.5
-    _budget = 12.0
-    _limit = _started + _budget
-    _previous, _stable = -1, 0
-    _settled = False
-    while time.monotonic() < _limit:
-        app.processEvents()
-        time.sleep(0.05)
-        count = len(skeleton(win))
-        _stable = _stable + 1 if count == _previous else 0
-        _previous = count
-        # Three identical readings in a row, and never before the fixed floor
-        # that lets the 600 ms onboarding timer fire.
-        if _stable >= 3 and time.monotonic() >= _minimum:
-            _settled = True
-            break
-    app.processEvents()
-
-    # An unchanging count is NOT proof that the window finished building. Three
-    # identical readings span 150 ms, while the startup timers deferred in this
-    # suite reach 600 ms (1200 ms for the HUB splash) - and a window blocked in a
-    # Numba compilation reports a perfectly constant count for as long as it is
-    # blocked. Measured 2026-09-04 on CERTUS_DESIGN: the first worker of a cold
-    # series returns 84 controls with stable=True and settle=1.53 s; warm, the
-    # same code returns 86. So re-read the count after a pause that outlasts
-    # those timers, and treat any movement as "was still building".
-    _CONFIRM_S = 1.5
-    _count_at_settle = _previous
-    _at_settle = Counter(skeleton(win))
-    _confirm_until = time.monotonic() + _CONFIRM_S
-    while time.monotonic() < _confirm_until:
-        app.processEvents()
-        time.sleep(0.05)
-    app.processEvents()
-    _count_confirmed = len(skeleton(win))
+    built = wait_until_built(lambda: skeleton(win), app.processEvents)
 
     out: dict = {"app": tag}
-    out["skeleton_stable"] = _settled and _count_confirmed == _count_at_settle
-    out["skeleton_settle_s"] = round(time.monotonic() - _started, 2)
-    out["skeleton_confirm_delta"] = _count_confirmed - _count_at_settle
-    if not _settled:
-        out["ERROR"] = f"skeleton never settled within {_budget:.1f} s (still {_previous} controls and changing)"
-    elif _count_confirmed != _count_at_settle:
-        # _run_worker retries three times, and the retry runs warm: this turns a
-        # silent half-built measurement into a self-healing one.
-        out["ERROR"] = (
-            f"skeleton was still building: {_count_at_settle} controls when it looked settled, "
-            f"{_count_confirmed} after {_CONFIRM_S:.1f} s more: {sorted((Counter(skeleton(win)) - _at_settle).elements())[:12]}"
-        )
+    out["skeleton_stable"] = built["stable"]
+    out["skeleton_settle_s"] = built["elapsed_s"]
+    out["skeleton_settle_rounds"] = built["rounds"]
+    out["skeleton_confirm_delta"] = built["delta"]
+    if not built["stable"]:
+        # The budget ran out: _run_worker retries, and the retry runs warm.
+        out["ERROR"] = f"skeleton was still building after {built['elapsed_s']} s: {built['last_added'][:12]}"
     out["window"] = f"{width}x{height}"
     out["qpa_platform"] = os.environ.get("QT_QPA_PLATFORM", "default")
     out["font_family"] = QApplication.font().family()

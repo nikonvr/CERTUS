@@ -61,7 +61,7 @@ Changelog = "https://github.com/nikonvr/CERTUS/blob/master/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["certus", "certus.*"]
+include = ["certus", "certus.*", "certus_physics", "certus_physics.*"]
 namespaces = true
 
 # -----------------------------------------------------------------------------

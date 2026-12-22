@@ -30,6 +30,7 @@ from certus.core.certus_core import (
     setup_module_logging,
 )
 from certus.core.certus_metrology import ValidationStatus
+from certus.core.certus_substrate_bspline import MIN_KNOT_DIST_UM, AdaptiveBspline, sorted_unique_samples
 from certus.core.certus_substrate_helpers import filter_bare_substrate_columns, is_bare_substrate_column, norm_header
 from certus.core.certus_substrate_index_tools import (  # moved there, still readable from here
     _N_SUBSTRATE_MODELS,
@@ -840,298 +841,32 @@ class IndexCore:
         w_fit: np.ndarray,
         progress_cb: Callable[..., Any] | None,
     ) -> tuple[np.ndarray | None, str, np.ndarray | None, dict]:
-        from scipy.interpolate import make_lsq_spline
-        from scipy.optimize import minimize
-
-        # Cubic B-spline = piecewise polynomials; weighted least squares on the fit grid.
-
-        # Grid of \u03bb sites (fixed edges) + interior knot optimization + merge if RMSE OK.
-
-        RMSE_RATIO_MAX = float(SPLINE_INDEX_MERGE_RMSE_RATIO_MAX)
-
-        MIN_KNOT_DIST_UM = 0.05
-
-        N_BOUND_LO, N_BOUND_HI = 1.35, 5.0
-
-        BSPLINE_K = 3
-
-        xf = np.asarray(wl_fit_nm, dtype=np.float64).copy()
-
-        yf = np.asarray(n_fit, dtype=np.float64).copy()
-
-        wf = np.asarray(w_fit, dtype=np.float64).copy()
-
-        o = np.argsort(xf)
-
-        xf, yf, wf = xf[o], yf[o], wf[o]
-
-        if np.any(np.diff(xf) <= 0.0):
-            ux, inv = np.unique(xf, return_inverse=True)
-
-            sum_w = np.bincount(inv, weights=wf)
-
-            sum_yw = np.bincount(inv, weights=yf * wf)
-
-            xf = ux
-
-            yf = sum_yw / np.maximum(sum_w, 1.0e-30)
-
-            wf = sum_w
-
+        """A cubic B-spline by weighted least squares: fixed ends, interior knots moved, then merged if the RMSE holds."""
+        xf, yf, wf = sorted_unique_samples(wl_fit_nm, n_fit, w_fit)
         npts = int(xf.size)
-
-        wl_fit_um = xf / 1000.0
-
-        lo_um = float(wl_fit_um[0])
-
-        hi_um = float(wl_fit_um[-1])
-
-        span_um = max(hi_um - lo_um, 1.0e-9)
-
-        max_knots_by_gap = max(2, int(span_um / MIN_KNOT_DIST_UM) + 1)
-
-        k_min_stop = min(int(SPLINE_INDEX_MIN_KNOT_SITES), int(max_knots_by_gap))
-
-        k_min_stop = max(2, k_min_stop)
-
-        num_knots = min(
-            SPLINE_INDEX_MAX_KNOTS,
-            max_knots_by_gap,
-            max(3, npts // 24),
-        )
-
-        num_knots = max(num_knots, min(3, max_knots_by_gap))
-
-        num_knots = min(num_knots, max_knots_by_gap)
-
+        fit = AdaptiveBspline(xf / 1000.0, yf, wf)
+        lo_um, hi_um = fit.lo, fit.hi
+        max_knots_by_gap = max(2, int(max(hi_um - lo_um, 1.0e-9) / MIN_KNOT_DIST_UM) + 1)
+        k_min_stop = max(2, min(int(SPLINE_INDEX_MIN_KNOT_SITES), max_knots_by_gap))
+        num_knots = max(min(SPLINE_INDEX_MAX_KNOTS, max_knots_by_gap, max(3, npts // 24)), min(3, max_knots_by_gap))
         num_knots = min(num_knots, SPLINE_INDEX_MAX_KNOTS)
+
+        def index_at(knots: np.ndarray) -> np.ndarray:
+            return np.clip(np.interp(knots, fit.wl_um, yf), 1.35, 5.0)
 
         try:
             if callable(progress_cb):
                 progress_cb(1, 2)
 
-            def _fit_bspline_lsq_wls(interior_um: np.ndarray) -> tuple[Any, float]:
-                """Interior knots strictly in ]lo,hi[; cubic clamped at edges."""
-
-                inter = np.asarray(interior_um, dtype=np.float64).ravel()
-
-                inter = inter[(inter > lo_um) & (inter < hi_um)]
-
-                inter = np.sort(inter)
-
-                margin = max(0.5 * MIN_KNOT_DIST_UM, 1.0e-9)
-
-                if inter.size > 0:
-                    inter = np.clip(inter, lo_um + margin, hi_um - margin)
-
-                    inter = _index_spline_ensure_strictly_increasing(
-                        inter, min_gap=max(1e-9, 0.25 * MIN_KNOT_DIST_UM)
-                    )
-
-                    inter = inter[(inter > lo_um) & (inter < hi_um)]
-
-                t_full = np.concatenate(
-                    ([lo_um] * (BSPLINE_K + 1), inter, [hi_um] * (BSPLINE_K + 1)),
-                    dtype=np.float64,
-                )
-
-                try:
-                    spl = make_lsq_spline(wl_fit_um, yf, t_full, k=BSPLINE_K, w=wf, check_finite=True)
-
-                except (ValueError, TypeError):
-                    return None, float("nan")
-
-                pred = spl(wl_fit_um)
-
-                rmse_u = float(np.sqrt(np.mean((pred - yf) ** 2)))
-
-                return spl, rmse_u
-
-            def _optimize_bspline_interior_knots(
-                knot_lam_um: np.ndarray,
-                rmse_cur: float,
-            ) -> tuple[np.ndarray, float]:
-                """With fixed K sites, optimizes interior \u03bb to minimize B-spline LSQ RMSE."""
-
-                k_loc = int(knot_lam_um.size)
-
-                if k_loc <= 2:
-                    return knot_lam_um.copy(), rmse_cur
-
-                margin_i = max(0.5 * MIN_KNOT_DIST_UM, 1.0e-9)
-
-                lo_b = lo_um + margin_i
-
-                hi_b = hi_um - margin_i
-
-                if hi_b <= lo_b + 1.0e-12:
-                    return knot_lam_um.copy(), rmse_cur
-
-                n_int = k_loc - 2
-
-                x0 = np.clip(knot_lam_um[1:-1].copy(), lo_b, hi_b)
-
-                def _obj(tv: np.ndarray) -> float:
-
-                    ts = np.sort(np.clip(np.asarray(tv, dtype=np.float64), lo_b, hi_b))
-
-                    knot_t = np.empty(k_loc, dtype=np.float64)
-
-                    knot_t[0] = lo_um
-
-                    knot_t[-1] = hi_um
-
-                    knot_t[1:-1] = ts
-
-                    knot_t = _index_spline_ensure_strictly_increasing(
-                        knot_t, min_gap=max(1e-9, 0.1 * MIN_KNOT_DIST_UM)
-                    )
-
-                    knot_t[0] = lo_um
-
-                    knot_t[-1] = hi_um
-
-                    if np.any(np.diff(knot_t) < 0.5 * MIN_KNOT_DIST_UM):
-                        return 1e6
-
-                    _spl, rm = _fit_bspline_lsq_wls(knot_t[1:-1])
-
-                    if _spl is None or not np.isfinite(rm):
-                        return 1e6
-
-                    return float(rm)
-
-                try:
-                    res = minimize(
-                        _obj,
-                        x0,
-                        method="L-BFGS-B",
-                        bounds=[(lo_b, hi_b)] * n_int,
-                        options={"maxiter": 120, "ftol": 1e-14},
-                    )
-
-                    if np.isfinite(res.fun):
-                        tv = np.sort(np.clip(np.asarray(res.x, dtype=np.float64), lo_b, hi_b))
-
-                        knot_t = np.empty(k_loc, dtype=np.float64)
-
-                        knot_t[0] = lo_um
-
-                        knot_t[-1] = hi_um
-
-                        knot_t[1:-1] = tv
-
-                        knot_t = _index_spline_ensure_strictly_increasing(
-                            knot_t, min_gap=max(1e-9, 0.1 * MIN_KNOT_DIST_UM)
-                        )
-
-                        knot_t[0] = lo_um
-
-                        knot_t[-1] = hi_um
-
-                        if not np.any(np.diff(knot_t) < 0.5 * MIN_KNOT_DIST_UM):
-                            _spl2, rm2 = _fit_bspline_lsq_wls(knot_t[1:-1])
-
-                            if _spl2 is not None and np.isfinite(rm2) and rm2 < rmse_cur - 1.0e-15:
-                                logger.info(
-                                    "B-spline spline: knot optimization \u2192 rmse_fit=%.6g (was %.6g).",
-                                    rm2,
-                                    rmse_cur,
-                                )
-
-                                return knot_t, rm2
-
-                except (
-                    ValueError,
-                    TypeError,
-                    RuntimeError,
-                    AttributeError,
-                    KeyError,
-                    IndexError,
-                    FileNotFoundError,
-                ):
-                    pass
-
-                return knot_lam_um.copy(), rmse_cur
-
-            knot_lam = np.linspace(lo_um, hi_um, num_knots, dtype=np.float64)
-
-            knot_lam = _index_spline_ensure_strictly_increasing(knot_lam, min_gap=max(1e-9, 0.1 * MIN_KNOT_DIST_UM))
-
-            knot_lam[0] = lo_um
-
-            knot_lam[-1] = hi_um
-
-            spl_best, best_rmse = _fit_bspline_lsq_wls(knot_lam[1:-1])
-
-            if spl_best is None or not np.isfinite(best_rmse):
+            knots = fit.pinned(np.linspace(lo_um, hi_um, num_knots, dtype=np.float64), max(1e-9, 0.1 * MIN_KNOT_DIST_UM))
+            spl_first, best_rmse = fit.fit(knots[1:-1])
+            if spl_first is None or not np.isfinite(best_rmse):
                 raise ValueError("B-spline LSQ: echec fit initial")
 
-            best_knot_lam = knot_lam.copy()
-
-            best_n_knot = np.clip(np.interp(best_knot_lam, wl_fit_um, yf), N_BOUND_LO, N_BOUND_HI)
-
-            best_knot_lam, best_rmse = _optimize_bspline_interior_knots(best_knot_lam, best_rmse)
-
-            best_n_knot = np.clip(np.interp(best_knot_lam, wl_fit_um, yf), N_BOUND_LO, N_BOUND_HI)
-
-            baseline_mse = float(best_rmse**2)
-
-            while len(best_knot_lam) > k_min_stop:
-                lam_try, n_try = _index_spline_merge_closest_knot_pair(best_knot_lam, best_n_knot)
-
-                lam_try = _index_spline_ensure_strictly_increasing(lam_try, min_gap=1e-9)
-
-                lam_try[0] = lo_um
-
-                lam_try[-1] = hi_um
-
-                if np.any(np.diff(lam_try) < 0.5 * MIN_KNOT_DIST_UM):
-                    logger.info(
-                        "B-spline spline: reduction stop (knot spacing < %.3f m).",
-                        0.5 * MIN_KNOT_DIST_UM,
-                    )
-
-                    break
-
-                spl_new, rmse_new = _fit_bspline_lsq_wls(lam_try[1:-1])
-
-                if spl_new is None or not np.isfinite(rmse_new):
-                    logger.info("B-spline spline: merge impossible (LSQ).")
-
-                    break
-
-                if (rmse_new**2) > (RMSE_RATIO_MAX**2) * baseline_mse:
-                    logger.info(
-                        "B-spline spline: merge rejected (RMSE %.6g, ref %.6g, max ratio %.2f). Keeping K=%d.",
-                        rmse_new,
-                        float(np.sqrt(baseline_mse)),
-                        RMSE_RATIO_MAX,
-                        len(best_knot_lam),
-                    )
-
-                    break
-
-                best_knot_lam = lam_try
-
-                best_n_knot = n_try
-
-                best_rmse = rmse_new
-
-                baseline_mse = float(best_rmse**2)
-
-                logger.info(
-                    "B-spline spline: reduction accepted \u2192 K=%d sites | rmse_fit=%.6g.",
-                    len(best_knot_lam),
-                    best_rmse,
-                )
-
-            best_knot_lam, best_rmse = _optimize_bspline_interior_knots(best_knot_lam, best_rmse)
-
-            best_n_knot = np.clip(np.interp(best_knot_lam, wl_fit_um, yf), N_BOUND_LO, N_BOUND_HI)
-
-            spl_final, best_rmse = _fit_bspline_lsq_wls(best_knot_lam[1:-1])
-
+            knots, best_rmse = fit.move_knots(knots, best_rmse)
+            knots, best_rmse = fit.merge_knots(knots, index_at(knots), best_rmse, k_min_stop, float(SPLINE_INDEX_MERGE_RMSE_RATIO_MAX))
+            knots, best_rmse = fit.move_knots(knots, best_rmse)
+            spl_final, best_rmse = fit.fit(knots[1:-1])
             if spl_final is None or not np.isfinite(best_rmse):
                 raise ValueError("B-spline LSQ: echec fit final")
 
@@ -1147,7 +882,7 @@ class IndexCore:
 
             n_coef = int(spl_final.c.size)
 
-            k_sites = int(best_knot_lam.size)
+            k_sites = int(knots.size)
 
             packed = _index_pack_bspline_lsq(spl_final, lo_um, hi_um)
 

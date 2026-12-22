@@ -26,6 +26,7 @@ import pandas as pd
 import pytest
 
 import certus.core.certus_index_objectives as objectives
+import certus.core.certus_index_tlu_objective as tlu_objective
 from certus.workers.certus_index_workers_opt_strat import IndexOptimizationStrategy
 from CERTUS_INDEX import CertusIndexApp, DataType, OptimizationConfig
 
@@ -70,7 +71,7 @@ def nk_the_fit_evaluates(monkeypatch, objective, params):
         taken.append(real(*args))
         return taken[-1]
 
-    monkeypatch.setattr(objectives, "epsilon_to_nk", spy)
+    monkeypatch.setattr(tlu_objective, "epsilon_to_nk", spy)
     objective(params)
     assert len(taken) == 1, "the cost is expected to evaluate the model once per call"
     n, k, valid = taken[0]

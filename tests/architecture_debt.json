@@ -18,7 +18,7 @@
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 445,
     "certus/spline/spline_pipeline_mesh_insert.py::insert_manual_sigma_nodes": 480,
     "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446,
-    "certus/spline/spline_workers.py::_run_free_knot_stage": 678
+    "certus/spline/spline_workers.py::_run_free_knot_stage": 670
   },
   "fonctions_complexes": {
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
@@ -26,11 +26,7 @@
   },
   "fonctions_non_annotees": [],
   "fichiers_longs": {
-    "certus/core/certus_index_objectives.py": 1932,
     "certus/physics/certus_strat_growth.py": 1785,
-    "certus/physics/gradient_analytic.py": 1653,
-    "certus/spline/certus_index_spline_core.py": 2105,
-    "certus/spline/spline_workers.py": 1966,
-    "certus/utils/certus_strat_service.py": 1616
+    "certus/physics/gradient_analytic.py": 1653
   }
 }

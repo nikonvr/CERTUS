@@ -12,28 +12,12 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import numpy as np
+if TYPE_CHECKING:
+    from certus.api import CoatingStack
 
-from certus.api import (
-    CoatingStack,
-    export_json_stack,
-    export_macleod_design,
-    export_openfilters_project,
-    export_optilayer_design,
-    export_zemax_coating,
-    load_json_stack,
-    load_macleod_design,
-    load_openfilters_project,
-    load_optilayer_design,
-    simulate,
-    validate_lmr_structure,
-    validate_lpr_structure,
-    validate_tpr_structure,
-)
-from certus.core.certus_metrology import provenance
-from certus.utils.certus_atomic_io import atomic_open
+# `certus.api` loads numba and scipy (3 s): each command imports it when it runs, so that the help and a mistyped option answer at once.
 
 
 def _detect_stack_format(path: Path, explicit: str) -> str:
@@ -60,34 +44,43 @@ def _detect_stack_format(path: Path, explicit: str) -> str:
 
 
 def _load_stack(path: Path, fmt: str) -> CoatingStack:
+    from certus import api
+
     resolved = _detect_stack_format(path, fmt)
-    if resolved == "json":
-        return load_json_stack(path)
-    if resolved == "macleod":
-        return load_macleod_design(path)
-    if resolved == "optilayer":
-        return load_optilayer_design(path)
-    if resolved == "openfilters":
-        return load_openfilters_project(path)
+    try:
+        if resolved == "json":
+            return api.load_json_stack(path)
+        if resolved == "macleod":
+            return api.load_macleod_design(path)
+        if resolved == "optilayer":
+            return api.load_optilayer_design(path)
+        if resolved == "openfilters":
+            return api.load_openfilters_project(path)
+    except KeyError as exc:
+        raise ValueError(f"{path}: no entry {exc} in this {resolved} file") from exc
     raise ValueError(f"Unsupported input stack format: {resolved!r}")
 
 
 def _save_stack(path: Path, stack: CoatingStack, fmt: str) -> Path:
+    from certus import api
+
     resolved = fmt.strip().lower()
     if resolved == "json":
-        return export_json_stack(path, stack)
+        return api.export_json_stack(path, stack)
     if resolved == "macleod":
-        return export_macleod_design(path, stack)
+        return api.export_macleod_design(path, stack)
     if resolved == "optilayer":
-        return export_optilayer_design(path, stack)
+        return api.export_optilayer_design(path, stack)
     if resolved == "openfilters":
-        return export_openfilters_project(path, stack)
+        return api.export_openfilters_project(path, stack)
     if resolved == "zemax":
-        return export_zemax_coating(path, stack)
+        return api.export_zemax_coating(path, stack)
     raise ValueError(f"Unsupported output stack format: {resolved!r}")
 
 
 def _cmd_info(args: argparse.Namespace) -> int:
+    from certus.core.certus_metrology import provenance
+
     data: dict[str, Any] = provenance()
     if args.json:
         print(json.dumps(data, indent=2))
@@ -97,8 +90,18 @@ def _cmd_info(args: argparse.Namespace) -> int:
 
 
 def _cmd_simulate(args: argparse.Namespace) -> int:
+    if not args.wl_step > 0:
+        raise ValueError(f"--wl-step must be above 0, not {args.wl_step:g}")
+    if not args.wl_max >= args.wl_min:
+        raise ValueError(f"--wl-max ({args.wl_max:g} nm) is below --wl-min ({args.wl_min:g} nm)")
+    import numpy as np
+
+    from certus.api import simulate
+    from certus.utils.certus_atomic_io import atomic_open
+
     stack = _load_stack(Path(args.stack_file), args.format)
-    n_steps = round((args.wl_max - args.wl_min) / args.wl_step)
+    # Never past the bound: `round` gave 411 nm for 410.7. The 1e-9 keeps the bound itself when the division falls just short of it.
+    n_steps = int((args.wl_max - args.wl_min) / args.wl_step + 1e-9)
     wls = args.wl_min + np.arange(n_steps + 1, dtype=np.float64) * args.wl_step
     res = simulate(
         stack,
@@ -147,6 +150,8 @@ def _cmd_convert(args: argparse.Namespace) -> int:
 
 
 def _cmd_validate_xml(args: argparse.Namespace) -> int:
+    from certus.api import validate_lmr_structure, validate_lpr_structure, validate_tpr_structure
+
     path = Path(args.file)
     raw = path.read_bytes()
     kind = args.kind.strip().lower()
@@ -240,10 +245,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point returning a POSIX exit code."""
+    """CLI entry point returning a POSIX exit code: 0, or 2 and one line on stderr for an entry that cannot be used."""
     parser = build_parser()
     args = parser.parse_args(argv)
-    return int(args.func(args))
+    try:
+        return int(args.func(args))
+    except (OSError, ValueError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

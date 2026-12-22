@@ -98,6 +98,49 @@ COST_AGREEMENT_RTOL = 1e-8
 Polisher = Callable[[np.ndarray, int], tuple[np.ndarray, float]]
 
 
+def lossless_least_squares(
+    fast_ctx: dict, ep_full: np.ndarray, var_idx: np.ndarray, tgt_vals: np.ndarray, tgt_weights: np.ndarray,
+) -> tuple[ResJac, Callable[[np.ndarray, np.ndarray], np.ndarray]] | None:
+    """DESIGN's merit as a sum of squares of the thicknesses `var_idx`: (residuals and Jacobian, curvature).
+
+    `curvature(x, r)` is what J^T J leaves out of half the Hessian; it reads the spectral residuals only, so `r` may
+    carry more behind them. None when the targets do not match the lossless context `fast_ctx`.
+    """
+    from certus.physics.design_fast_gauss_newton import _res_jac_lossless_normal_kernel
+    from certus.physics.design_fast_hessian import lossless_normal_curvature
+
+    tv = np.asarray(tgt_vals, dtype=np.float64)
+    tw = np.asarray(tgt_weights, dtype=np.float64)
+    valid = (tw > 0.0) & np.isfinite(tv)
+    w_sum = float(np.sum(tw[valid]))
+    if w_sum <= 0.0 or len(tv) != len(fast_ctx["k0_wls"]):
+        return None
+    sqrt_w = np.zeros(len(tw))
+    sqrt_w[valid] = np.sqrt(tw[valid] / w_sum)
+    tv = np.where(valid, tv, 0.0)
+    idx = np.asarray(var_idx, dtype=np.int64)
+    base = np.asarray(ep_full, dtype=np.float64).copy()
+    back = bool(fast_ctx.get("has_back_calc", False))
+
+    def full(x: np.ndarray) -> np.ndarray:
+        ep = base.copy()
+        ep[idx] = x
+        return ep
+
+    def res_jac(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        r, j, _c = _res_jac_lossless_normal_kernel(
+            full(x), fast_ctx["n_layers_real"], fast_ctx["inv_n_layers_real"], fast_ctx["n_sub_real"],
+            fast_ctx["k0_wls"], back, fast_ctx["rb_prime"], fast_ctx["tb"], tv, sqrt_w, idx)
+        return r, j
+
+    def curvature(x: np.ndarray, r: np.ndarray) -> np.ndarray:
+        return lossless_normal_curvature(
+            full(x), fast_ctx["n_layers_real"], fast_ctx["n_sub_real"], fast_ctx["k0_wls"], back,
+            fast_ctx["rb_prime"], fast_ctx["tb"], r[: len(tv)], sqrt_w, idx)
+
+    return res_jac, curvature
+
+
 def build_memetic_lm_polisher(
     cost_and_grad: Callable[[np.ndarray], tuple[float, np.ndarray]],
     *,
@@ -114,6 +157,7 @@ def build_memetic_lm_polisher(
     qwot_penalty: float = 0.0,
     after_lbfgs: bool = False,
     robust_sigma_nm: float = 0.0,
+    cubic: bool = False,
 ) -> tuple[Polisher | None, str]:
     """The polisher of the memetic stage of DESIGN by Levenberg-Marquardt, or (None, why it cannot be used).
 
@@ -130,8 +174,11 @@ def build_memetic_lm_polisher(
     the memetic cost plus sigma^2 * sum_ij J_ij^2, the expected increase of the mean squared error under independent
     thickness errors of standard deviation sigma (Gauss-Newton term of Tikhonravov et al., Proc. SPIE 4829, 1061, 2003).
     The polish itself stays nominal: the selection prefers the wider valleys among the minima it finds.
+
+    `cubic` (choice `cubic_newton`, 2026-12-22): Newton's method with the exact Hessian (certus_design_cubic) in place of
+    Levenberg-Marquardt. The residual of the QWOT ceiling is linear in the thicknesses: it adds no curvature.
     """
-    from certus.physics.design_fast_gauss_newton import _res_jac_lossless_normal_kernel
+    from certus.core.certus_design_cubic import cubic_newton
 
     if fast_ctx is None or not fast_ctx.get("use_real_approx"):
         return None, "it needs normal incidence and real indices (the fast lossless context)"
@@ -141,23 +188,14 @@ def build_memetic_lm_polisher(
         return None, f"a layer may go under {min_d:g} nm, where the memetic cost counts it as absent"
     tv = np.asarray(tgt_vals, dtype=np.float64)
     tw = np.asarray(tgt_weights, dtype=np.float64)
-    valid = (tw > 0.0) & np.isfinite(tv)
-    w_sum = float(np.sum(tw[valid]))
-    if w_sum <= 0.0 or len(tv) != len(fast_ctx["k0_wls"]):
+    problem = lossless_least_squares(fast_ctx, ep_full, var_idx, tv, tw)
+    if problem is None:
         return None, "its targets do not match the fast context"
-    sqrt_w = np.zeros(len(tw))
-    sqrt_w[valid] = np.sqrt(tw[valid] / w_sum)
-    tv = np.where(valid, tv, 0.0)
-    idx = np.asarray(var_idx, dtype=np.int64)
-    base = np.asarray(ep_full, dtype=np.float64).copy()
+    spectral_res_jac, curvature = problem
     root_p = float(np.sqrt(qwot_penalty)) if qwot_max is not None else 0.0
 
     def res_jac(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        ep = base.copy()
-        ep[idx] = x
-        r, j, _c = _res_jac_lossless_normal_kernel(
-            ep, fast_ctx["n_layers_real"], fast_ctx["inv_n_layers_real"], fast_ctx["n_sub_real"], fast_ctx["k0_wls"],
-            bool(fast_ctx.get("has_back_calc", False)), fast_ctx["rb_prime"], fast_ctx["tb"], tv, sqrt_w, idx)
+        r, j = spectral_res_jac(x)
         if qwot_max is None:
             return r, j
         assert q_per_nm is not None  # a QWOT ceiling comes with its per-nm QWOT vector
@@ -181,7 +219,9 @@ def build_memetic_lm_polisher(
                                           bounds=list(zip(lo, hi, strict=True)),
                                           options={"maxiter": int(maxiter), "ftol": 1e-15, "gtol": 1e-12})
             x = np.asarray(res.x, dtype=np.float64)
-        xs, _f, _n = lm_nielsen(res_jac, x, lo, hi, max_iter=min(int(maxiter), MEMETIC_LM_MAX_ITER))
+        limit = min(int(maxiter), MEMETIC_LM_MAX_ITER)
+        xs, _f, _n = (cubic_newton(res_jac, curvature, x, lo, hi, max_iter=limit) if cubic
+                      else lm_nielsen(res_jac, x, lo, hi, max_iter=limit))
         cost = float(cost_and_grad(xs)[0])
         if robust_sigma_nm > 0.0:
             jac = res_jac(xs)[1][: len(tv)]

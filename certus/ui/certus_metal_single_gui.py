@@ -1,5 +1,7 @@
 """METAL single layer: the Qt application window (moved out of certus.metal.certus_metal_single_app, A8b / D26: its workers and computation stay below the interface layer)."""
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import json  # used by the configuration loading (_resolve_config_target_file); the import was missing
 import logging
 import os

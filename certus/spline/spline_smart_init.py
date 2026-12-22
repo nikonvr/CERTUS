@@ -8,12 +8,17 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from scipy.optimize import OptimizeResult, minimize, minimize_scalar
+from scipy.optimize import minimize, minimize_scalar
+
+if TYPE_CHECKING:  # a dataclass looks its annotations up when it is made: at run time this name would load scipy
+    from scipy.optimize import OptimizeResult
 
 from certus.core.certus_core import K_MAX_LIMIT, N_MAX_LIMIT, N_MIN_LIMIT, NUMERICAL_FAULT_EXCEPTIONS
 from certus.spline.certus_index_spline_core import (

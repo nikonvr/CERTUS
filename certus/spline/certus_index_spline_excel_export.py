@@ -5,6 +5,8 @@ CERTUS-INDEX-SPLINE Excel Export Module.
 
 from __future__ import annotations
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 

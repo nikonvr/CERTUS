@@ -44,6 +44,8 @@ __all__ = [
     "to_excel_robust",
 ]
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import base64
 import logging
 import time
@@ -54,10 +56,13 @@ from dataclasses import dataclass
 from multiprocessing import shared_memory
 from pathlib import Path
 from threading import RLock
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import pandas as pd
+
+if TYPE_CHECKING:  # a dataclass looks its annotations up when it is made: at run time this name would load pandas
+    from pandas import DataFrame
 
 from certus.core.certus_array_utils import as_float64_1d
 
@@ -1179,7 +1184,7 @@ class SpectrumLoadResult:
         Absolute path of the loaded file.
     """
 
-    dataframe: pd.DataFrame
+    dataframe: DataFrame
     x: np.ndarray
     y_columns: dict[str, np.ndarray]
     x_unit: str

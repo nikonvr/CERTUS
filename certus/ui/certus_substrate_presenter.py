@@ -2,6 +2,8 @@
 CERTUS Substrate Presenter - MVC Architecture for Substrate Index
 """
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 from typing import Any, Protocol
 

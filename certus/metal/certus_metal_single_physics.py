@@ -10,6 +10,8 @@ This module imports neither PyQt6, nor pyqtgraph, nor certus.ui. The root
 launcher CERTUS_METAL_SINGLE.py re-exports it.
 """
 
+__lazy_modules__ = ["scipy", "scipy.interpolate"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from functools import lru_cache
 
 import numpy as np

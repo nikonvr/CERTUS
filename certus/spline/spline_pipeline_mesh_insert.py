@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.interpolate"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from .spline_pipeline_utils import (
     _log_manual_insert_decision,
     _should_skip_manual_insert_for_equal_mesh,

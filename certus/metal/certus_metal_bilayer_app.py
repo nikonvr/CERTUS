@@ -8,6 +8,8 @@ drive lives in certus_metal_bilayer_physics. The root launcher
 CERTUS_METAL_BILAYER.py re-exports this module.
 """
 
+__lazy_modules__ = ["pandas", "scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import json
 import logging
 import time

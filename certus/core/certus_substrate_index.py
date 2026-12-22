@@ -13,6 +13,8 @@ CERTUS Substrate Index - Substrate refractive index determination only
 """
 
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import re
 from collections.abc import Callable
 from typing import Any

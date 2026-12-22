@@ -3,6 +3,9 @@
 # =============================================================================
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
+import importlib.util
 import logging
 import traceback
 from collections.abc import Iterable
@@ -10,6 +13,7 @@ from typing import Any
 
 import numpy as np
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
+from scipy.optimize import minimize
 
 from certus.core.certus_field_core import calculate_electric_field, calculate_opt_metrics
 from certus.utils.certus_progress_tracker import StepState, build_progress_snapshot
@@ -19,11 +23,7 @@ from certus.workers.certus_field_workers_dto import FieldParamsDTO, FieldWorkerR
 #: np.random, unseeded, so two identical analyses gave two yields (audit 2026-11-15, L3-m6, owner's decision).
 FIELD_RANDOM_SEED = 0
 
-try:
-    from scipy.optimize import minimize
-    SCIPY_AVAILABLE = True
-except ImportError:
-    SCIPY_AVAILABLE = False
+SCIPY_AVAILABLE = importlib.util.find_spec("scipy") is not None
 
 _MAX_COST = 1e30
 

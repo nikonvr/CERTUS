@@ -1,6 +1,8 @@
 # =============================================================================
 # CERTUS STRAT - Core numerical and physics logic
 # =============================================================================
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import concurrent.futures
 import io
 import json

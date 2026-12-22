@@ -50,6 +50,8 @@ Public API
 
 from __future__ import annotations
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass, field

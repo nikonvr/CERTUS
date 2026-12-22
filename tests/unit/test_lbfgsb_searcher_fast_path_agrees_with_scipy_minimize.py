@@ -53,7 +53,7 @@ def searcher(function=quadratic, gradient=quadratic_gradient, box=BOX):
 
 
 def test_scipy_still_offers_the_private_function_the_fast_path_calls():
-    assert LBFGSBSearcher._setulb is not None
+    assert searcher()._setulb is not None
 
 
 def test_the_fast_path_runs_with_the_installed_scipy():

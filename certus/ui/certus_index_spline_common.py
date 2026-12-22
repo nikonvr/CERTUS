@@ -23,6 +23,8 @@ large moves without dedicated tests for smart init, validation, and resume flows
 """
 
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 from threading import Event
 from typing import Any

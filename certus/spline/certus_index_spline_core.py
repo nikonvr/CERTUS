@@ -8,6 +8,8 @@ Standalone: no imports from CERTUS_INDEX nor certus_swanepool. PGlobal from cert
 
 from __future__ import annotations
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 from functools import lru_cache
 from typing import Any

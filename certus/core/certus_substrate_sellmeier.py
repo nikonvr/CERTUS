@@ -1,3 +1,5 @@
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 import re
 from typing import Any

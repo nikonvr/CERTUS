@@ -7,6 +7,8 @@ window. The computation they drive lives in certus_metal_single_physics. The
 root launcher CERTUS_METAL_SINGLE.py re-exports this module.
 """
 
+__lazy_modules__ = ["pandas", "scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import json  # used by the configuration loading (_resolve_config_target_file); the import was missing
 import logging
 import os

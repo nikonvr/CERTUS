@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from threading import Event
 from typing import Any
 

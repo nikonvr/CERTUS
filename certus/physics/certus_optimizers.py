@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
+import functools
 import math
 import os
 import time
@@ -54,12 +57,14 @@ class _SetulbIncompatible(Exception):
 class LBFGSBSearcher:
     """Local Search via L-BFGS-B (direct Fortran setulb for 2× less overhead)."""
 
-    # Try to import the Fortran kernel once at class definition time.
-    # Falls back to scipy.optimize.minimize if unavailable.
-    try:
-        from scipy.optimize._lbfgsb import setulb as _setulb
-    except ImportError:
-        _setulb = None
+    @functools.cached_property
+    def _setulb(self) -> Callable | None:
+        """The Fortran kernel of scipy, or None: the search then goes through scipy.optimize.minimize."""
+        try:
+            from scipy.optimize._lbfgsb import setulb
+        except ImportError:
+            return None
+        return setulb
 
     def __init__(
         self,
@@ -163,6 +168,8 @@ class LBFGSBSearcher:
         maxls = 20
 
         _setulb = self._setulb
+        if _setulb is None:
+            raise _SetulbIncompatible("scipy has no setulb")
         while True:
             try:
                 _setulb(

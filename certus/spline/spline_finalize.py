@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import logging
 import time
 from collections.abc import Callable

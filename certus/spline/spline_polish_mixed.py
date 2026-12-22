@@ -7,6 +7,8 @@ example). With a prefix of 0, or without the analytic gradient, the single call 
 
 from __future__ import annotations
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from collections.abc import Callable
 
 import numpy as np

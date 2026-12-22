@@ -1,3 +1,5 @@
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import functools
 import logging
 from collections.abc import Callable

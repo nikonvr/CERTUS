@@ -123,6 +123,8 @@ __all__ = [
 ]
 
 
+__lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import copy
 import functools
 import logging

@@ -8,6 +8,8 @@ Shared base classes and utilities for CERTUS-METAL and CERTUS-METAL SINGLE.
 
 """
 
+__lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not when a window opens (PEP 810)
+
 import functools
 import logging
 import os

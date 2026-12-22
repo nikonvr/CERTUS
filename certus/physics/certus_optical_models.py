@@ -1,4 +1,6 @@
 SMALL_EPSILON = 1e-12
+__lazy_modules__ = ["scipy", "scipy.interpolate"]  # loaded at their first use, not when a window opens (PEP 810)
+
 from collections import OrderedDict
 from functools import lru_cache
 from typing import TYPE_CHECKING, ClassVar

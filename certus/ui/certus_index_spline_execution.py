@@ -154,6 +154,11 @@ class _CorridorExportMixin(_IndexSplineHost):
         else:
             lines.append("# section: intelligent_interval")
             lines.append("# (unavailable)")
+        _accepted_nm = src.get("profile_d_interval_accepted_nm") if isinstance(src, dict) else None
+        if isinstance(_accepted_nm, (tuple, list)) and len(_accepted_nm) == 2:
+            lines.append("# section: accepted_interval (only the thicknesses that meet the threshold)")
+            lines.append("d_lo_accepted_nm\td_hi_accepted_nm")
+            lines.append(f"{float(_accepted_nm[0]):.8f}\t{float(_accepted_nm[1]):.8f}")
 
         # Manual interval (user selection)
         d_lo_man = float(getattr(self, "_corridor_rmse_manual_lo", float("nan")))

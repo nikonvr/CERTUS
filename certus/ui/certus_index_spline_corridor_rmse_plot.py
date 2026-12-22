@@ -599,8 +599,10 @@ class _CorridorRmsePlotMixin(_IndexSplineHost):
             _pen_int = pg.mkPen("#ff8c00", width=3, style=Qt.PenStyle.SolidLine)
             _line_int_lo = pg.InfiniteLine(pos=_d_int_lo, angle=90, movable=False, pen=_pen_int)
             _line_int_hi = pg.InfiniteLine(pos=_d_int_hi, angle=90, movable=False, pen=_pen_int)
-            _line_int_lo.setToolTip(f"Smart interval low-bound: {_d_int_lo:.3f} nm")
-            _line_int_hi.setToolTip(f"Smart interval high-bound: {_d_int_hi:.3f} nm")
+            _accepted_nm = src.get("profile_d_interval_accepted_nm")
+            _note = f"\nMeeting the threshold alone: {_accepted_nm[0]:.3f} to {_accepted_nm[1]:.3f} nm" if _accepted_nm else ""
+            _line_int_lo.setToolTip(f"Smart interval low-bound: {_d_int_lo:.3f} nm{_note}")
+            _line_int_hi.setToolTip(f"Smart interval high-bound: {_d_int_hi:.3f} nm{_note}")
 
             # Labels on the smart lines
             _d_int_adap = src.get("profile_d_rmse_abs_tolerance_adaptive", False)

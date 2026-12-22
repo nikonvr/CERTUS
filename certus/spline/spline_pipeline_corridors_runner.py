@@ -822,6 +822,7 @@ def _maybe_promote_best_corridor_refit(
     # The symmetrized interval centered on the old parabola is now mathematically invalid.
     # Remove it: a "rerun" will be required to report a valid uncertainty around the new value.
     out.pop("profile_d_interval_nm", None)
+    out.pop("profile_d_interval_accepted_nm", None)
     _sync_promoted_corridor_seed_state(cfg, out, log=log)
 
     log.info(

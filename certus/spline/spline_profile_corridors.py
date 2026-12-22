@@ -668,6 +668,25 @@ def _derive_symmetric_d_interval(
     return d_interval_raw, (float(d_sym_lo), float(d_sym_hi)), str(center_source), parab_fit
 
 
+def _accepted_d_interval(ctx: CorridorProfileContext, d_arr: np.ndarray, rm_arr: np.ndarray, c_arr: np.ndarray) -> tuple[np.ndarray, tuple[float, float]]:
+    """Which samples meet the threshold of the corridor, and the d interval around d_opt that they alone give.
+
+    The walks keep their first three steps on each side whatever the threshold says, so that a parabola can be drawn
+    through them. The reported interval and the n, k envelopes include these samples.
+    """
+    if ctx.use_lr:
+        accepted = np.isfinite(c_arr) & (c_arr <= float(ctx.chi2_min) + float(ctx.delta_chi2))
+    else:
+        accepted = rm_arr <= float(ctx.rmse_thresh_active)
+    accepted = accepted | (np.abs(d_arr - float(ctx.d0)) <= 1e-9)  # the nominal solution belongs to its own corridor
+    lo = hi = int(np.argmin(np.abs(d_arr - float(ctx.d0))))
+    while lo > 0 and accepted[lo - 1]:
+        lo -= 1
+    while hi < d_arr.size - 1 and accepted[hi + 1]:
+        hi += 1
+    return accepted, (float(d_arr[lo]), float(d_arr[hi]))
+
+
 def _package_corridor_results(ctx: CorridorProfileContext) -> dict[str, Any]:
     """Package the final corridor state into the output dictionary."""
 
@@ -720,6 +739,17 @@ def _package_corridor_results(ctx: CorridorProfileContext) -> dict[str, Any]:
 
     d_arr, rm_arr, c_arr, n_stack, k_stack = _sorted_corridor_stacks(ctx)
     d_interval_raw, d_interval_sym, center_source, parab_fit = _derive_symmetric_d_interval(ctx, d_arr, rm_arr)
+    d_accepted, d_interval_accepted = _accepted_d_interval(ctx, d_arr, rm_arr, c_arr)
+    if not np.all(d_accepted):
+        log.warning(
+            "%s The d interval shown, [%.3f, %.3f] nm, and the n, k envelopes hold %d of %d thicknesses that the threshold refuses "
+            "(the first three steps on each side are always kept). Accepted alone: [%.3f, %.3f] nm.",
+            _LOG_PREFIX,
+            *d_interval_sym,
+            int(np.count_nonzero(~d_accepted)),
+            int(d_arr.size),
+            *d_interval_accepted,
+        )
 
     k_ref_for_min = np.asarray(ctx.corridor_ref_k_lam, dtype=np.float64).ravel() if ctx.corridor_ref_k_lam is not None else np.asarray([], dtype=np.float64)
     if k_ref_for_min.size != np.asarray(k_lo, dtype=np.float64).ravel().size:
@@ -778,6 +808,8 @@ def _package_corridor_results(ctx: CorridorProfileContext) -> dict[str, Any]:
         "profile_d_k_curves": np.asarray(k_stack, dtype=np.float64),
         "profile_d_interval_nm": d_interval_sym,
         "profile_d_interval_raw_nm": d_interval_raw,
+        "profile_d_accepted": d_accepted,
+        "profile_d_interval_accepted_nm": d_interval_accepted,
         "profile_d_interval_center_nm": float(parab_fit.get("d_center", float("nan"))),
         "profile_d_interval_center_source": str(center_source),
         "profile_d_parabola_ok": bool(parab_fit.get("ok", False)),

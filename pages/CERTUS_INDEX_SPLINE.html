@@ -519,7 +519,10 @@
             $$ \text{with } D_{\text{accept}} = \{ d \mid \text{RMSE}(d) \le \text{RMSE}_{\text{ref}} + \Delta_{\text{eff}} \} $$
         </div>
         <p>
-            <strong>Walk phase:</strong> two thickness marches proceed from the center seed, typically <strong>in parallel</strong> ($+d$ and $-d$, configurable). Each step applies the same fixed-$d$ refit budget; continuation may <strong>auto-extend the span</strong> when the RMSE slope toward the threshold implies a longer excursion. When a trial crosses the active threshold, the code can <strong>bisection-refine</strong> the admissible boundary. The outcome is a reported $d$ interval plus $n(\lambda),k(\lambda)$ envelopes over accepted refits.
+            <strong>Walk phase:</strong> two thickness marches proceed from the center seed, typically <strong>in parallel</strong> ($+d$ and $-d$, configurable). Each step applies the same fixed-$d$ refit budget; continuation may <strong>auto-extend the span</strong> when the RMSE slope toward the threshold implies a longer excursion. When a trial crosses the active threshold, the code can <strong>bisection-refine</strong> the admissible boundary. The outcome is a reported $d$ interval plus $n(\lambda),k(\lambda)$ envelopes over the kept refits.
+        </p>
+        <p>
+            <strong>What the reported interval holds:</strong> the first three steps on each side are always kept, whatever the threshold says, so that a parabola can be drawn through them. When the thickness is well determined, the reported interval and the envelopes are therefore wider than the set $D_{\text{accept}}$ above, and their width follows the step. CERTUS then writes a warning in the journal and gives the interval that meets the threshold alone in the Excel report, in the RMSE(d) export and in the tooltip of the interval lines (<code>profile_d_interval_accepted_nm</code>). Quote that one as the uncertainty on $d$.
         </p>
         <div class="mermaid">
             flowchart TD

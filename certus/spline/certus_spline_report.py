@@ -539,6 +539,12 @@ class SplineReportBuilder:
         ]
 
         profile_interval = result.get("profile_d_interval_nm")
+        accepted_interval = result.get("profile_d_interval_accepted_nm")
+        accepted_note = (
+            f" (meeting the threshold alone: [{float(accepted_interval[0]):.3f}, {float(accepted_interval[1]):.3f}])"
+            if isinstance(accepted_interval, (tuple, list)) and len(accepted_interval) == 2
+            else ""
+        )
         val_rows = [
             "numpy.interp on lambda (sorted result mesh) from n(lambda), k(lambda) "
             "curves of the best polish; uniform sub-sampling steps 2, 5 and 10 nm on [lambda_min, lambda_max].",
@@ -549,7 +555,7 @@ class SplineReportBuilder:
             f"{d_best_export:.4f}" if np.isfinite(d_best_export) else "N/A",
             "Yes (corridor_* vectors present, aligned with lam_nm)" if corr_grid_ok else "No",
             (
-                f"[{float(profile_interval[0]):.3f}, {float(profile_interval[1]):.3f}]"
+                f"[{float(profile_interval[0]):.3f}, {float(profile_interval[1]):.3f}]{accepted_note}"
                 if corr_grid_ok
                 and isinstance(profile_interval, (tuple, list))
                 and len(profile_interval) == 2

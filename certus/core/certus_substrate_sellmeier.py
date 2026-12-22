@@ -2,6 +2,7 @@ __lazy_modules__ = ["scipy", "scipy.optimize"]  # loaded at their first use, not
 
 import logging
 import re
+import time
 from typing import Any
 
 import numpy as np
@@ -634,6 +635,198 @@ def _ir_pole_candidate(
     return None
 
 
+def _sellmeier_start_point(bounds: list[tuple[float, float]], lam_min_um: float) -> np.ndarray:
+    """The start when no seed is better: the middle of the box, with three poles apart from each other."""
+    p_mid = np.array([0.5 * (lo + hi) for lo, hi in bounds], dtype=np.float64)
+    lo1, hi1 = float(bounds[2][0]), float(bounds[2][1])
+    p_mid[2] = float(lo1 + 0.35 * max(hi1 - lo1, 1.0e-15))
+    p_mid[4] = float(np.clip(max(0.35, 1.6 * lam_min_um), float(bounds[4][0]), float(bounds[4][1])))
+    p_mid[6] = float(np.clip(max(1.2, 4.0 * lam_min_um), float(bounds[6][0]), float(bounds[6][1])))
+    apart = float(SELLMEIER_MIN_L_SEP_UM)
+    if float(np.min(np.diff(np.sort(p_mid[[2, 4, 6]])))) < apart:
+        p_mid[2] = float(max(lo1, 0.5 * (lo1 + hi1) - 1.1 * apart))
+    return np.clip(p_mid, [b[0] for b in bounds], [b[1] for b in bounds])
+
+
+def _sellmeier_multistart(
+    cost: Callable[[np.ndarray], float],
+    q0: np.ndarray,
+    bounds: list[tuple[float, float]],
+    reparam: tuple[list[tuple[float, float]], Callable[..., Any], Callable[..., Any]],
+    maxiter: int,
+    out_of_time: Callable[[], bool],
+) -> np.ndarray:
+    """L-BFGS-B from the seed, from the seed with its third pole on a grid, and from random jitters: the best end."""
+    bounds_q, p_from_q, q_from_p = reparam
+    lo_q, hi_q = [b[0] for b in bounds_q], [b[1] for b in bounds_q]
+    rng = np.random.default_rng(12345)
+    q_candidates: list[np.ndarray] = [np.asarray(q0, dtype=np.float64)]
+
+    # Reduced L3 structured grid (IR pole): 4 values covering UV-short/IR.
+    p_base = p_from_q(q0)
+    for l3_try in (0.1, 0.5, 2.0, 8.0):
+        p_try = np.asarray(p_base, dtype=np.float64).copy()
+        p_try[6] = float(np.clip(l3_try, bounds[6][0], bounds[6][1]))
+        q_candidates.append(np.asarray(np.clip(q_from_p(p_try), lo_q, hi_q), dtype=np.float64))
+
+    for _ in range(int(max(1, SELLMEIER_MULTISTART_TRIALS)) - 1):
+        jit = rng.uniform(-0.15, 0.15, size=q0.shape)
+        jit[6] = float(rng.uniform(-0.5, 0.5))
+        q_candidates.append(np.clip(np.asarray(q0 + jit, dtype=np.float64), lo_q, hi_q))
+
+    best_q = np.asarray(q0, dtype=np.float64)
+    best_f = float("inf")
+    for qi in q_candidates:
+        if out_of_time():
+            break
+        rb = minimize(
+            cost,
+            qi,
+            method="L-BFGS-B",
+            bounds=bounds_q,
+            options={"maxiter": maxiter, "ftol": 1.0e-14, "gtol": 1.0e-10},
+        )
+        q_try = np.asarray(rb.x, dtype=np.float64)
+        f_try = float(cost(q_try))
+        if f_try < best_f:
+            best_f = f_try
+            best_q = q_try
+    return np.asarray(best_q, dtype=np.float64)
+
+
+def _sellmeier_polish(
+    q_lbfgs: np.ndarray,
+    helpers: tuple[Callable[..., Any], ...],
+    bounds_q: list[tuple[float, float]],
+    max_nfev: int,
+) -> np.ndarray:
+    """A bounded least squares from `q_lbfgs`, or `q_lbfgs` itself when it ends worse."""
+    residuals, jacobian = helpers
+    res_pol = least_squares(
+        residuals,
+        q_lbfgs,
+        jac=jacobian,
+        bounds=([b[0] for b in bounds_q], [b[1] for b in bounds_q]),
+        loss="linear",
+        f_scale=1.0,
+        max_nfev=max_nfev,
+    )
+    # The solver first moves the start off its bounds: at a floored pole this can send the curve far away for good.
+    polish_is_worse = float(res_pol.cost) > 0.5 * float(np.sum(residuals(q_lbfgs) ** 2))
+    return q_lbfgs if polish_is_worse else np.asarray(res_pol.x, dtype=np.float64)
+
+
+def _sellmeier_band_choice(
+    p_sell: np.ndarray, p_lbfgs: np.ndarray, wl_full_um: np.ndarray, mask: np.ndarray, band: tuple[float, float]
+) -> np.ndarray:
+    """The polished solution, unless it leaves the band of accepted indices and the one before it does not."""
+    n_lo_acc, n_hi_acc = band
+
+    def _accept_stats(p: np.ndarray) -> tuple[bool, float, float, float]:
+        n_line = sellmeier_2poles_const_eval(p, wl_full_um)
+        if not np.all(np.isfinite(n_line)):
+            return False, float("nan"), float("nan"), float("nan")
+        ne = np.asarray(n_line[mask], dtype=np.float64)
+        nmin = float(np.nanmin(ne)) if ne.size else float("nan")
+        nmax = float(np.nanmax(ne)) if ne.size else float("nan")
+        viol = float(np.max(np.maximum(n_lo_acc - ne, 0.0) + np.maximum(ne - n_hi_acc, 0.0))) if ne.size else float("inf")
+        ok = bool(np.all(ne >= n_lo_acc) and np.all(ne <= n_hi_acc))
+        return ok, nmin, nmax, viol
+
+    ok_sell, sell_min, sell_max, sell_viol = _accept_stats(p_sell)
+    if ok_sell:
+        return p_sell
+    ok_lbfgs, lbfgs_min, lbfgs_max, lbfgs_viol = _accept_stats(p_lbfgs)
+    if ok_lbfgs:
+        logger.info(
+            "Sellmeier 3-poles: polish candidate out of band n[%.2f,%.2f] (min=%.6f max=%.6f viol=%.3g); keeping L-BFGS-B (min=%.6f max=%.6f viol=%.3g).",
+            n_lo_acc,
+            n_hi_acc,
+            sell_min,
+            sell_max,
+            sell_viol,
+            lbfgs_min,
+            lbfgs_max,
+            lbfgs_viol,
+        )
+        return np.asarray(p_lbfgs, dtype=np.float64)
+    logger.warning(
+        "Sellmeier 3-poles fit out of band but kept for competitiveness: n[%.2f, %.2f] -> min=%.6f max=%.6f viol=%.3g",
+        n_lo_acc,
+        n_hi_acc,
+        sell_min,
+        sell_max,
+        sell_viol,
+    )
+    return p_sell
+
+
+def _log_three_pole_fit(p_sell: np.ndarray, n_eval: np.ndarray, wrmse: float, rmse_unweighted: float, log_l1l2: bool) -> None:
+    logger.info(
+        "Sellmeier 3-poles fit stats: wrmse=%.6g | rmse=%.6g | n_range_fit=[%.6f, %.6f] | n@edges=[%.6f, %.6f]",
+        wrmse,
+        rmse_unweighted,
+        float(np.min(n_eval)),
+        float(np.max(n_eval)),
+        float(n_eval[0]),
+        float(n_eval[-1]),
+    )
+    logger.info(
+        "Sellmeier coefficients accepted: A=%.9g | B1=%.9g | L1=%.9g m | B2=%.9g | L2=%.9g m | B3=%.9g | L3=%.9g m",
+        *(float(v) for v in p_sell),
+    )
+    if log_l1l2:
+        ln_l = [float(np.log(max(float(p_sell[i]), 1.0e-300))) for i in (2, 4, 6)]
+        logger.info(
+            "Sellmeier (reparam. ln L): u1=ln(L1)=%.9g | u2=ln(L2)=%.9g | u3=ln(L3)=%.9g "
+            "| log10(L1)=%.9g | log10(L2)=%.9g | log10(L3)=%.9g",
+            *ln_l,
+            *(u / float(np.log(10.0)) for u in ln_l),
+        )
+
+
+def _standard_three_term_candidate(
+    p_sell: np.ndarray,
+    fit: tuple[np.ndarray, np.ndarray, np.ndarray],
+    wl_full_um: np.ndarray,
+    mask: np.ndarray,
+    band: tuple[float, float],
+    ls_max_nfev: int,
+) -> tuple | None:
+    """The catalog form n2 = 1 + sum Bi*lambda2/(lambda2 - Ci) from the three-pole solution, or None."""
+    wl_fit_um, n_fit, w_fit_sell = fit
+    n_lo_acc, n_hi_acc = band
+    c_hi = max(1.0e-15, (float(np.min(wl_fit_um)) * float(SELLMEIER_3TERM_C_FRAC_MAX)) ** 2)
+    std_bounds = ([-200.0, 1.0e-15] * 3, [200.0, c_hi] * 3)
+    seed = []
+    for strength, pole in ((1, 2), (3, 4), (5, 6)):
+        seed += [p_sell[strength], min(c_hi, max(1.0e-15, p_sell[pole] ** 2))]
+
+    def _std_residuals(p_std: np.ndarray) -> np.ndarray:
+        pred = _sellmeier_3term_standard_eval(p_std, wl_fit_um)
+        return np.asarray((pred - n_fit) * w_fit_sell * 1000.0, dtype=np.float64)
+
+    try:
+        res_std = least_squares(
+            _std_residuals,
+            np.clip(np.asarray(seed, dtype=np.float64), std_bounds[0], std_bounds[1]),
+            bounds=std_bounds,
+            loss="linear",
+            max_nfev=max(1200, int(ls_max_nfev)),
+        )
+        p_std = np.asarray(res_std.x, dtype=np.float64)
+        n_out_std = _sellmeier_3term_standard_eval(p_std, wl_full_um)
+        n_std_fit = np.asarray(n_out_std[mask], dtype=np.float64)
+        if np.all(np.isfinite(n_std_fit)) and np.all((n_std_fit >= n_lo_acc) & (n_std_fit <= n_hi_acc)):
+            wrmse_std = float(np.sqrt(np.mean(((n_std_fit - n_fit) * w_fit_sell) ** 2)))
+            rmse_std = float(np.sqrt(np.mean((n_std_fit - n_fit) ** 2)))
+            logger.info("Sellmeier standard 3-term candidate: wrmse=%.6g | rmse=%.6g", wrmse_std, rmse_std)
+            return ("analytic-sellmeier-3term-standard", p_std, np.asarray(n_out_std, dtype=np.float64), wrmse_std, {})
+    except NUMERICAL_FAULT_EXCEPTIONS:
+        logger.info("Sellmeier standard 3-term: fit unavailable, keeping 3-poles variant.")
+    return None
+
+
 def _fit_model_sellmeier3poles(
     n_vals: np.ndarray,
     wl: np.ndarray,
@@ -649,15 +842,10 @@ def _fit_model_sellmeier3poles(
     sellmeier_log_l1l2: bool | None,
     sellmeier_ir_pole: bool = True,
 ) -> tuple[np.ndarray | None, str, np.ndarray | None, dict]:
-
-    import time
-
+    """Three candidates, the closest one wins: three poles, the standard three terms, and the form with an infrared pole."""
     log_l1l2 = bool(SELLMEIER_DEFAULT_LOG_L1L2 if sellmeier_log_l1l2 is None else sellmeier_log_l1l2)
-
     lam_min_um = float(np.min(wl_fit_um))
-
     bounds = _sellmeier_2poles_param_bounds(lam_min_um)
-
     logger.info(
         "Sellmeier 3-poles: math domain A[%.1f,%.1f] B[%.0f,%.0f] L[%.1e,%.4f] m "
         "(lambda_min fit=%.4f m; L_max=min(40,%.2f×lambda_min) for lambda2-L2>0 in window).",
@@ -670,12 +858,10 @@ def _fit_model_sellmeier3poles(
         lam_min_um,
         float(SELLMEIER_2POLES_LAM_FRAC_MAX),
     )
-
     logger.info(
         "Sellmeier: optimization on %s.",
         "ui=ln(Li) (Li=exp(ui), L1/L2/L3 reparam.)" if log_l1l2 else "native parameters Li (linear)",
     )
-
     logger.info(
         "Sellmeier: weights=%s | seed_points=%d | multistart=%d",
         str(SELLMEIER_WEIGHT_MODE),
@@ -684,71 +870,18 @@ def _fit_model_sellmeier3poles(
     )
 
     ls_max_nfev = int(max(100, sellmeier_ls_max_nfev))
-
     timeout_s = None if sellmeier_timeout_s is None else float(max(0.0, sellmeier_timeout_s))
-
     t0 = time.monotonic()
-
     lbfgs_maxiter = int(max(80, sellmeier_de_maxiter * 4 + sellmeier_de_popsize * 8))
-
     w_fit_sell = _sellmeier_weights_from_nm(wl_fit_nm, SELLMEIER_WEIGHT_MODE)
-
     bounds_q, _p_from_q, _q_from_p, _b_lo, _b_hi = _sellmeier_param_reparam_helpers(bounds, log_l1l2)
-    n_lo_acc = float(SELLMEIER_N_ACCEPT_LO)
-    n_hi_acc = float(SELLMEIER_N_ACCEPT_HI)
-    _residuals, _mse_full_q = _sellmeier_residual_factory(_p_from_q, wl_fit_um, n_fit, w_fit_sell, n_lo_acc, n_hi_acc)
-
-    ls_bounds_lin = ([b[0] for b in bounds], [b[1] for b in bounds])
-
+    band = (float(SELLMEIER_N_ACCEPT_LO), float(SELLMEIER_N_ACCEPT_HI))
+    _residuals, _mse_full_q = _sellmeier_residual_factory(_p_from_q, wl_fit_um, n_fit, w_fit_sell, *band)
     ls_bounds_q = ([b[0] for b in bounds_q], [b[1] for b in bounds_q])
+    q_mid = np.clip(_q_from_p(_sellmeier_start_point(bounds, lam_min_um)), ls_bounds_q[0], ls_bounds_q[1])
 
-    p_mid = np.array(
-        [
-            0.5 * (bounds[0][0] + bounds[0][1]),
-            0.5 * (bounds[1][0] + bounds[1][1]),
-            0.5 * (bounds[2][0] + bounds[2][1]),
-            0.5 * (bounds[3][0] + bounds[3][1]),
-            0.5 * (bounds[4][0] + bounds[4][1]),
-            0.5 * (bounds[5][0] + bounds[5][1]),
-            0.5 * (bounds[6][0] + bounds[6][1]),
-        ],
-        dtype=np.float64,
-    )
-
-    _l_lo1, _l_hi1 = float(bounds[2][0]), float(bounds[2][1])
-
-    _span1 = max(_l_hi1 - _l_lo1, 1.0e-15)
-
-    p_mid[2] = float(_l_lo1 + 0.35 * _span1)
-
-    _l_lo2, _l_hi2 = float(bounds[4][0]), float(bounds[4][1])
-
-    _l_lo3, _l_hi3 = float(bounds[6][0]), float(bounds[6][1])
-
-    p_mid[4] = float(np.clip(max(0.35, 1.6 * lam_min_um), _l_lo2, _l_hi2))
-
-    p_mid[6] = float(np.clip(max(1.2, 4.0 * lam_min_um), _l_lo3, _l_hi3))
-
-    _sep_need = float(SELLMEIER_MIN_L_SEP_UM)
-
-    _ls = np.sort(np.asarray([p_mid[2], p_mid[4], p_mid[6]], dtype=np.float64))
-
-    if float(np.min(np.diff(_ls))) < _sep_need:
-        _mid = 0.5 * (_l_lo1 + _l_hi1)
-
-        p_mid[2] = float(max(_l_lo1, _mid - 1.1 * _sep_need))
-
-        p_mid[4] = float(np.clip(max(0.35, 1.6 * lam_min_um), _l_lo2, _l_hi2))
-
-        p_mid[6] = float(np.clip(max(1.2, 4.0 * lam_min_um), _l_lo3, _l_hi3))
-
-    p_mid = np.clip(p_mid, ls_bounds_lin[0], ls_bounds_lin[1])
-
-    q_mid = _q_from_p(p_mid)
-
-    q_mid = np.clip(q_mid, ls_bounds_q[0], ls_bounds_q[1])
-
-    q0 = np.asarray(q_mid, dtype=np.float64, order="C")
+    def _out_of_time(limit_s: float | None = timeout_s) -> bool:
+        return timeout_s is not None and limit_s is not None and timeout_s > 0.0 and (time.monotonic() - t0) >= limit_s
 
     try:
         if callable(progress_cb):
@@ -757,209 +890,30 @@ def _fit_model_sellmeier3poles(
         seed_desc, q0_seed = _sellmeier_seed_from_compact_poly(wl, wl_fit_nm, n_vals, mask, _p_from_q, q_mid, ls_bounds_q)
         q0 = np.clip(np.asarray(q0_seed, dtype=np.float64), ls_bounds_q[0], ls_bounds_q[1])
         logger.info("Sellmeier 3-poles: seed %s.", seed_desc)
-        run_lbfgs = timeout_s is None or timeout_s <= 0.0 or (time.monotonic() - t0) < max(0.5, timeout_s - 0.3)
 
-        if run_lbfgs:
-            rng = np.random.default_rng(12345)
-
-            q_candidates: list[np.ndarray] = [np.asarray(q0, dtype=np.float64)]
-
-            # Reduced L3 structured grid (IR pole): 4 values covering UV-short/IR.
-            p_base = _p_from_q(q0)
-            l3_grid = (0.1, 0.5, 2.0, 8.0)
-
-            for l3_try in l3_grid:
-                p_try = np.asarray(p_base, dtype=np.float64).copy()
-                p_try[6] = float(np.clip(l3_try, bounds[6][0], bounds[6][1]))
-                q_try = _q_from_p(p_try)
-                q_try = np.clip(q_try, ls_bounds_q[0], ls_bounds_q[1])
-                q_candidates.append(np.asarray(q_try, dtype=np.float64))
-
-            n_trials = int(max(1, SELLMEIER_MULTISTART_TRIALS))
-
-            for _ in range(n_trials - 1):
-                jit = rng.uniform(-0.15, 0.15, size=q0.shape)
-                jit[6] = float(rng.uniform(-0.5, 0.5))  # type: ignore[index]
-                qj = np.asarray(q0 + jit, dtype=np.float64)
-                qj = np.clip(qj, ls_bounds_q[0], ls_bounds_q[1])
-                q_candidates.append(qj)
-
-            best_q = np.asarray(q0, dtype=np.float64)
-            best_f = float("inf")
-
-            for qi in q_candidates:
-                if timeout_s is not None and timeout_s > 0.0 and (time.monotonic() - t0) >= timeout_s:
-                    break
-
-                rb = minimize(
-                    _mse_full_q,
-                    qi,
-                    method="L-BFGS-B",
-                    bounds=bounds_q,
-                    options={"maxiter": int(lbfgs_maxiter), "ftol": 1.0e-14, "gtol": 1.0e-10},
-                )
-
-                q_try = np.asarray(rb.x, dtype=np.float64)
-                f_try = float(_mse_full_q(q_try))
-
-                if f_try < best_f:
-                    best_f = f_try
-                    best_q = q_try
-
-            q_lbfgs = np.asarray(best_q, dtype=np.float64)
-
-        else:
+        if _out_of_time(None if timeout_s is None else max(0.5, timeout_s - 0.3)):
             logger.warning("Sellmeier 3-poles: timeout before L-BFGS-B - seed alone.")
             q_lbfgs = np.asarray(q0, dtype=np.float64)
+        else:
+            q_lbfgs = _sellmeier_multistart(_mse_full_q, q0, bounds, (bounds_q, _p_from_q, _q_from_p), lbfgs_maxiter, _out_of_time)
 
-        _residuals_polish_q, _jac_polish_q = _sellmeier_polish_helpers(_p_from_q, wl_fit_um, n_fit, w_fit_sell, log_l1l2)
-        res_pol = least_squares(
-            _residuals_polish_q,
-            q_lbfgs,
-            jac=_jac_polish_q,
-            bounds=ls_bounds_q,
-            loss="linear",
-            f_scale=1.0,
-            max_nfev=ls_max_nfev,
-        )
-
-        # The solver first moves the start off its bounds: at a floored pole this can send the curve far away for good.
-        polish_is_worse = float(res_pol.cost) > 0.5 * float(np.sum(_residuals_polish_q(q_lbfgs) ** 2))
-        q_sell = q_lbfgs if polish_is_worse else np.asarray(res_pol.x, dtype=np.float64)
-
-        p_sell = _p_from_q(q_sell)
-
-        p_lbfgs = _p_from_q(q_lbfgs)
-
-        # Removal of redundant unweighted polish (canceled pass 1 corrections).
-
-        # The weighted pass with analytical Jacobian is sufficient.
+        helpers = _sellmeier_polish_helpers(_p_from_q, wl_fit_um, n_fit, w_fit_sell, log_l1l2)
+        p_sell = _p_from_q(_sellmeier_polish(q_lbfgs, helpers, bounds_q, ls_max_nfev))
 
         if callable(progress_cb):
             progress_cb(2, 2)
 
         wl_full_um = np.asarray(wl / 1000.0, dtype=np.float64)
-
-        def _accept_stats(p: np.ndarray) -> tuple[bool, float, float, float]:
-            n_line = sellmeier_2poles_const_eval(p, wl_full_um)
-            if not np.all(np.isfinite(n_line)):
-                return False, float("nan"), float("nan"), float("nan")
-            ne = np.asarray(n_line[mask], dtype=np.float64)
-            nmin = float(np.nanmin(ne)) if ne.size else float("nan")
-            nmax = float(np.nanmax(ne)) if ne.size else float("nan")
-            viol = float(np.max(np.maximum(n_lo_acc - ne, 0.0) + np.maximum(ne - n_hi_acc, 0.0))) if ne.size else float("inf")
-            ok = bool(np.all(ne >= n_lo_acc) and np.all(ne <= n_hi_acc))
-            return ok, nmin, nmax, viol
-
-        ok_sell, sell_min, sell_max, sell_viol = _accept_stats(p_sell)
-        ok_lbfgs, lbfgs_min, lbfgs_max, lbfgs_viol = _accept_stats(p_lbfgs)
-        if not ok_sell and ok_lbfgs:
-            logger.info(
-                "Sellmeier 3-poles: polish candidate out of band n[%.2f,%.2f] (min=%.6f max=%.6f viol=%.3g); keeping L-BFGS-B (min=%.6f max=%.6f viol=%.3g).",
-                n_lo_acc,
-                n_hi_acc,
-                sell_min,
-                sell_max,
-                sell_viol,
-                lbfgs_min,
-                lbfgs_max,
-                lbfgs_viol,
-            )
-            p_sell = np.asarray(p_lbfgs, dtype=np.float64)
-            ok_sell = ok_lbfgs
-            sell_min, sell_max, sell_viol = lbfgs_min, lbfgs_max, lbfgs_viol
-
-        if not ok_sell:
-            logger.warning(
-                "Sellmeier 3-poles fit out of band but kept for competitiveness: n[%.2f, %.2f] -> min=%.6f max=%.6f viol=%.3g",
-                n_lo_acc,
-                n_hi_acc,
-                sell_min,
-                sell_max,
-                sell_viol,
-            )
-
+        p_sell = _sellmeier_band_choice(p_sell, _p_from_q(q_lbfgs), wl_full_um, mask, band)
         n_out_sell = sellmeier_2poles_const_eval(p_sell, wl_full_um)
         if not np.all(np.isfinite(n_out_sell)):
             raise ValueError("non-finite output")
         n_eval = np.asarray(n_out_sell[mask], dtype=np.float64)
-
         rmse_unweighted = float(np.sqrt(np.mean((n_eval - n_fit) ** 2)))
-
         wrmse = float(np.sqrt(np.mean(((n_eval - n_fit) * w_fit_sell) ** 2)))
+        _log_three_pole_fit(p_sell, n_eval, wrmse, rmse_unweighted, log_l1l2)
 
-        logger.info(
-            "Sellmeier 3-poles fit stats: wrmse=%.6g | rmse=%.6g | n_range_fit=[%.6f, %.6f] | n@edges=[%.6f, %.6f]",
-            wrmse,
-            rmse_unweighted,
-            float(np.min(n_eval)),
-            float(np.max(n_eval)),
-            float(n_eval[0]),
-            float(n_eval[-1]),
-        )
-
-        logger.info(
-            "Sellmeier coefficients accepted: A=%.9g | B1=%.9g | L1=%.9g m | B2=%.9g | L2=%.9g m | B3=%.9g | L3=%.9g m",
-            float(p_sell[0]),
-            float(p_sell[1]),
-            float(p_sell[2]),
-            float(p_sell[3]),
-            float(p_sell[4]),
-            float(p_sell[5]),
-            float(p_sell[6]),
-        )
-
-        if log_l1l2:
-            _ln1 = float(np.log(max(float(p_sell[2]), 1.0e-300)))
-
-            _ln2 = float(np.log(max(float(p_sell[4]), 1.0e-300)))
-
-            _ln3 = float(np.log(max(float(p_sell[6]), 1.0e-300)))
-
-            _lg10 = float(np.log(10.0))
-
-            logger.info(
-                "Sellmeier (reparam. ln L): u1=ln(L1)=%.9g | u2=ln(L2)=%.9g | u3=ln(L3)=%.9g "
-                "| log10(L1)=%.9g | log10(L2)=%.9g | log10(L3)=%.9g",
-                _ln1,
-                _ln2,
-                _ln3,
-                _ln1 / _lg10,
-                _ln2 / _lg10,
-                _ln3 / _lg10,
-            )
-
-        # 3-term standard variant (n2=1+Bi*λ2/(λ2-Ci)) for literature/catalog compatibility.
-        c_hi = max(1.0e-15, (lam_min_um * float(SELLMEIER_3TERM_C_FRAC_MAX)) ** 2)
-        b_bounds = (-200.0, 200.0)
-        c_bounds = (1.0e-15, c_hi)
-        std_bounds = (
-            [b_bounds[0], c_bounds[0], b_bounds[0], c_bounds[0], b_bounds[0], c_bounds[0]],
-            [b_bounds[1], c_bounds[1], b_bounds[1], c_bounds[1], b_bounds[1], c_bounds[1]],
-        )
-
-        def _std_seed_from_2p(p2: np.ndarray) -> np.ndarray:
-            p2 = np.asarray(p2, dtype=np.float64)
-            seed = np.asarray(
-                [
-                    p2[1],
-                    min(c_hi, max(1.0e-15, p2[2] ** 2)),
-                    p2[3],
-                    min(c_hi, max(1.0e-15, p2[4] ** 2)),
-                    p2[5],
-                    min(c_hi, max(1.0e-15, p2[6] ** 2)),
-                ],
-                dtype=np.float64,
-            )
-            return np.clip(seed, std_bounds[0], std_bounds[1])
-
-        def _std_residuals(p_std: np.ndarray) -> np.ndarray:
-            pred = _sellmeier_3term_standard_eval(p_std, wl_fit_um)
-            r = (pred - n_fit) * w_fit_sell * 1000.0
-            return np.asarray(r, dtype=np.float64)
-
-        candidates: list[tuple[str, np.ndarray, np.ndarray, float, dict]] = []
-        candidates.append(
+        candidates: list[tuple] = [
             (
                 "analytic-sellmeier-3poles-A",
                 np.asarray(p_sell, dtype=np.float64),
@@ -967,38 +921,11 @@ def _fit_model_sellmeier3poles(
                 float(wrmse),
                 {"sellmeier_optim_log_l1l2": log_l1l2},
             )
-        )
-
-        try:
-            p0_std = _std_seed_from_2p(p_sell)
-            res_std = least_squares(
-                _std_residuals,
-                p0_std,
-                bounds=std_bounds,
-                loss="linear",
-                max_nfev=max(1200, int(ls_max_nfev)),
-            )
-            p_std = np.asarray(res_std.x, dtype=np.float64)
-            n_out_std = _sellmeier_3term_standard_eval(p_std, wl_full_um)
-            n_std_fit = np.asarray(n_out_std[mask], dtype=np.float64)
-
-            if np.all(np.isfinite(n_std_fit)) and np.all((n_std_fit >= n_lo_acc) & (n_std_fit <= n_hi_acc)):
-                wrmse_std = float(np.sqrt(np.mean(((n_std_fit - n_fit) * w_fit_sell) ** 2)))
-                candidates.append(("analytic-sellmeier-3term-standard", p_std, np.asarray(n_out_std, dtype=np.float64), wrmse_std, {}))
-                rmse_std = float(np.sqrt(np.mean((n_std_fit - n_fit) ** 2)))
-                logger.info("Sellmeier standard 3-term candidate: wrmse=%.6g | rmse=%.6g", wrmse_std, rmse_std)
-        except NUMERICAL_FAULT_EXCEPTIONS:
-            logger.info("Sellmeier standard 3-term: fit unavailable, keeping 3-poles variant.")
-
-        ir = _ir_pole_candidate(wl_fit_um, n_fit, w_fit_sell, wl_full_um, mask, (n_lo_acc, n_hi_acc), ls_max_nfev) if sellmeier_ir_pole else None
-        if ir is not None:
-            candidates.append(ir)
-
-        best_src, best_coeffs, best_curve, _best_wrmse, best_extra = min(
-            candidates,
-            key=lambda t: float(t[3]),
-        )
-
+        ]
+        standard = _standard_three_term_candidate(p_sell, (wl_fit_um, n_fit, w_fit_sell), wl_full_um, mask, band, ls_max_nfev)
+        ir = _ir_pole_candidate(wl_fit_um, n_fit, w_fit_sell, wl_full_um, mask, band, ls_max_nfev) if sellmeier_ir_pole else None
+        candidates += [c for c in (standard, ir) if c is not None]
+        best_src, best_coeffs, best_curve, _best_wrmse, best_extra = min(candidates, key=lambda t: float(t[3]))
         if best_src in _SELECTION_LOG:
             logger.info(_SELECTION_LOG[best_src], float(_best_wrmse))
 

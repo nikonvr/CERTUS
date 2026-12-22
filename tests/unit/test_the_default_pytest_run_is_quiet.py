@@ -57,9 +57,13 @@ def scratch(tmp_path_factory) -> Path:
 
 
 def _run(folder: Path, *options: str) -> str:
-    """pytest under the repository's own configuration, rooted in `folder`; the caller's PYTEST_* variables stay out of it."""
+    """pytest under the repository's own configuration, rooted in `folder`; the caller's PYTEST_* variables stay out of it.
+
+    `--confcutdir`: without it pytest walks down from the root of the drive, lists the temporary folder, and fails when another
+    session deletes its own directory at that moment (`FileNotFoundError: certus_test_prefs_...`, seen on 2026-12-22).
+    """
     environment = {name: value for name, value in os.environ.items() if not name.startswith("PYTEST_")}
-    command = [sys.executable, "-m", "pytest", "-c", str(PYPROJECT), "--rootdir", str(folder), "-p", "no:cacheprovider", *options, str(folder)]
+    command = [sys.executable, "-m", "pytest", "-c", str(PYPROJECT), "--rootdir", str(folder), "--confcutdir", str(folder), "-p", "no:cacheprovider", *options, str(folder)]
     done = subprocess.run(
         command, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=folder, env=environment, timeout=180, check=False
     )

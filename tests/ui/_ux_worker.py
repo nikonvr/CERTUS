@@ -32,8 +32,10 @@ This module makes the two cases distinguishable:
 The retry cannot hide a real defect: a worker that aborts every time still
 fails, and says so with its exit status.
 
-A worker that never ends is killed after ``timeout_s`` and fails at once, without a retry: a hang is not
-transient. Measured 2026-11-15, chantier 19: under a mutation of ``spectral_weights.py``, DESIGN's
+A worker that never ends is killed after ``timeout_s``. If its marker was already there, the measure is whole and
+the hang belongs to the end of the process: the result is returned, with a warning (2026-12-22, one hang of
+600 s in a full pass, on DESIGN, not seen again in 180 runs). Without a marker it fails at once, without a retry:
+such a hang is not transient. Measured 2026-11-15, chantier 19: under a mutation of ``spectral_weights.py``, DESIGN's
 ``win.close()`` raised its modal "Unsaved configuration" box in the worker, and the test suite waited for
 it from 02:40 until a watcher killed the worker at 08:22.
 """
@@ -95,25 +97,41 @@ def run_ux_worker(
                 timeout=timeout_s,
             )
         except subprocess.TimeoutExpired as hung:
-            stderr = hung.stderr.decode("utf-8", "replace") if isinstance(hung.stderr, bytes) else hung.stderr
+            result = _marker_line(_text(hung.stdout), marker)
+            if result is not None:
+                warnings.warn(
+                    f"{context}: worker measured, printed its result, then hung while leaving; killed after {timeout_s:g} s",
+                    stacklevel=2,
+                )
+                return json.loads(result)
             raise AssertionError(
-                f"{context}: worker still running after {timeout_s:g} s, killed (a modal dialog or a deadlock)."
-                f"\n{_stderr_tail(stderr)}"
+                f"{context}: worker still running after {timeout_s:g} s, killed before its result (a modal dialog or a "
+                f"deadlock).\n{_stderr_tail(_text(hung.stderr))}"
             ) from None
-        for line in (proc.stdout or "").splitlines():
-            if line.startswith(marker):
-                if attempt > 1:
-                    warnings.warn(
-                        f"{context}: worker produced no result on attempt "
-                        f"{attempt - 1} ({failed_status}), "
-                        f"succeeded on attempt {attempt}\n{failed_stderr}",
-                        stacklevel=2,
-                    )
-                return json.loads(line[len(marker) :])
+        result = _marker_line(proc.stdout, marker)
+        if result is not None:
+            if attempt > 1:
+                warnings.warn(
+                    f"{context}: worker produced no result on attempt "
+                    f"{attempt - 1} ({failed_status}), "
+                    f"succeeded on attempt {attempt}\n{failed_stderr}",
+                    stacklevel=2,
+                )
+            return json.loads(result)
         failed_status = describe_exit_status(proc.returncode)
         failed_stderr = _stderr_tail(proc.stderr)
 
     raise AssertionError(f"{context}: worker produced no result in {attempts} attempts ({failed_status}).\n{failed_stderr}")
+
+
+def _text(output: bytes | str | None) -> str:
+    """The output of a killed worker, which subprocess hands over undecoded."""
+    return output.decode("utf-8", "replace") if isinstance(output, bytes) else output or ""
+
+
+def _marker_line(stdout: str | None, marker: str) -> str | None:
+    """What follows the marker on its line, or None: the worker has not given its result."""
+    return next((line[len(marker) :] for line in (stdout or "").splitlines() if line.startswith(marker)), None)
 
 
 def _stderr_tail(stderr: str | None) -> str:

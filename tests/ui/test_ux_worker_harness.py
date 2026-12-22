@@ -140,6 +140,19 @@ def test_a_worker_that_never_ends_is_killed_and_fails_without_a_retry(tmp_path):
     assert starts.read_text() == "x", "a hung worker must not be started a second time"
 
 
+def test_a_worker_that_hangs_after_its_result_gives_it_and_says_so(tmp_path):
+    """The measure is whole: the hang is the end of the process, not the window (2026-12-22, DESIGN, 600 s)."""
+    script = _write_worker(
+        tmp_path,
+        "import time\n"
+        f'print("{MARKER}" + \'{{"value": 3}}\', flush=True)\n'
+        "time.sleep(60)\n",
+    )
+
+    with pytest.warns(UserWarning, match="hung while leaving"):
+        assert run_ux_worker([sys.executable, script], MARKER, context="late", timeout_s=3) == {"value": 3}
+
+
 def test_a_healthy_worker_does_not_warn(tmp_path):
     script = _write_worker(
         tmp_path,

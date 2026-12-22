@@ -11,7 +11,7 @@
 
 **Répertoire unique (consigne absolue 👤 2026-11-19)** : travailler **exclusivement** dans le dépôt Drive `certus1111` (`D:\drivfl\...\CERTUS\certus1111`) — jamais de clone ni de déplacement ailleurs (ex. `C:\dev`).
 
-**Dernière validation complète** : le 2026-12-22 sous Windows sur `75d62b5f` (descente unique de DESIGN et minimum local certifié), `validate_parallel.py` : oracle 1 480, unit 6 738, ui 1 813 (dont cinq erreurs de charge, vertes seules en série), reste 325, performance 41, ruff, mypy et contrôles documentaires verts, `VALIDATION=GO` ([journal](../../CERTUS-reports/validation_2026-12-22/validation_75d62b5f.txt)).
+**Dernière validation complète** : le 2026-12-22 sous Windows sur `361d88f1` (DESIGN oblique : recherche mémétique, descente exacte et minimum local certifié), `validate_parallel.py` : oracle 1 481, unit 6 743 (dont une erreur de charge, verte seule en série), ui 1 815, reste 325, performance 41, ruff, mypy et contrôles documentaires verts, `VALIDATION=GO` ([journal](../../CERTUS-reports/validation_2026-12-22/validation_361d88f1.txt)).
 
 En cas d'écart au bit : rejouer sur [cache Numba vierge](../../CERTUS-reports/refactor_corridors_2026-11-11/cache_numba_arbre_neuf.md). **Décisions réservées à 👤** : §5.
 

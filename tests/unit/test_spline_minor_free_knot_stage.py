@@ -3,11 +3,12 @@
 L3-m1: the SOL2/SOL3(z0) check decoded the SOL3 vector with the SOL2 decoder; its warning fired every time.
 L3-m2: after a stop the context objective returns 1e30 and the stage reported RMSE 1e15 with a valid n, k.
 L3-m4: an exception inside L-BFGS-B returned the last iterate with the best value seen at another point.
+
+The stage itself is run for L3-m1 and L3-m2 in test_the_free_knot_stage_runs_from_start_to_result.py.
 """
 
 from __future__ import annotations
 
-import inspect
 import logging
 import threading
 
@@ -15,12 +16,6 @@ import numpy as np
 
 from certus.spline import spline_polish_mixed
 from certus.spline import spline_workers as sw
-
-
-def test_l3_m1_the_check_measures_sol3_with_its_own_decoder() -> None:
-    source = inspect.getsource(sw._run_free_knot_stage)
-    assert "_mse_sol3_z0_sp = float(ctx.spectral_mse(z0v))" in source
-    assert "nk_from_x_pwlnk(\n                z0v," not in source
 
 
 def test_l3_m2_a_stopped_context_still_measures_a_fixed_point() -> None:
@@ -36,11 +31,6 @@ def test_l3_m2_a_stopped_context_still_measures_a_fixed_point() -> None:
     ctx.stop_event.set()
     assert ctx.obj(np.zeros(3)) == 1e30, "the optimiser must still be told to stop"
     assert ctx.spectral_mse(np.zeros(3)) == 0.0004
-
-
-def test_l3_m2_the_stage_evaluates_its_results_without_the_stop_guard() -> None:
-    source = inspect.getsource(sw._run_free_knot_stage)
-    assert "ctx.obj(" not in source
 
 
 def test_l3_m4_an_exception_in_lbfgsb_returns_a_coherent_point(monkeypatch, caplog) -> None:

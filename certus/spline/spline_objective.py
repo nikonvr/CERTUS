@@ -902,7 +902,7 @@ class SplinePWLObjective:
         #  - for K < 4, the top block chooses "pwl" and sets _interp_mat = None, but it
         #    was put back to "smooth": the gradient then took the smooth branch and did
         #    S_mat.T @ ... on None;
-        #  - the string was neither .strip() nor .lower() here, unlike line 859:
+        #  - the string was neither .strip() nor .lower() here, unlike in the pre-cache above:
         #    a value "Smooth " no longer matched the comparison mode == "smooth".
         self._weight_t = float(cfg.weight_t)
         self._weight_r = float(cfg.weight_r)
@@ -1349,8 +1349,8 @@ class SplinePWLObjective:
         # The projection dL_lam/d L_node is properly handled below (S_mat.T in smooth
         # mode, w0/w1 in pwl mode), but the exp(L_lam) factor was ALWAYS calculated
         # from the linear weights w0/w1. In "smooth" mode — the DEFAULT mode as soon
-        # as K >= 4 (cf. line 860) — the forward model interpolates by cubic matrix
-        # (line 245, mat @ v) : the factor was thus evaluated at the wrong place, and the
+        # as K >= 4 (see the pre-cache in __init__) — the forward model interpolates by cubic matrix
+        # (mat @ v) : the factor was thus evaluated at the wrong place, and the
         # bound masks dn_mask/dk_mask were tested on the wrong values.
         if mode == "smooth" and S_mat is not None:
             n_unc = S_mat @ n_n

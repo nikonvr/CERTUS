@@ -54,8 +54,8 @@ def _apply_the_admissibility_rule(candidates, i_layer, params, candidate_wls, re
             continue
         results_thickness.append(entry)
 
-    # Same idiom as the other functions in this module (cf. lines 489, 546, 615,
-    # 810): without a fallback, a params without logger made this elimination silent.
+    # Same idiom as the other functions in this module: without a fallback, a params
+    # without logger made this elimination silent.
     logger = params.get("logger", logging.getLogger("ThinFilm"))
 
     # The admissibility rule of a control lambda applied without leaving

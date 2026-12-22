@@ -136,7 +136,7 @@ def _get_cached_sobol_noise(base_seed: int, noise_idx: int, num_runs: int, num_l
     #
     # `base_seed + noise_idx` makes distinct pairs collide: the consensus
     # generates its seeds by `base_seed + i * stride` with a stride of 1 by default
-    # (certus/utils/certus_strat_context.py:598 and :610), so (seed 42, level 1) and
+    # (certus/utils/certus_strat_context.py), so (seed 42, level 1) and
     # (seed 43, level 0) both gave local_seed = 43 — the SAME noise.
     # The overlap is triangular and massive:
     #     3 seeds x 3 levels =  9 draws ->  5 distincts (44% lost)

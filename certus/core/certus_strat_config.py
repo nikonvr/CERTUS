@@ -89,7 +89,7 @@ from certus.utils.certus_strat_context import PlotCache, ThreadSafeCounter  # no
 # It was previously REASSIGNED here to an empty dictionary, which broke sharing.
 # However certus_strat_consensus, certus_strat_pipeline and certus_strat_robustness import
 # APP_CONTEXT FROM THIS MODULE: they were receiving the empty dictionary, and the fallback
-# `APP_CONTEXT.get("materials_db")` (certus_strat_robustness.py:191 and :235), commented
+# `APP_CONTEXT.get("materials_db")` (certus_strat_robustness.py), commented
 # "Critical for maintaining state if context is empty", was always returning None.
 
 CACHE_SIZE_MATERIAL_INDEX = 10000

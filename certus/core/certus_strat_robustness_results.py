@@ -78,7 +78,7 @@ def _validate_strategy_min_transmission_floor(
             # M_before thus always came from all_wls[0], while T_val is computed at
             # `wl`. The T_min post-check was comparing a partial stack taken at one
             # wavelength with a transmission computed at another.
-            # Shape cache (num_layers, n_wls, 2, 2) — see certus_strat_config.py:436.
+            # Shape cache (num_layers, n_wls, 2, 2) — see certus_strat_config.py.
             M_before = (
                 np.eye(2, dtype=np.complex128)
                 if i == 0

@@ -761,7 +761,7 @@ def _run_single_spline_stage(
 
         # DO NOT re-call make_bounds_and_x0: dynamic attrs have already been
 
-        # consumed by the 1st call (line 2514). bounds_full, x0, sigma_knots
+        # consumed by the 1st call. bounds_full, x0, sigma_knots
 
         # already contain the correct manual values.
 

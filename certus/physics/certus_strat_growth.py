@@ -824,7 +824,7 @@ def _read_poem_anchors(
 #   SILENT fallback on vertex (disc < 0)     :  6.68 %   <- 30 times more
 #
 # These 6.68% came out of _solve_quadratic_target through its
-# `discriminant < 0` branch (certus_strat_math.py:207), which returns the
+# `discriminant < 0` branch (certus_strat_math.py), which returns the
 # vertex of the parabola without reporting anything: median error 5.2 nm,
 # maximum 29 nm, where 0.05 nm is already worth less than an atom. The
 # verified rate did NOT depend on probe_offset (6.63% at 0.5 nm, 6.88% at

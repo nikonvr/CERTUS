@@ -770,7 +770,7 @@ def get_precision_config() -> bool:
     # not vectorize complex64 better than complex128 on this loop, and conversions
     # cost more than they bring.
     #
-    # These two functions feed 20 call sites, including certus_opt_tmm.py:507 and
+    # These two functions feed 20 call sites, including certus_opt_tmm.py and
     # design workers. An error of 2.7e-08 on R remains below spectrophotometer
     # noise, but is disastrous for finite difference gradients: with step h = 1e-6,
     # it translates to ~3% error on the derivative.

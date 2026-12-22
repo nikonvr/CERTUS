@@ -470,7 +470,7 @@ def calculate_reflection_infinite_substrate_single(
     # (see compute_TMM_generic, I_VAL = +1j). Exact at k = 0, it drifted up to
     # 82 reflectance points whenever k > 0 — measured against tests/oracle/tmm_reference.py.
     # LIVE PATH: feeds n,k fitting in CERTUS_INDEX and its finite difference gradients
-    # (certus/core/certus_index_objectives.py:222-231).
+    # (certus/core/certus_index_objectives.py).
     #
     # n_film_imag comes in as POSITIVE k; internal convention is n = n - ik.
     thicknesses = np.empty(1, dtype=np.float64)

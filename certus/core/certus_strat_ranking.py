@@ -957,7 +957,7 @@ def _resolve_monitoring_wavelength_grid(
 
     `_resolve_available_wavelengths` returns the KEYS of `clues_at_wl`. But this
     dictionary is built on the UNION of two unrelated grids
-    (`_prepare_precompute_wavelength_grid`, certus_strat_config.py:287):
+    (`_prepare_precompute_wavelength_grid`, certus_strat_config.py):
 
         SCANNING grid   scan_wl_min..scan_wl_max at scan_wl_step step  (2 nm)
         DISPLAY grid    wl_range[0]..wl_range[1] at wl_step step       (1 nm)
@@ -987,7 +987,7 @@ def _resolve_monitoring_wavelength_grid(
 
     # Only keep what we really have the indices for: `clues_at_wl` may
     # have been built on a step widened by the cache limit
-    # (certus_strat_config.py:272). A matching at 1e-6 is useless here — the
+    # (certus_strat_config.py). A matching at 1e-6 is useless here — the
     # scanning grid IS an exact subset of `all_wls`.
     keys = None
     if hasattr(clues_at_wl, "keys"):

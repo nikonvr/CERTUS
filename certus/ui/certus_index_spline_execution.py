@@ -410,7 +410,7 @@ class _CorridorExportMixin(_IndexSplineHost):
         start_dir = get_certus_last_dir()
         # ⚠️ The local import of `Path` was REMOVED, and it was not cosmetic.
         #
-        # `Path` is already imported at the module level (line 11). A `from pathlib import
+        # `Path` is already imported at the module level. A `from pathlib import
         # Path` in the body of this function made it a LOCAL variable across its entire
         # scope — including at the line below, which executes BEFORE the assignment.
         # Consequence: `UnboundLocalError` as soon as `get_certus_last_dir()` returned a

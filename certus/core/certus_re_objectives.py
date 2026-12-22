@@ -536,9 +536,9 @@ def _global_evaluate_oblique_physics(
 
             # LOCAL buffers, not the shared fields from REMseContext.
             #
-            # The context is created ONLY ONCE per run (line 135) then captured by
+            # The context is created ONLY ONCE per run then captured by
             # closure; the 11 finite difference threads of phase 4
-            # (certus/workers/certus_re_workers_math.py:96, joblib.Parallel backend
+            # (certus/workers/certus_re_workers_math.py, joblib.Parallel backend
             # 'threading', n_jobs = 2*RE_SPLINE_N_KNOTS+1 = 11) were therefore ALL reusing
             # the same arrays. Race reproduced: one thread writes its band, another
             # enters and does its fill(0.0) which erases it, the first re-reads a half-null
@@ -546,9 +546,9 @@ def _global_evaluate_oblique_physics(
             # wrong, without any exception or log. Consequence: search direction
             # wrong in phase 4, degraded and unreproducible optimum.
             #
-            # wls_all.size is the right dimensioning: bucket['idx_union'] (line 79)
+            # wls_all.size is the right dimensioning: bucket['idx_union']
             # indexes the only union pos_all_union, so idx < pos_all.size == wls_all.size
-            # - this is already the hypothesis of the non-phase-4 branch (line 572).
+            # - this is already the hypothesis of the non-phase-4 branch.
             _n_union = int(wls_all.size)
             _n_vars = int(ctx.n_layers_count)
             yR_all = np.zeros(_n_union, dtype=np.float64)

@@ -298,7 +298,7 @@ def _prepare_robustness_inputs(
     if expand_variants:
         # 🔑 `opti_results` already carries these -- `_prepare_robustness_nominal_optics`
         # reads `clues_at_wl` from it a few lines above in this same module, and the
-        # pipeline (`certus_strat_pipeline.py:105-106`) fills the other two. Nothing new
+        # pipeline (`certus_strat_pipeline.py`) fills the other two. Nothing new
         # is computed here; this only makes them reach the one function that needs them
         # to place Rate candidates by SWING instead of by block boundary alone.
         all_strategies = _expand_with_rate_variants(

@@ -68,14 +68,14 @@ __all__ = [
     # Pro UX Design System components
     # SkeletonLoaderWidget removed from __all__: it is NOT an export of this module at
     # runtime. It comes from certus_ui_widgets_utils, which itself imports from
-    # certus_ui_utils (line 86) — hence a cycle, broken here by an import placed under
+    # certus_ui_utils — hence a cycle, broken here by an import placed under
     # `if TYPE_CHECKING`. The name is therefore only used as a return annotation, in
-    # quotes (install_skeleton_loader, line 1219).
+    # quotes (install_skeleton_loader).
     # Declaring it in __all__ caused an AttributeError for any `import *` on this
     # module. ruff does not report it: a TYPE_CHECKING import binds the name in
     # its static analysis. Only a runtime check reveals it.
     # Consumers must import it from certus_ui_widgets_utils, which is what
-    # certus_ui.py:274 already does.
+    # certus_ui.py already does.
     "install_skeleton_loader",
     "install_standard_shortcuts",
     "install_unique_shortcut",

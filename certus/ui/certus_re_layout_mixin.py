@@ -841,7 +841,7 @@ class CertusRELayoutMixin(CertusREPlotsMixin):
         # Table with adaptive columns by mode
 
         self.target_table = ExcelTableWidget()
-        # Every cell here is a widget (certus_re_table_mixin.py:474-578: checkbox,
+        # Every cell here is a widget (certus_re_table_mixin.py: checkbox,
         # combos, spinboxes). Qt does not move cell widgets when sorting, so a
         # sort would pair one target's widgets with another target's data.
         self.target_table.certus_lock_row_order()

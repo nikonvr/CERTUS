@@ -15,13 +15,10 @@
     "certus/physics/gradient_oblique.py::_make_oblique_rt_and_grads_kernel.<locals>.kernel": 406,
     "certus/spline/certus_corridor_exploration.py::_corridor_profile_walk_side": 361,
     "certus/spline/certus_corridor_exploration.py::compute_regular_grid_rmse_profile": 419,
-    "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 445,
     "certus/spline/spline_pipeline_mesh_insert.py::insert_manual_sigma_nodes": 480,
     "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446
   },
-  "fonctions_complexes": {
-    "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83
-  },
+  "fonctions_complexes": {},
   "fonctions_non_annotees": [],
   "fichiers_longs": {
     "certus/physics/certus_strat_growth.py": 1785,

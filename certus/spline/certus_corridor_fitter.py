@@ -10,11 +10,13 @@ from certus.spline.certus_corridor_config import (
     clip_to_bounds,
     x_slice_n_to_physical_nodes,
 )
-from certus.spline.certus_corridor_utils import _robust_sigma_from_mad
+from certus.spline.certus_corridor_utils import _chi2_masked_constant_sigma, _robust_sigma_from_mad
 from certus.spline.spline_objective import (
     SplinePWLObjective,
+    build_spline_objective_masked_grid,
     nk_from_x_pwlnk,
     spectral_mse_rmse_masked_from_nk,
+    spline_pwl_analytic_grad_supported,
 )
 
 log = logging.getLogger('CERTUS')
@@ -195,6 +197,123 @@ def _chi2_gradient(
     return gradient
 
 
+class _NodesObjective:
+    """What the refit at fixed d minimises over the nodes, with its derivative: the mean square error, or chi2 in
+    likelihood ratio mode. Both add the penalty on the curvature of ln k, except with a pure spectral objective.
+    """
+
+    def __init__(
+        self,
+        cfg: SplineOptConfig,
+        sk: np.ndarray,
+        d_nm: float,
+        obj_stage: SplinePWLObjective,
+        *,
+        use_lr: bool,
+        sig_t: float,
+        sig_r: float,
+        sigma_t_f: np.ndarray | None,
+        sigma_r_f: np.ndarray | None,
+        masked_grid: tuple | None,
+    ) -> None:
+        self.cfg, self.sk, self.d_nm, self.obj_stage, self.use_lr = cfg, sk, float(d_nm), obj_stage, use_lr
+        self.lam_full = np.asarray(cfg.lam_nm, dtype=np.float64).ravel()
+        pure = bool(getattr(cfg, "spline_pure_spectral_objective", False))
+        self.reg_w = 0.0 if pure else float(max(getattr(cfg, "lnk_spline_reg_weight", 0.0) or 0.0, 0.0))
+        self.sig_t, self.sig_r, self.sigma_t_f, self.sigma_r_f = float(sig_t), float(sig_r), sigma_t_f, sigma_r_f
+        # The grid is built once, not at each evaluation.
+        self._masked_grid = build_spline_objective_masked_grid(cfg) if use_lr and masked_grid is None else masked_grid
+        self._chi2_gradient_x: Callable[[np.ndarray], np.ndarray | None] | None = None
+        self.last_nk: tuple[np.ndarray, np.ndarray] | None = None  # n and k of the last chi2, read again after the refit
+
+    def pack(self, x_nodes: np.ndarray) -> np.ndarray:
+        """x of the whole fit, [d, n_slice..., L_slice...], from the nodes alone."""
+        return np.concatenate((np.asarray([self.d_nm], dtype=np.float64), x_nodes))
+
+    def nk(self, x_nodes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """n and k on the whole wavelength grid of the file."""
+        n_lam, k_lam = nk_from_x_pwlnk(
+            self.pack(x_nodes),
+            self.lam_full,
+            self.sk,
+            self.cfg.k_clip_lo,
+            self.cfg.k_clip_hi,
+            sig_pre=None,
+            n_mono_band_nm=self.cfg.n_mono_band_nm,
+            profile_interp=str(self.cfg.nk_profile_interp or "smooth"),
+        )
+        return np.asarray(n_lam, dtype=np.float64).ravel(), np.asarray(k_lam, dtype=np.float64).ravel()
+
+    def _curvature(self, x_nodes: np.ndarray) -> np.ndarray:
+        """Second difference of the ln k nodes; empty when there is nothing to penalise."""
+        L_nodes = np.asarray(x_nodes, dtype=np.float64).ravel()[int(self.sk.size) :]
+        return np.diff(L_nodes, n=2) if self.reg_w > 0.0 and L_nodes.size >= 3 else np.empty(0, dtype=np.float64)
+
+    def __call__(self, x_nodes: np.ndarray) -> float:
+        value = self._chi2(x_nodes) if self.use_lr else float(self.obj_stage(self.pack(x_nodes)))
+        if not np.isfinite(value):
+            return 1e30
+        d2 = self._curvature(x_nodes)
+        return float(value + self.reg_w * float(np.mean(d2 * d2))) if d2.size else float(value)
+
+    def _chi2(self, x_nodes: np.ndarray) -> float:
+        if self._masked_grid is None:
+            return float("nan")
+        self.last_nk = self.nk(x_nodes)
+        return _chi2_masked_constant_sigma(
+            self.cfg,
+            sigma_t=self.sig_t,
+            sigma_r=self.sig_r,
+            n_lam_full=self.last_nk[0],
+            k_lam_full=self.last_nk[1],
+            d_nm=self.d_nm,
+            sigma_t_f=self.sigma_t_f,
+            sigma_r_f=self.sigma_r_f,
+            masked_grid=self._masked_grid,
+        )
+
+    def _gradient_x(self) -> Callable[[np.ndarray], np.ndarray | None]:
+        """The derivative of the objective in use, with respect to x.
+
+        Until 2026-12-22 the likelihood ratio mode received the one of the mean square error, about 1e5 times too small: the
+        refit stopped at once, with a chi2 several times too large.
+        """
+        if not self.use_lr:
+            return self.obj_stage.analytic_gradient
+        if self._chi2_gradient_x is None:
+            self._chi2_gradient_x = _chi2_gradient(self.cfg, self.sk, self.sig_t, self.sig_r, self.sigma_t_f, self.sigma_r_f)
+        return self._chi2_gradient_x
+
+    def gradient(self, x_nodes: np.ndarray) -> np.ndarray | None:
+        """Derivative of the call with respect to the nodes; None when it has no analytic form."""
+        if not spline_pwl_analytic_grad_supported(self.cfg):
+            return None
+        g_full = self._gradient_x()(self.pack(x_nodes))
+        if g_full is None:
+            return None
+        gn = np.asarray(g_full[1:], dtype=np.float64).ravel().copy()
+        d2 = self._curvature(x_nodes)
+        if d2.size:
+            fac = (self.reg_w * 2.0 / float(d2.size)) * d2
+            # Stencil: gn[k+j] += fac[j], gn[k+j+1] -= 2*fac[j], gn[k+j+2] += fac[j]
+            first = int(self.sk.size) + np.arange(d2.size)
+            np.add.at(gn, first, fac)
+            np.add.at(gn, first + 1, -2.0 * fac)
+            np.add.at(gn, first + 2, fac)
+        return gn
+
+    def value_and_gradient(self, x_nodes: np.ndarray) -> tuple[float, np.ndarray]:
+        """Both in one pass; only for the mean square error without penalty on ln k."""
+        cost, grad_full = self.obj_stage.cost_and_grad(self.pack(x_nodes))
+        return cost, np.asarray(grad_full[1:], dtype=np.float64).ravel().copy()
+
+
+def _spectral_mse_rmse(cfg: SplineOptConfig, lam_full: np.ndarray, n_lam: np.ndarray, k_lam: np.ndarray, d_nm: float) -> tuple[float, float]:
+    """Spectral MSE and RMSE of n and k, NaN when they are not finite."""
+    mse, rmse = spectral_mse_rmse_masked_from_nk(cfg, {}, lam_full, n_lam, k_lam, d_nm)
+    return float(mse) if np.isfinite(float(mse)) else float("nan"), float(rmse) if np.isfinite(float(rmse)) else float("nan")
+
+
 def _fit_nodes_at_fixed_d(
     cfg: SplineOptConfig,
     sigma_knots: np.ndarray,
@@ -255,313 +374,56 @@ def _fit_nodes_at_fixed_d(
 
     obj_stage = obj_stage_cache if obj_stage_cache is not None else SplinePWLObjective(cfg, sk)
 
-    # Build full x vector for obj(x): x = [d, n_slice..., L_slice...]
-
-    def _pack(x_nodes: np.ndarray) -> np.ndarray:
-
-        return np.concatenate((np.asarray([float(d_target_nm)], dtype=np.float64), x_nodes))
-
     x0 = clip_to_bounds(x0, b[:, 0], b[:, 1])
 
-    # P0.1 FIX: Pre-compute masked grid for chi² if use_lr (avoid recomputing on each eval)
-    _masked_grid_cache = masked_grid_cache
-    if use_lr and _masked_grid_cache is None:
-        from certus.spline.spline_objective import build_spline_objective_masked_grid
+    objective = _NodesObjective(
+        cfg, sk, d_target_nm, obj_stage, use_lr=use_lr, sig_t=sig_t, sig_r=sig_r, sigma_t_f=sigma_t_f, sigma_r_f=sigma_r_f, masked_grid=masked_grid_cache
+    )
 
-        _masked_grid_cache = build_spline_objective_masked_grid(cfg)
-
-    def _mse_nodes(x_nodes: np.ndarray) -> float:
-
-        x_full = _pack(x_nodes)
-
-        mse0 = float(obj_stage(x_full))
-
-        if not np.isfinite(mse0):
-            return 1e30
-
-        if bool(getattr(cfg, "spline_pure_spectral_objective", False)):
-            return float(mse0)
-
-        # ln(k) regularization consistent with legacy free-knot B (spline_workers._run_free_knot_stage):
-
-        # penalty on discrete curvature d2(L) at sigma knots.
-
-        reg_w = float(max(getattr(cfg, "lnk_spline_reg_weight", 0.0) or 0.0, 0.0))
-
-        if reg_w > 0.0:
-            k_loc = int(sk.size)
-
-            L_nodes = np.asarray(x_nodes, dtype=np.float64).ravel()[k_loc:]
-
-            if L_nodes.size >= 3:
-                d2 = np.diff(L_nodes, n=2)
-
-                mse0 = float(mse0) + reg_w * float(np.mean(d2 * d2))
-
-        return float(mse0)
-
-    # B7 FIX: cache last nk result from _chi2_nodes to avoid redundant recomputation.
-    _chi2_nk_cache: dict[str, Any] = {}
-
-    # P0.1 FIX: chi² objective for LR mode (optimizer matches boundary test)
-    def _chi2_nodes(x_nodes: np.ndarray) -> float:
-        """Compute chi² on masked grid for LR mode optimization."""
-        if _masked_grid_cache is None:
-            return 1e30
-        lam_f, _sig_f, n_sub_f, w, _inv_npix, t_exp_f, r_exp_f = _masked_grid_cache
-        lam_full = np.asarray(cfg.lam_nm, dtype=np.float64).ravel()
-        x_full = _pack(x_nodes)
-        n_lam, k_lam = nk_from_x_pwlnk(
-            x_full,
-            lam_full,
-            sk,
-            cfg.k_clip_lo,
-            cfg.k_clip_hi,
-            sig_pre=None,
-            n_mono_band_nm=cfg.n_mono_band_nm,
-            profile_interp=str(cfg.nk_profile_interp or "smooth"),
-        )
-        n_f = np.interp(lam_f, lam_full, np.asarray(n_lam, dtype=np.float64).ravel())
-        k_f = np.interp(lam_f, lam_full, np.asarray(k_lam, dtype=np.float64).ravel())
-        # B7 FIX: cache the last nk for post-minimize reuse
-        _chi2_nk_cache["n_lam"] = np.asarray(n_lam, dtype=np.float64).ravel()
-        _chi2_nk_cache["k_lam"] = np.asarray(k_lam, dtype=np.float64).ravel()
-
-        from certus.spline.certus_index_spline_core import _reflectance_absolute_backside_from_nk
-        from certus.spline.spline_objective import DataType
-        from certus.utils.certus_index_utils import (
-            _ratio_theoretical_from_nk,
-            _reflectance_ratio_theoretical_from_nk,
-            _transmittance_absolute_from_nk,
-        )
-
-        chi = 0.0
-        d_nm = float(d_target_nm)
-        if cfg.data_type in (DataType.TRANSMISSION, DataType.BOTH) and t_exp_f is not None and float(cfg.weight_t) > 0:
-            if cfg.t_is_ratio:
-                t_th = _ratio_theoretical_from_nk(lam_f, n_f, k_f, d_nm, n_sub_f)
-            else:
-                t_th = _transmittance_absolute_from_nk(lam_f, n_f, k_f, d_nm, n_sub_f)
-            e = np.asarray(t_exp_f, dtype=np.float64) - t_th
-            if sigma_t_f is not None:
-                st = np.asarray(sigma_t_f, dtype=np.float64).ravel()
-                if st.size != e.size:
-                    return 1e30  # as in _chi2_masked_constant_sigma: no chi2 without this channel
-                chi += float(cfg.weight_t) * float(np.dot(w, (e / st) ** 2))
-            else:
-                chi += float(cfg.weight_t) * float(np.dot(w, (e / float(sig_t)) ** 2))
-        if cfg.data_type in (DataType.REFLECTION, DataType.BOTH) and r_exp_f is not None and float(cfg.weight_r) > 0:
-            if cfg.t_is_ratio:
-                r_th = _reflectance_ratio_theoretical_from_nk(lam_f, n_f, k_f, d_nm, n_sub_f)
-            else:
-                r_th = _reflectance_absolute_backside_from_nk(lam_f, n_f, k_f, d_nm, n_sub_f)
-            e = np.asarray(r_exp_f, dtype=np.float64) - r_th
-            if sigma_r_f is not None:
-                sr = np.asarray(sigma_r_f, dtype=np.float64).ravel()
-                if sr.size != e.size:
-                    return 1e30
-                chi += float(cfg.weight_r) * float(np.dot(w, (e / sr) ** 2))
-            else:
-                chi += float(cfg.weight_r) * float(np.dot(w, (e / float(sig_r)) ** 2))
-
-        # Add regularization if not pure spectral
-        if not bool(getattr(cfg, "spline_pure_spectral_objective", False)):
-            reg_w = float(max(getattr(cfg, "lnk_spline_reg_weight", 0.0) or 0.0, 0.0))
-            if reg_w > 0.0:
-                k_loc = int(sk.size)
-                L_nodes = np.asarray(x_nodes, dtype=np.float64).ravel()[k_loc:]
-                if L_nodes.size >= 3:
-                    d2 = np.diff(L_nodes, n=2)
-                    chi += reg_w * float(np.mean(d2 * d2))
-
-        return float(chi) if np.isfinite(chi) else 1e30
-
-    # Select objective based on mode
-    _obj_nodes = _chi2_nodes if use_lr else _mse_nodes
-
-    m0 = float(_obj_nodes(x0))
+    m0 = float(objective(x0))
 
     if not np.isfinite(m0) or m0 >= 1e29:
         return None
 
-    lam_full = np.asarray(cfg.lam_nm, dtype=np.float64).ravel()
+    lam_full = objective.lam_full
 
-    # Lazy seed RMSE evaluation: compute only when seed-gate triggers (refit worse than seed).
-    # In the common case where the refit is better, this avoids a redundant nk_from_x_pwlnk +
-    # spectral_mse_rmse_masked_from_nk call (~15-20% savings per corridor refit).
-    _seed_cache: dict[str, Any] = {}
-
-    def _eval_seed_rmse() -> tuple[float, np.ndarray, np.ndarray, float]:
-        if "done" not in _seed_cache:
-            x_full_seed = _pack(x0)
-            n_s, k_s = nk_from_x_pwlnk(
-                x_full_seed,
-                lam_full,
-                sk,
-                cfg.k_clip_lo,
-                cfg.k_clip_hi,
-                sig_pre=None,
-                n_mono_band_nm=cfg.n_mono_band_nm,
-                profile_interp=str(cfg.nk_profile_interp or "smooth"),
-            )
-            mse_s, rmse_s = spectral_mse_rmse_masked_from_nk(
-                cfg,
-                {},
-                lam_full,
-                np.asarray(n_s, dtype=np.float64).ravel(),
-                np.asarray(k_s, dtype=np.float64).ravel(),
-                float(d_target_nm),
-            )
-            _seed_cache.update(
-                done=True,
-                n_lam=np.asarray(n_s, dtype=np.float64).ravel(),
-                k_lam=np.asarray(k_s, dtype=np.float64).ravel(),
-                mse=float(mse_s) if np.isfinite(float(mse_s)) else float("nan"),
-                rmse=float(rmse_s) if np.isfinite(float(rmse_s)) else float("nan"),
-            )
-        return _seed_cache["rmse"], _seed_cache["n_lam"], _seed_cache["k_lam"], _seed_cache["mse"]
-
-    from certus.spline.spline_objective import spline_pwl_analytic_grad_supported
-
-    # The derivative is the one of the objective in use. Until 2026-12-22 the likelihood ratio mode received the one of the
-    # mean square error, about 1e5 times too small: the refit stopped at once, with a chi2 several times too large.
-    _grad_full = _chi2_gradient(cfg, sk, sig_t, sig_r, sigma_t_f, sigma_r_f) if use_lr else obj_stage.analytic_gradient
-
-    def _jac_nodes(x_nodes: np.ndarray) -> np.ndarray | None:
-
-        if not spline_pwl_analytic_grad_supported(cfg):
-            return None
-
-        x_full = _pack(x_nodes)
-
-        g_full = _grad_full(x_full)
-
-        if g_full is None:
-            return None
-
-        gn = np.asarray(g_full[1:], dtype=np.float64).ravel().copy()
-
-        if bool(getattr(cfg, "spline_pure_spectral_objective", False)):
-            return gn
-
-        reg_w = float(max(getattr(cfg, "lnk_spline_reg_weight", 0.0) or 0.0, 0.0))
-
-        if reg_w > 0.0:
-            k_loc = int(sk.size)
-
-            L_nodes = np.asarray(x_nodes, dtype=np.float64).ravel()[k_loc:]
-
-            if L_nodes.size >= 3:
-                d2 = np.diff(L_nodes, n=2)
-
-                m = int(d2.size)
-
-                if m > 0:
-                    fac = (reg_w * 2.0 / float(m)) * d2  # shape (m,)
-                    # Stencil: gn[k+j] += fac[j], gn[k+j+1] -= 2*fac[j], gn[k+j+2] += fac[j]
-                    idx_base = k_loc + np.arange(m)
-                    np.add.at(gn, idx_base, fac)
-                    np.add.at(gn, idx_base + 1, -2.0 * fac)
-                    np.add.at(gn, idx_base + 2, fac)
-
-        return gn
-
-    _jac_n = None
-
-    _use_fused = False
-
-    if spline_pwl_analytic_grad_supported(cfg):
-        _tj = _jac_nodes(x0)
-
-        if _tj is not None and np.all(np.isfinite(_tj)):
-            _jac_n = _jac_nodes
-
-            # Fused mode: when _obj_nodes == _mse_nodes (alpha mode) and no
-            # lnk regularization, obj_stage.cost_and_grad gives (f, g) in one
-            # call, avoiding duplicate nk/T/R evaluations.
-            _has_reg = (
-                not bool(getattr(cfg, "spline_pure_spectral_objective", False))
-                and float(max(getattr(cfg, "lnk_spline_reg_weight", 0.0) or 0.0, 0.0)) > 0.0
-            )
-            if not use_lr and not _has_reg:
-                _use_fused = True
+    fun: Callable[[np.ndarray], Any] = objective
+    jac: Any = objective.gradient
+    g0 = objective.gradient(x0)
+    if g0 is None or not np.all(np.isfinite(g0)):
+        jac = None
+    elif not use_lr and objective.reg_w <= 0.0:
+        fun, jac = objective.value_and_gradient, True  # one evaluation of n, k, T and R instead of two
 
     bds = bds_cache if bds_cache is not None else [(float(b[i, 0]), float(b[i, 1])) for i in range(int(b.shape[0]))]
 
-    if _use_fused:
-
-        def _fused_nodes(x_nodes) -> tuple:
-            x_full = _pack(x_nodes)
-            cost, grad_full = obj_stage.cost_and_grad(x_full)
-            return cost, np.asarray(grad_full[1:], dtype=np.float64).ravel().copy()
-
-        res = minimize(
-            _fused_nodes,
-            x0,
-            method="L-BFGS-B",
-            jac=True,
-            bounds=bds,
-            options={"maxfun": int(max(300, maxfun)), "ftol": 1e-11, "gtol": 1e-8},
-        )
-    else:
-        res = minimize(
-            _obj_nodes,
-            x0,
-            method="L-BFGS-B",
-            jac=_jac_n,
-            bounds=bds,
-            options={"maxfun": int(max(300, maxfun)), "ftol": 1e-11, "gtol": 1e-8},
-        )
+    options: dict[str, Any] = {"maxfun": int(max(300, maxfun)), "ftol": 1e-11, "gtol": 1e-8}
+    if use_lr:
+        # Chi2 lies in a long flat valley. With the default memory of 10 steps the descent needed about 8 500 evaluations to
+        # cross it on TSIO2-1700-1, far beyond its budget; with 50 it needs about 600 for the same chi2 (2026-12-22).
+        options["maxcor"] = 50
+    res = minimize(fun, x0, method="L-BFGS-B", jac=jac, bounds=bds, options=options)
 
     x_best = np.asarray(getattr(res, "x", x0), dtype=np.float64).ravel()
 
     x_best = clip_to_bounds(x_best, b[:, 0], b[:, 1])
 
-    m_best_obj = float(_obj_nodes(x_best))  # P0.1 FIX: Consistent with minimize objective
+    m_best_obj = float(objective(x_best))  # P0.1 FIX: Consistent with minimize objective
 
     if not np.isfinite(m_best_obj) or m_best_obj >= 1e29:
         return None
 
-    # Rebuild n(lambda), k(lambda) on masked / full grid via nk_from_x_pwlnk.
-    # B7 FIX: reuse cached nk from the last _chi2_nodes/_mse_nodes call if available,
-    # avoiding a redundant ~5ms nk_from_x_pwlnk + physics rebuild.
-    x_full_best = np.concatenate((np.asarray([float(d_target_nm)], dtype=np.float64), x_best))
+    # The chi2 of x_best, just above, has already computed its n and k.
+    n_lam, k_lam = objective.last_nk if objective.last_nk is not None else objective.nk(x_best)
 
-    if use_lr and "n_lam" in _chi2_nk_cache:
-        n_lam = _chi2_nk_cache["n_lam"]
-        k_lam = _chi2_nk_cache["k_lam"]
-    else:
-        n_lam, k_lam = nk_from_x_pwlnk(
-            x_full_best,
-            lam_full,
-            sk,
-            cfg.k_clip_lo,
-            cfg.k_clip_hi,
-            sig_pre=None,
-            n_mono_band_nm=cfg.n_mono_band_nm,
-            profile_interp=str(cfg.nk_profile_interp or "smooth"),
-        )
-
-    mse_spec, rmse_spec = spectral_mse_rmse_masked_from_nk(
-        cfg,
-        {},
-        lam_full,
-        np.asarray(n_lam, dtype=np.float64).ravel(),
-        np.asarray(k_lam, dtype=np.float64).ravel(),
-        float(d_target_nm),
-    )
-
-    mse_spec_f = float(mse_spec) if np.isfinite(float(mse_spec)) else float("nan")
-    rmse = float(rmse_spec) if np.isfinite(float(rmse_spec)) else float("nan")
-    # Guarantee a finite RMSE per requested Δd grid point whenever the objective is finite.
+    mse_spec, rmse = _spectral_mse_rmse(cfg, lam_full, n_lam, k_lam, float(d_target_nm))
+    # Guarantee a finite RMSE per requested d grid point whenever the objective is finite.
     # Some corner cases can yield NaN from the external spectral recomputation even though the
     # internal masked objective returns a valid MSE (pure_spectral mode).
     if not np.isfinite(rmse):
-        m_obj = float(m_best_obj) if np.isfinite(float(m_best_obj)) else float("nan")
-        if np.isfinite(m_obj) and m_obj < 1e29:
-            rmse = float(np.sqrt(max(m_obj, 0.0)))
-            if not np.isfinite(mse_spec_f):
-                mse_spec_f = float(m_obj)
+        rmse = float(np.sqrt(max(m_best_obj, 0.0)))
+        if not np.isfinite(mse_spec):
+            mse_spec = float(m_best_obj)
 
     rmse_refit_attempt = float(rmse)
 
@@ -569,41 +431,24 @@ def _fit_nodes_at_fixed_d(
     # The composite objective (m0, m_best_obj) includes regularization penalty (reg_w)
     # which can bias the decision: a refit with better spectral RMSE but worse
     # regularization penalty would be incorrectly rejected, narrowing the corridor.
-    # We lazily evaluate the seed RMSE only when the gate might trigger.
     keep_seed = False
     keep_seed_tol = float("nan")  # reported as such when the gate is off: no tolerance was applied
-    if bool(keep_nominal_seed_if_refit_worse) and np.isfinite(rmse):
-        rmse_seed_for_gate, _, _, _ = _eval_seed_rmse()
-        keep_seed_tol = max(
-            float(seed_keep_tol_abs),
-            float(seed_keep_tol_rel) * max(float(rmse_seed_for_gate), 1e-12),
-        )
-        keep_seed = bool(np.isfinite(rmse_seed_for_gate) and rmse > rmse_seed_for_gate + keep_seed_tol)
+    if bool(keep_nominal_seed_if_refit_worse):
+        n_seed, k_seed = objective.nk(x0)
+        mse_seed, rmse_seed = _spectral_mse_rmse(cfg, lam_full, n_seed, k_seed, float(d_target_nm))
+        keep_seed_tol = max(float(seed_keep_tol_abs), float(seed_keep_tol_rel) * max(rmse_seed, 1e-12))
+        keep_seed = bool(np.isfinite(rmse_seed) and rmse > rmse_seed + keep_seed_tol)
 
-    if keep_seed:
-        # Lazy eval: only now do we compute the seed spectral RMSE.
-        rmse_seed, n_lam_seed, k_lam_seed, mse_seed_spec = _eval_seed_rmse()
-
-        log.info(
-            "Corridor fixed-d refit d=%.5g nm: kept nominal seed (spectral RMSE refit=%.5g > seed=%.5g + tol=%.5g).",
-            float(d_target_nm),
-            float(rmse_refit_attempt),
-            float(rmse_seed),
-            float(keep_seed_tol),
-        )
-
-        x_best = x0.copy()
-
-        m_best_obj = float(m0)
-
-        n_lam = np.asarray(n_lam_seed, dtype=np.float64).ravel()
-
-        k_lam = np.asarray(k_lam_seed, dtype=np.float64).ravel()
-
-        mse_spec = float(mse_seed_spec) if np.isfinite(float(mse_seed_spec)) else float("nan")
-        mse_spec_f = float(mse_spec) if np.isfinite(float(mse_spec)) else float("nan")
-
-        rmse = rmse_seed
+        if keep_seed:
+            log.info(
+                "Corridor fixed-d refit d=%.5g nm: kept nominal seed (spectral RMSE refit=%.5g > seed=%.5g + tol=%.5g).",
+                float(d_target_nm),
+                rmse_refit_attempt,
+                rmse_seed,
+                keep_seed_tol,
+            )
+            x_best, m_best_obj = x0.copy(), m0
+            n_lam, k_lam, mse_spec, rmse = n_seed, k_seed, mse_seed, rmse_seed
 
     # For reporting: physical n_nodes (useful for export) when n_mono is active.
 
@@ -628,12 +473,12 @@ def _fit_nodes_at_fixed_d(
         "nit": int(getattr(res, "nit", 0) or 0),
         "nfev": int(getattr(res, "nfev", 0) or 0),
         "d_nm": float(d_target_nm),
-        "mse": float(mse_spec_f) if np.isfinite(float(mse_spec_f)) else float("nan"),
+        "mse": mse_spec,
         "mse_objective": float(m_best_obj),
         "rmse": rmse,
-        "rmse_seed_before_refit": float(_eval_seed_rmse()[0]) if keep_seed else None,
+        "rmse_seed_before_refit": rmse if keep_seed else None,
         "seed_kept_over_refit": bool(keep_seed),
-        "seed_keep_tolerance": float(keep_seed_tol),
+        "seed_keep_tolerance": keep_seed_tol,
         "seed_keep_rule": (
             "spectral_rmse_refit_gt_seed_plus_tol" if bool(keep_nominal_seed_if_refit_worse) else "disabled"
         ),
@@ -644,6 +489,6 @@ def _fit_nodes_at_fixed_d(
         "sigma_knots": sk,
         "n_nodes_physical": n_nodes_phys,
         "L_nodes": L_nodes,
-        "n_lam": np.asarray(n_lam, dtype=np.float64).ravel(),
-        "k_lam": np.asarray(k_lam, dtype=np.float64).ravel(),
+        "n_lam": n_lam,
+        "k_lam": k_lam,
     }

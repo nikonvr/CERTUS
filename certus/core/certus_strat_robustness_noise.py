@@ -1,5 +1,6 @@
 """CERTUS STRAT ROBUSTNESS - noise levels, resolution noise factor and the Sobol / stream seeds (moved out of certus_strat_robustness.py, S5.2)."""
 
+import logging
 from typing import Any
 
 import numpy as np
@@ -10,10 +11,12 @@ def _parse_noise_factors(raw_factors: Any) -> list[float]:
         try:
             cleaned = raw_factors.replace("[", "").replace("]", "").strip()
             return [float(x.strip()) for x in cleaned.split(",") if x.strip()]
-        except Exception:
-            return [0.5, 1.0, 2.0]
-    if isinstance(raw_factors, list):
+        except ValueError:
+            pass
+    elif isinstance(raw_factors, (list, tuple)):
         return [float(x) for x in raw_factors]
+    if raw_factors is not None:
+        logging.getLogger("CERTUS").warning("[ROBUSTNESS] noise factors %r cannot be read: 0.5, 1 and 2 are used instead.", raw_factors)
     return [0.5, 1.0, 2.0]
 
 

@@ -614,7 +614,8 @@ class RegularGridProfileContext:
                     "n_lam": np.asarray(n_lam_seed, dtype=np.float64).ravel().copy(), "k_lam": np.asarray(k_lam_seed, dtype=np.float64).ravel().copy(),
                     "fallback_from_seed": True, "fallback_from_objective": bool(not np.isfinite(float(rmse_seed))),
                 }
-            except Exception:
+            except Exception as exc:
+                log.warning("Corridor: no refit at d = %.4f nm, and its seed cannot be evaluated either (%s); the point is left out.", float(d_nm), exc)
                 return None
 
         # Speed optimization: if fit0 was successful (converged under maxfun limit), we can skip the polish step.

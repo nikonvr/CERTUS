@@ -11,8 +11,12 @@ from scipy.interpolate import interp1d
 from scipy.signal import find_peaks, savgol_filter
 
 
+def _filter_failed(what: str, instead: str, exc: Exception) -> None:
+    """A filter that fails used to be replaced without a word: the operator read a raw or re-tuned curve as a smoothed one."""
+    logging.getLogger("CERTUS").warning("[SMOOTHING] %s failed (%s): %s.", what, exc, instead)
+
+
 def _ensure_odd(n: int) -> int:
-    pass
     if n < 3:
         return 3
     if n % 2 == 0:
@@ -66,7 +70,8 @@ def _remove_spikes(y: np.ndarray, z_thresh: float = 5.0):
     w = _ensure_odd(min(9, y.size - (1 if y.size % 2 == 0 else 0)))
     try:
         trend = savgol_filter(y, window_length=w, polyorder=min(2, w - 1))
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the trend filter", "the median is used instead", exc)
         trend = np.full_like(y, np.median(y))
 
     resid = y - trend
@@ -145,7 +150,8 @@ def _estimate_noise_level(y: np.ndarray):
 
     try:
         trend = savgol_filter(y, window_length=w, polyorder=min(2, w - 1))
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the trend filter", "the median is used instead", exc)
         trend = np.full_like(y, np.median(y))
 
     resid = y - trend
@@ -229,12 +235,14 @@ def smooth_spectrum_auto(x_lambda: np.ndarray, y: np.ndarray, level: str = "moye
 
     try:
         y_base = savgol_filter(y_uniform, window_length=window_base, polyorder=poly, mode="interp")
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the light filter", "the curve is not smoothed by it", exc)
         y_base = y_uniform.copy()
 
     try:
         y_heavy = savgol_filter(y_uniform, window_length=window_heavy, polyorder=poly, mode="interp")
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the heavy filter", "the light one is used alone", exc)
         y_heavy = y_base.copy()
 
     # Preserve local structure by mixing the two scales.
@@ -339,7 +347,8 @@ def auto_tune_savgol_params(
         noise = _estimate_noise_level(y_uniform)
         span_k = float(k_uniform.max() - k_uniform.min())
         n_pts = len(k_uniform)
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the reading of the fringes", "windows for a curve without fringes are proposed", exc)
         n_pts = max(int(x.size), 10)
         period_k = 1e-4
         noise = 0.0
@@ -357,7 +366,8 @@ def auto_tune_savgol_params(
             fringe_count=fringe_count,
             fringe_jitter=fringe_jitter,
         )
-    except Exception:
+    except Exception as exc:
+        _filter_failed("the choice of the windows", "windows set by the number of points are proposed", exc)
         window_base = _ensure_odd(max(3, n_pts // 8))
         poly = 2
         window_heavy = _ensure_odd(max(window_base + 2, int(window_base * 1.6)))
@@ -425,7 +435,8 @@ def dynamic_savgol_blend(x: np.ndarray, y: np.ndarray, base_window: int, poly: i
             y_base = savgol_filter(y_uniform, window_length=base_window, polyorder=poly, mode="interp")
             try:
                 y_heavy = savgol_filter(y_uniform, window_length=heavy_window, polyorder=poly, mode="interp")
-            except Exception:
+            except Exception as exc:
+                _filter_failed("the heavy filter", "the light one is used alone", exc)
                 y_heavy = y_base.copy()
 
             y_smoothed_uniform = 0.58 * y_base + 0.42 * y_heavy
@@ -439,8 +450,8 @@ def dynamic_savgol_blend(x: np.ndarray, y: np.ndarray, base_window: int, poly: i
             )
             # Same: `x` is original abscissa, `x_prep` is sorted/deduplicated.
             return _safe_clip_percent(f_back(1.0 / x))
-    except Exception:
-        logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
+    except Exception as exc:
+        _filter_failed("the filter with the chosen windows", "the automatic windows are used instead", exc)
 
     y_smoothed, _info = smooth_spectrum_auto(x, y, level="moyen")
     return y_smoothed

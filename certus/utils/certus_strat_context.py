@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 @dataclass
 class StratContext:
     """
-    Context container for STRAT calculationations.
+    Context container for STRAT calculations.
 
     Replaces global variables with injectable dependencies for:
     - Material database
@@ -724,7 +724,8 @@ def _extract_rmse_p95_for_noise(result_item: dict[str, Any], target_noise: float
             results, key=lambda r: abs(float(r.get("noise_level_run", r.get("noise_level", 0.0))) - float(target_noise))
         )
         return float(best.get("rmse_p95", best.get("rmse_mean", np.inf)))
-    except Exception:
+    except Exception as exc:
+        logging.getLogger("CERTUS").warning("[RANKING] a robustness result cannot be read (%s): its RMSE counts as infinite.", exc)
         return float("inf")
 
 

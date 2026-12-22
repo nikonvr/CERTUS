@@ -66,17 +66,19 @@ class DesignStrategyService(BaseHeadlessService[DesignStrategyRequest, DesignStr
         if isinstance(request, Mapping):
             payload = dict(request)
             source_paths = [str(path) for path in payload.get("source_paths", []) if str(path).strip()]
+            warnings = [str(w) for w in payload.get("warnings", [])]
             status_raw = payload.get("status", ValidationStatus.OK)
             if isinstance(status_raw, ValidationStatus):
                 status = status_raw
             else:
                 try:
                     status = ValidationStatus(status_raw)
-                except Exception:
+                except ValueError:
                     try:
                         status = ValidationStatus[str(status_raw)]
-                    except Exception:
+                    except KeyError:
                         status = ValidationStatus.OK
+                        warnings.append(f"unknown validation status {status_raw!r}: read as OK")
             config_obj = payload.get("config", payload.get("cfg", payload))
             if isinstance(config_obj, Mapping):
                 cfg = {k: v for k, v in config_obj.items() if k in _DESIGN_CFG_KEYS}
@@ -88,7 +90,7 @@ class DesignStrategyService(BaseHeadlessService[DesignStrategyRequest, DesignStr
                 seed=payload.get("seed"),
                 app_id=str(payload.get("app_id", "CERTUS_DESIGN")),
                 app_version=str(payload.get("app_version", "unknown")),
-                warnings=[str(w) for w in payload.get("warnings", [])],
+                warnings=warnings,
                 status=status,
             )
         raise TypeError(f"Unsupported request type: {type(request).__name__}")

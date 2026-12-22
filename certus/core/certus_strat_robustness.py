@@ -359,6 +359,16 @@ def _attach_slit_profiles(
     )
 
 
+def _limiting_slit(strategy: dict[str, Any], p_thick_nominal: Any, params: dict[str, Any], logger: Any) -> tuple[float, int]:
+    """The widest slit (nm) that ``strategy`` tolerates and the layer that sets it; ``(999, -1)``, and a line in the journal, when unknown."""
+    try:
+        min_res, bad_layer, _curv = _calculate_strategy_spectral_resolution(strategy, p_thick_nominal, params)
+    except Exception as exc:
+        logger.warning("[RESOLUTION] strategy %s: slit limit not computed (%s); shown as 999 nm.", strategy.get("strategy_id"), exc)
+        return 999.0, -1
+    return min_res, bad_layer
+
+
 def _expand_with_resolution_variants(
     strategies: list[dict[str, Any]],
     params: dict[str, Any],
@@ -425,7 +435,8 @@ def _expand_with_resolution_variants(
                 res_lim = float(
                     _calculate_strategy_spectral_resolution(strat, p_thick_nominal, params)[0]
                 )
-            except Exception:  # an unavailable criterion filters nothing
+            except Exception as exc:  # an unavailable criterion filters nothing
+                logger.warning("[RESOLUTION] strategy %s: slit limit not computed (%s); no slit is excluded for it.", strat.get("strategy_id"), exc)
                 res_lim = None
         # The strategy as given keeps its identity and the run's slit: the comparison is
         # against itself, so the baseline must stay bit-identical to a no-search run.
@@ -714,12 +725,7 @@ def _execute_robustness_tasks(
                     full_dyn_grid,
                     n_layers_matrix_precomp=n_layers_matrix_precomp,
                 )
-                try:
-                    min_res, bad_layer, _curv = _calculate_strategy_spectral_resolution(
-                        res["strategy"], p_thick_nominal, params
-                    )
-                except Exception:
-                    min_res, bad_layer = 999.0, -1
+                min_res, bad_layer = _limiting_slit(res["strategy"], p_thick_nominal, params, logger)
                 res["min_resolution"] = min_res
                 res["limiting_layer"] = bad_layer
                 strategies_results.append(res)
@@ -754,12 +760,7 @@ def _execute_robustness_tasks(
                 idx = futures[f]
                 try:
                     res = f.result()
-                    try:
-                        min_res, bad_layer, _curv = _calculate_strategy_spectral_resolution(
-                            res["strategy"], p_thick_nominal, params
-                        )
-                    except Exception:
-                        min_res, bad_layer = 999.0, -1
+                    min_res, bad_layer = _limiting_slit(res["strategy"], p_thick_nominal, params, logger)
                     res["min_resolution"] = min_res
                     res["limiting_layer"] = bad_layer
                     results_by_idx[idx] = res

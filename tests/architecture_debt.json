@@ -27,13 +27,10 @@
   "fonctions_non_annotees": [],
   "fichiers_longs": {
     "certus/core/certus_index_objectives.py": 1932,
-    "certus/core/certus_substrate_index.py": 1943,
     "certus/physics/certus_strat_growth.py": 1785,
     "certus/physics/gradient_analytic.py": 1653,
-    "certus/spline/certus_corridor_orchestrator_utils.py": 1791,
     "certus/spline/certus_index_spline_core.py": 2105,
     "certus/spline/spline_workers.py": 1966,
-    "certus/utils/certus_strat_service.py": 1616,
-    "certus/workers/certus_strat_workers.py": 1736
+    "certus/utils/certus_strat_service.py": 1616
   }
 }

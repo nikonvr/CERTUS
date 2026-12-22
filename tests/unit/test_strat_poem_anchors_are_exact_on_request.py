@@ -14,6 +14,7 @@ signal: the kernel, with both options, must land on that stop.
 
 from __future__ import annotations
 
+import inspect
 import sys
 from pathlib import Path
 
@@ -147,11 +148,19 @@ def test_a_level_between_the_coarse_sample_and_the_summit_is_reached() -> None:
     assert _t(prev, i, got) == pytest.approx(target, abs=1e-9)
 
 
-def test_without_the_flag_the_kernel_keeps_the_coarse_samples_bit_for_bit() -> None:
+def test_without_the_flag_the_kernel_keeps_the_coarse_samples() -> None:
+    """The option is off by default, and leaving it out gives the stop of the option set to False.
+
+    Not to the last bit: Numba compiles the two calls apart, and what it inlines depends on what its cache already held
+    (up to 2e-10 nm on 150 nm, 2026-12-22, equal again with an empty cache). The option itself moves the stop far more.
+    """
     nominal, prev, i, j0 = CURRENT
 
-    assert _kernel(nominal, prev, i, j0, True) == _kernel(nominal, prev, i, j0, True, False)
-    assert _kernel(nominal, prev, i, j0) == _kernel(nominal, prev, i, j0, False, False)
+    assert inspect.signature(simulate_growth_kernel).parameters["exact_anchors"].default is False
+    for flags in [(True,), (False,)]:
+        omitted, off, on = (_kernel(nominal, prev, i, j0, *flags, *last) for last in [(), (False,), (True,)])
+        assert omitted == pytest.approx(off, rel=0.0, abs=1e-8)
+        assert abs(on - off) > 1e-5
 
 
 def test_the_machine_grid_ignores_the_flag() -> None:

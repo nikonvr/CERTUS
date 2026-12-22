@@ -8,6 +8,7 @@ import pandas as pd
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS, SELLMEIER_COEFFS_BY_ID, SUBSTRATES
 from certus.utils.certus_db_helpers import MergedMaterialDict
+from certus.utils.certus_plain_xlsx import read_plain_sheets
 
 
 def _build_sellmeier_by_name() -> dict:
@@ -32,6 +33,32 @@ def _build_sellmeier_by_name() -> dict:
 
 
 _SELLMEIER_COEFFS_BY_NAME = _build_sellmeier_by_name()
+
+
+def _read_plain_materials(filepath) -> dict[str, dict[str, np.ndarray]] | None:
+    """Every sheet as (wl, n, k) sorted by wl, without pandas, or None: `_load_database` then reads the workbook.
+
+    Same tables, to the bit, as `_standardize_dataframe` gives for sheets of three full columns, with or without a header
+    it maps in the order wl, n, k. A sheet in micrometres is left to it, for its warning.
+    """
+    sheets = read_plain_sheets(filepath)
+    if sheets is None:
+        return None
+    out = {}
+    for name, (header, data) in sheets.items():
+        if header is not None:
+            cols = [text.lower().strip() for text in header]
+            wl_col = next((c for c in cols if "wave" in c or "lam" in c or "wl" in c), None)
+            n_col = next((c for c in cols if c == "n" or "n_" in c or "ref" in c or c.startswith("n")), None)
+            k_col = next((c for c in cols if c == "k" or "ext" in c or "k_" in c or c.startswith("k")), None)
+            if len(set(cols)) != 3 or [wl_col, n_col, k_col] != cols:
+                return None
+        wl = data[:, 0]
+        if float(wl.max()) < 50.0 or np.unique(wl).size != wl.size:
+            return None
+        order = np.argsort(wl)
+        out[name] = {key: np.ascontiguousarray(data[order, j]) for j, key in enumerate(("wl", "n", "k"))}
+    return out
 
 
 class RobustMaterialDatabase:
@@ -86,6 +113,12 @@ class RobustMaterialDatabase:
             return
 
         self.logger.info(f"Loading Material DB (Robust): {self.filepath}")
+
+        plain = _read_plain_materials(self.filepath)
+        if plain is not None:
+            self.materials.update(plain)
+            self.logger.info(f"Robust DB Loaded {len(self.materials)} materials.")
+            return
 
         try:
             # Read all sheets

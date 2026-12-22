@@ -3,7 +3,7 @@
   "aretes_montantes": [],
   "cycles": [],
   "fonctions_longues": {
-    "certus/core/certus_re_solvers.py::re_execute_phase2_splines": 394,
+    "certus/core/certus_re_solvers.py::re_execute_phase2_splines": 390,
     "certus/physics/certus_opt_needle.py::needle_scan_cached": 412,
     "certus/physics/gradient_analytic.py::_compute_single_layer_sensitivity_kernel": 333,
     "certus/physics/gradient_analytic.py::_compute_gradient_analytic_kernel": 590,

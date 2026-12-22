@@ -27,7 +27,7 @@ Une recompilation décale les derniers bits (`fastmath`). `python scripts\c1_dif
 - **Qt / tests** : restaurer les caches de classe par fixture ; utiliser la fixture `qapp` (jamais de `QApplication` locale). `tests/headless/test_design.py` et `test_strat.py` simulent ; mesurer avec `scripts/bench_examples.py`.
 - Phase A : `reports/STRAT_observability_*.json`. Dans INDEX SPLINE, `d_lo`/`d_hi` = nominale/tolérance au widget mais bornes dans `SplineOptConfig`.
 - **I/O & erreurs** : écrire tout export via `atomic_open` (`certus/utils/certus_atomic_io.py`) ; tout `except` large journalise ou se restreint (`test_exports_are_written_atomically.py`, `test_no_broad_exception_is_swallowed_in_silence.py`).
-- **Démarrage** : tout fichier qui importe `pandas`, `scipy` ou `openpyxl` les nomme dans `__lazy_modules__` (PEP 810), et ne les touche pas à l'import (`test_opening_a_window_does_not_load_pandas_nor_scipy.py`).
+- **Démarrage** : `pandas`, `scipy`, `openpyxl` dans `__lazy_modules__` (PEP 810), inutilisés à l'import.
 - **Qt / thème** : `apply_certus_theme()` + jetons `CertusTheme` (jamais d'hexadécimal) ; encre bouton plein `CertusTheme.label_on`, transparence `CertusTheme.tint(couleur, 0.18)` ; `refresh_widget_sheets()` au changement de thème ; vérifier le rendu (`widget.grab()`, `scripts/audit_ux_certus.py`).
 - **Outils `scripts/`** : paramètre inerte -> `check_inert_params.py`, `check_param_effect.py` ; imports -> `lint_ns_snapshot.py` ; UX -> `tests/ui/ux_skeleton.json` + `regenerer_squelette.py --ecrire`, modales -> `sonde_retenants_fenetre.py`. Ne pas écrire le motif littéral d'un garde-fou dans le code.
 

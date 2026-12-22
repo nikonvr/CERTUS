@@ -44,6 +44,7 @@ from PyQt6.QtWidgets import (
 from certus.core.certus_core import (
     NUMERICAL_FAULT_EXCEPTIONS,
     __version__,
+    setup_module_logging,
 )
 from certus.core.certus_substrate_index import (
     SELLMEIER_DEFAULT_LOG_L1L2,
@@ -1005,6 +1006,7 @@ class SubstrateIndexGUI(CertusBaseApp):
 
 def main():
 
+    setup_module_logging("CERTUS_SUBSTRATE_INDEX")
     app = init_certus_app("CERTUS_SUBSTRATE_INDEX")
 
     window = SubstrateIndexGUI()

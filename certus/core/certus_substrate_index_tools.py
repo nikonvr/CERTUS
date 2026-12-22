@@ -2,18 +2,21 @@
 
 __lazy_modules__ = ["pandas"]  # loaded at their first use, not when a window opens (PEP 810)
 
+import logging
 import re
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS, __version__, setup_module_logging
+from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS, __version__
 from certus.core.certus_metrology import ValidationStatus
 from certus.core.certus_substrate_helpers import filter_bare_substrate_columns, norm_header
+from certus.utils.certus_logging import get_structured_logger
 from certus.utils.certus_services import SubstrateIndexRequest, SubstrateIndexService
 
-logger = setup_module_logging("CERTUS_SUBSTRATE_INDEX")
+# The journal of the importing program, tagged: only certus_substrate_ui.main sets it up.
+logger = get_structured_logger(logging.getLogger("CERTUS"), run_id=None, app_id="CERTUS_SUBSTRATE_INDEX")
 
 
 def _substrate_index_norm_header(raw: Any) -> str:

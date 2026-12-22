@@ -540,15 +540,11 @@ def re_execute_phase1_p4_scan(worker: Any) -> None:
         logging.info("RE staged order  step 2/3 skipped (no available phase-1 candidate).")
 
 def re_execute_phase2_splines(worker: Any) -> None:
-    """Phase 2: DeltaRe splines + prefit 2a / joint 2b (top-K).
+    """Phase 2: Delta Re splines on the best candidates of phase 1, with the envelope as bounds.
 
-    Structure (kept as single function due to closure coupling):
-      §1  L+30   Local alias extraction from worker._re_phase_ns
-      §2  L+100  FD config, knots, envelope, Cauchy substrate setup
-      §3  L+180  Bounds construction, top-K selection, Tikhonov
-      §4  L+320  Closures: _eval_both_p2, _fun_res_p2, _jac_res_p2
-      §5  L+700  Top-K loop: prefit 2a + joint 2b per candidate
-      §6  L+1170 Finalization: sort, replace, emit live spectrum
+    Settings, bounds and choice of the candidates first; then, for each one, the spline prefit (2a)
+    and the joint fit (2b); the best result replaces those of phase 1. The residual, its Jacobian and
+    the fit of one candidate are methods of the worker; `L._p2_ctx` hands the setup to phase 3.
     """
 
     L = worker._re_phase_ns

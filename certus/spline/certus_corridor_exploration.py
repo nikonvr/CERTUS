@@ -703,78 +703,58 @@ def compute_bootstrap_corridors_by_d(
     )
 
     return out
-def compute_regular_grid_rmse_profile(
-    cfg: SplineOptConfig,
-    base_result: dict,
-    d_targets_nm: np.ndarray,
-    *,
-    profile_polish_maxfun: int | None = None,
-    breakpoint_lookback_points: int = 5,
-    visit_anchor_nm: float | None = None,
-    progress_cb: Any | None = None,
-    stop_check: Any | None = None,
-    live_cb: Any | None = None,
-) -> dict[str, Any]:
-    """Recompute RMSE(d) on an imposed thickness grid (refit n,L at fixed d).
-
-    Same convention as corridor profiling ("scientific nominal" base if available,
-
-    otherwise ``base_result`` as-is). Returns ``profile_d_*`` keys to merge into the GUI result dict.
-
-    """
-
+def _nominal_base_for_grid(cfg: SplineOptConfig, base_result: dict) -> tuple[dict[str, Any], bool]:
+    """The result the grid starts from: the scientific nominal one when the result holds it (True), else the result itself."""
     from certus.spline.spline_finalize import extract_nominal_best_polished_corridor_reference
-
-    t0 = time.perf_counter()
 
     nom_pack = extract_nominal_best_polished_corridor_reference(base_result)
 
-    base_eff: dict[str, Any]
 
-    if nom_pack is not None:
-        skn = np.asarray(nom_pack["sigma_knots"], dtype=np.float64).ravel()
+    if nom_pack is None:
+        return dict(base_result), False
+    skn = np.asarray(nom_pack["sigma_knots"], dtype=np.float64).ravel()
 
-        xsg = nom_pack.get("x_seg_spline_sigma")
+    xsg = nom_pack.get("x_seg_spline_sigma")
 
-        base_eff = dict(base_result)
+    base_eff = dict(base_result)
 
-        base_eff["n_lam"] = np.asarray(nom_pack["n_lam"], dtype=np.float64).copy()
+    base_eff["n_lam"] = np.asarray(nom_pack["n_lam"], dtype=np.float64).copy()
 
-        base_eff["k_lam"] = np.asarray(nom_pack["k_lam"], dtype=np.float64).copy()
+    base_eff["k_lam"] = np.asarray(nom_pack["k_lam"], dtype=np.float64).copy()
 
-        base_eff["d_nm"] = float(nom_pack["d_nm"])
+    base_eff["d_nm"] = float(nom_pack["d_nm"])
 
-        if skn.size >= 2:
-            base_eff["sigma_knots"] = skn.copy()
+    if skn.size >= 2:
+        base_eff["sigma_knots"] = skn.copy()
 
-        if xsg is not None:
-            xa = np.asarray(xsg, dtype=np.float64).ravel()
+    if xsg is not None:
+        xa = np.asarray(xsg, dtype=np.float64).ravel()
 
-            k_sig = int(skn.size)
+        k_sig = int(skn.size)
 
-            if xa.size == 1 + 2 * k_sig:
-                base_eff["x_seg_spline_sigma"] = xa.copy()
+        if xa.size == 1 + 2 * k_sig:
+            base_eff["x_seg_spline_sigma"] = xa.copy()
 
-                base_eff["x"] = xa.copy()
+            base_eff["x"] = xa.copy()
 
-                n_slice_x = xa[1 : 1 + k_sig]
+            n_slice_x = xa[1 : 1 + k_sig]
 
-                L_slice_x = xa[1 + k_sig : 1 + 2 * k_sig]
+            L_slice_x = xa[1 + k_sig : 1 + 2 * k_sig]
 
-                base_eff["L_nodes"] = np.asarray(L_slice_x, dtype=np.float64).copy()
+            base_eff["L_nodes"] = np.asarray(L_slice_x, dtype=np.float64).copy()
 
-                if cfg.n_mono_band_nm is None:
-                    base_eff["n_nodes_physical"] = np.asarray(n_slice_x, dtype=np.float64).copy()
+            if cfg.n_mono_band_nm is None:
+                base_eff["n_nodes_physical"] = np.asarray(n_slice_x, dtype=np.float64).copy()
 
-                else:
-                    base_eff["n_nodes_physical"] = x_slice_n_to_physical_nodes(n_slice_x, skn, cfg.n_mono_band_nm)
+            else:
+                base_eff["n_nodes_physical"] = x_slice_n_to_physical_nodes(n_slice_x, skn, cfg.n_mono_band_nm)
+    return base_eff, True
 
-    else:
-        base_eff = dict(base_result)
 
+def _grid_start_nodes(cfg: SplineOptConfig, base_eff: dict[str, Any]) -> tuple[np.ndarray, float, np.ndarray, np.ndarray]:
+    """(sigma knots, thickness, start vector of the nodes n and ln k inside their bounds, these bounds)."""
     sk, _n_phys0, _L0, d0, _ = _extract_knots_and_nodes_from_result(base_eff)
 
-    k = int(sk.size)
 
     x_nodes0 = _x_nodes0_from_mesh_x_if_consistent(base_eff, sk=sk, d0_nm=float(d0))
 
@@ -790,35 +770,31 @@ def compute_regular_grid_rmse_profile(
         x_nodes0 = np.concatenate((n_slice0, np.asarray(_L0, dtype=np.float64).copy()))
 
     # P1.3 FIX: Pass k_hard_lower_bound to enforce physical k >= 0 constraint
-    bounds_nodes, _ = _bounds_for_nodes_only(cfg, k, k_hard_lower_bound=0.0)
+    bounds_nodes, _ = _bounds_for_nodes_only(cfg, int(sk.size), k_hard_lower_bound=0.0)
 
     x_nodes0 = clip_to_bounds(np.asarray(x_nodes0, dtype=np.float64).ravel(), bounds_nodes[:, 0], bounds_nodes[:, 1])
+    return sk, d0, x_nodes0, bounds_nodes
 
+
+def _unique_thicknesses(d_targets_nm: np.ndarray) -> np.ndarray:
+    """The finite thicknesses, increasing, without those that repeat within 1e-9 nm."""
     raw = np.asarray(d_targets_nm, dtype=np.float64).ravel()
-
-    raw = raw[np.isfinite(raw)]
-
-    if raw.size == 0:
-        return {"profile_d_status": "manual_grid_empty", "profile_d_manual_grid_note": "no finite d targets"}
-
     d_unique: list[float] = []
-
-    for v in sorted(set(float(x) for x in raw.tolist())):
+    for v in sorted({float(x) for x in raw[np.isfinite(raw)].tolist()}):
         if not d_unique or abs(v - d_unique[-1]) > 1e-9:
             d_unique.append(v)
+    return np.asarray(d_unique, dtype=np.float64)
 
-    d_arr = np.asarray(d_unique, dtype=np.float64)
 
-    if d_arr.size == 0:
-        return {"profile_d_status": "manual_grid_empty", "profile_d_manual_grid_note": "empty after dedup"}
-
+def _grid_visit_order(d_arr: np.ndarray, visit_anchor_nm: float | None, d0_nm: float) -> tuple[int, list[int]]:
+    """(index of the centre, indices in visiting order: the centre, then right and left in turn)."""
     # Sweep center: requested grid (visit_anchor_nm or target median), not the nominal pack d.
     # Otherwise the "first/last" order remains anchored on the old thickness after GUI recentering.
     if visit_anchor_nm is not None and np.isfinite(float(visit_anchor_nm)):
         d_visit_anchor = float(visit_anchor_nm)
 
     else:
-        d_visit_anchor = float(np.median(d_arr)) if d_arr.size else float(d0)
+        d_visit_anchor = float(np.median(d_arr)) if d_arr.size else d0_nm
 
     i_center = int(np.argmin(np.abs(d_arr - float(d_visit_anchor))))
 
@@ -843,7 +819,7 @@ def compute_regular_grid_rmse_profile(
             _LOG_PREFIX,
             float(d_arr[i_center]),
             float(d_visit_anchor),
-            float(d0),
+            d0_nm,
             int(order_dbg.size),
             (", ".join(f"{v:.4f}" for v in order_dbg[: min(5, int(order_dbg.size))]) if order_dbg.size > 0 else "-"),
             (
@@ -852,6 +828,140 @@ def compute_regular_grid_rmse_profile(
                 else "-"
             ),
         )
+    return i_center, visit_indices
+
+
+def _walk_manual_grid(
+    ctx: RegularGridProfileContext,
+    brk: _ManualGridBreakpoints,
+    x_nodes0: np.ndarray,
+    visit_indices: list[int],
+    i_center: int,
+    progress_cb: Any | None,
+) -> np.ndarray:
+    """Fit each thickness from the end of its neighbour on the same side; the records go to `ctx`. Returns the centre's end."""
+    x_seed_center = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
+
+    x_seed_right = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
+
+    x_seed_left = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
+    for step_i, ji in enumerate(visit_indices):
+        if ctx.stop_check is not None and bool(ctx.stop_check()):
+            log.info("%s manual grid: stop requested after %d/%d points", _LOG_PREFIX, step_i, ctx.n_tot)
+
+            break
+
+        d_t = float(ctx.d_arr[int(ji)])
+
+        if progress_cb is not None:
+            try:
+                progress_cb(float(step_i) / float(max(1, ctx.n_tot)), f"RMSE grid: d={d_t:.4f} nm ({step_i + 1}/{ctx.n_tot})")
+
+            except (TypeError, ValueError, RuntimeError, AttributeError):
+                log.debug("%s failed to invoke progress_cb in _execute_manual_grid (non-critical)", _LOG_PREFIX)
+
+        if int(ji) == i_center:
+            x_seed_in = x_seed_center
+
+            side = 0
+
+        elif int(ji) > i_center:
+            x_seed_in = x_seed_right
+
+            side = +1
+
+        else:
+            x_seed_in = x_seed_left
+
+            side = -1
+
+        fit = ctx._fit_point_with_extra_polish(float(d_t), x_seed_in)
+
+        if fit is None:
+            log.info("%s manual grid: refit failed at d=%.6f nm", _LOG_PREFIX, d_t)
+
+            continue
+
+        point_status_code = 0
+        if bool(fit.get("fallback_from_objective", False)):
+            point_status_code = 2
+        elif bool(fit.get("fallback_from_seed", False)):
+            point_status_code = 1
+        if not ctx._append_fit_record(
+            d_t,
+            fit,
+            point_kind=0,
+            point_status_code=int(point_status_code),
+        ):
+            continue
+
+        x_seed_new = np.asarray(fit.get("x_nodes_best", x_seed_in), dtype=np.float64).ravel().copy()
+
+        if int(ji) == i_center:
+            x_seed_center = x_seed_new
+
+            x_seed_right = x_seed_new.copy()
+
+            x_seed_left = x_seed_new.copy()
+
+        elif int(ji) > i_center:
+            x_seed_right = x_seed_new
+
+        else:
+            x_seed_left = x_seed_new
+
+        ctx._emit_live(float(d_t), float(step_i + 1) / float(max(1, ctx.n_tot)))
+
+        if side != 0:
+            x_seed_rev_end = _manual_grid_side_breakpoint(
+                brk,
+                ctx,
+                side=int(side),
+                ji=int(ji),
+                step_i=int(step_i),
+                d_t=float(d_t),
+                fit=fit,
+                x_seed_new=x_seed_new,
+            )
+            if x_seed_rev_end is not None:
+                if side > 0:
+                    x_seed_left = x_seed_rev_end
+                else:
+                    x_seed_right = x_seed_rev_end
+    return x_seed_center
+
+
+def compute_regular_grid_rmse_profile(
+    cfg: SplineOptConfig,
+    base_result: dict,
+    d_targets_nm: np.ndarray,
+    *,
+    profile_polish_maxfun: int | None = None,
+    breakpoint_lookback_points: int = 5,
+    visit_anchor_nm: float | None = None,
+    progress_cb: Any | None = None,
+    stop_check: Any | None = None,
+    live_cb: Any | None = None,
+) -> dict[str, Any]:
+    """Recompute RMSE(d) on an imposed thickness grid (refit n,L at fixed d).
+
+    Same convention as corridor profiling ("scientific nominal" base if available,
+
+    otherwise ``base_result`` as-is). Returns ``profile_d_*`` keys to merge into the GUI result dict.
+
+    """
+
+
+    t0 = time.perf_counter()
+
+    base_eff, nom_pack_present = _nominal_base_for_grid(cfg, base_result)
+    sk, d0, x_nodes0, bounds_nodes = _grid_start_nodes(cfg, base_eff)
+    k = int(sk.size)
+
+    d_arr = _unique_thicknesses(d_targets_nm)
+    if d_arr.size == 0:
+        return {"profile_d_status": "manual_grid_empty", "profile_d_manual_grid_note": "no finite d targets"}
+    i_center, visit_indices = _grid_visit_order(d_arr, visit_anchor_nm, float(d0))
 
     maxfun_base = int(corridor_profile_refit_maxfun(cfg, profile_polish_maxfun))
 
@@ -879,12 +989,6 @@ def compute_regular_grid_rmse_profile(
     point_status_code_list: list[int] = []
     # x_nodes_best per point — used by P0 re-pass to identify the global-best seed.
     x_nodes_best_list: list[np.ndarray] = []
-
-    x_seed_center = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
-
-    x_seed_right = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
-
-    x_seed_left = np.asarray(x_nodes0, dtype=np.float64).ravel().copy()
 
     n_tot = len(visit_indices)
 
@@ -968,89 +1072,7 @@ def compute_regular_grid_rmse_profile(
         x_nodes_best_list=x_nodes_best_list, branch_events=branch_events
     )
 
-    for step_i, ji in enumerate(visit_indices):
-        if stop_check is not None and bool(stop_check()):
-            log.info("%s manual grid: stop requested after %d/%d points", _LOG_PREFIX, step_i, n_tot)
-
-            break
-
-        d_t = float(d_arr[int(ji)])
-
-        if progress_cb is not None:
-            try:
-                progress_cb(float(step_i) / float(max(1, n_tot)), f"RMSE grid: d={d_t:.4f} nm ({step_i + 1}/{n_tot})")
-
-            except (TypeError, ValueError, RuntimeError, AttributeError):
-                log.debug("%s failed to invoke progress_cb in _execute_manual_grid (non-critical)", _LOG_PREFIX)
-
-        if int(ji) == i_center:
-            x_seed_in = x_seed_center
-
-            side = 0
-
-        elif int(ji) > i_center:
-            x_seed_in = x_seed_right
-
-            side = +1
-
-        else:
-            x_seed_in = x_seed_left
-
-            side = -1
-
-        fit = ctx._fit_point_with_extra_polish(float(d_t), x_seed_in)
-
-        if fit is None:
-            log.info("%s manual grid: refit failed at d=%.6f nm", _LOG_PREFIX, d_t)
-
-            continue
-
-        point_status_code = 0
-        if bool(fit.get("fallback_from_objective", False)):
-            point_status_code = 2
-        elif bool(fit.get("fallback_from_seed", False)):
-            point_status_code = 1
-        if not ctx._append_fit_record(
-            d_t,
-            fit,
-            point_kind=0,
-            point_status_code=int(point_status_code),
-        ):
-            continue
-
-        x_seed_new = np.asarray(fit.get("x_nodes_best", x_seed_in), dtype=np.float64).ravel().copy()
-
-        if int(ji) == i_center:
-            x_seed_center = x_seed_new
-
-            x_seed_right = x_seed_new.copy()
-
-            x_seed_left = x_seed_new.copy()
-
-        elif int(ji) > i_center:
-            x_seed_right = x_seed_new
-
-        else:
-            x_seed_left = x_seed_new
-
-        ctx._emit_live(float(d_t), float(step_i + 1) / float(max(1, n_tot)))
-
-        if side != 0:
-            x_seed_rev_end = _manual_grid_side_breakpoint(
-                brk,
-                ctx,
-                side=int(side),
-                ji=int(ji),
-                step_i=int(step_i),
-                d_t=float(d_t),
-                fit=fit,
-                x_seed_new=x_seed_new,
-            )
-            if x_seed_rev_end is not None:
-                if side > 0:
-                    x_seed_left = x_seed_rev_end
-                else:
-                    x_seed_right = x_seed_rev_end
+    x_seed_center = _walk_manual_grid(ctx, brk, x_nodes0, visit_indices, i_center, progress_cb)
 
     # -- P0 re-pass: rescue points trapped in a local (n,k) minimum ----------
     # Problem: chained warm-start (each point seeded from its neighbor)
@@ -1105,7 +1127,7 @@ def compute_regular_grid_rmse_profile(
         d_arr=d_arr,
         d0=d0,
         i_center=i_center,
-        nom_pack_present=bool(nom_pack is not None),
+        nom_pack_present=nom_pack_present,
         n_branch_trigger=brk.n_branch_trigger,
         n_branch_extra_points=brk.n_branch_extra_points,
         n_global_opt_runs=brk.n_global_opt_runs,

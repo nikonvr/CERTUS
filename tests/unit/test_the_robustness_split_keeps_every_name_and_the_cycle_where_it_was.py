@@ -50,6 +50,7 @@ LOOK_UP_IN_THE_FACADE = (
     "run_final_simulation_block",
     "_prepare_robustness_nominal_optics",
     "_expand_with_resolution_variants",
+    "_limiting_slit",
 )
 
 
@@ -124,7 +125,8 @@ def test_the_patched_names_are_read_from_the_facade_namespace():
     """The four names are free variables of those functions (module globals), not imported inside them."""
     tree = ast.parse((CORE / "certus_strat_robustness.py").read_text(encoding="utf-8-sig"))
     wanted = {
-        "_execute_robustness_tasks": {"_test_strategy_robustness_task", "_calculate_strategy_spectral_resolution"},
+        "_execute_robustness_tasks": {"_test_strategy_robustness_task"},
+        "_limiting_slit": {"_calculate_strategy_spectral_resolution"},
         "run_final_simulation_block": {"get_safe_worker_count", "_test_strategy_robustness_task"},
         "_prepare_robustness_nominal_optics": {"calculate_RT_vectorized_real_HL"},
         "_expand_with_resolution_variants": {"_calculate_strategy_spectral_resolution"},

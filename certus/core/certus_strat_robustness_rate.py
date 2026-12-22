@@ -485,6 +485,60 @@ def _make_rate_variant(
     return variant
 
 
+def _swing_context_or_none(
+    strategies: list[dict[str, Any]],
+    params: dict[str, Any],
+    logger: logging.Logger,
+    p_thick_nominal: Any,
+    nominal_matrix_cache: Any,
+    all_wls: Any,
+    clues_at_wl: Any,
+) -> _RateSwingContext | None:
+    """The context of the swing criterion, or `None` with a line in the journal: switched off, inputs missing, or self-test failed."""
+    if not bool(params.get("rate_by_swing", True)):
+        return None
+    swing_ctx: _RateSwingContext | None = None
+    # 🔴 `clues_at_wl` IS NOT ALWAYS A DICTIONARY, and a full run died of that
+    # assumption on 2026-08-19. In the pipeline it arrives as a shared-memory object
+    # (`SharedIndicesWorker`): `calculate_dynamics_ULTIMATE` calls `.items()` on it, raises
+    # an `AttributeError` drowned in 3900 log lines, and the run ends on a "No strategies
+    # found" that does not say why.
+    #
+    # 🔑 Yet the same file showed the remedy six hundred lines higher:
+    # `_prepare_robustness_nominal_optics` wraps the same value in `_IdxWrapper` instead of
+    # treating it as a dict. A REAL mapping is therefore required here, and otherwise the
+    # code falls back NOISILY on the block boundaries -- an inert criterion must report
+    # itself, never return a plausible result.
+    _pret = (p_thick_nominal is not None and nominal_matrix_cache is not None
+             and all_wls is not None and clues_at_wl is not None
+             and hasattr(all_wls, "astype"))
+    if _pret:
+        threshold = float(params.get("dynamics_threshold", RATE_SWING_MIN_DEFAULT))
+        swing_ctx = _RateSwingContext(p_thick_nominal, clues_at_wl,
+                                      nominal_matrix_cache, all_wls, threshold)
+        # 🔑 SELF-TEST BEFORE THE LOOP: a single evaluation, on the first layer of the
+        # first strategy. If the wiring is broken, it is known within a second and SAID,
+        # instead of killing a 25-minute run halfway -- which happened three times on
+        # 2026-08-19, for three different causes.
+        _wl0 = next((_wl_de_la_couche(s, 0) for s in strategies
+                     if _wl_de_la_couche(s, 0) is not None), None)
+        if _wl0 is None or swing_ctx.n_absents or swing_ctx.swing_at(0, _wl0) == float("inf"):
+            logger.warning(
+                "[RATE] rate_by_swing DISABLED: the swing evaluation self-test "
+                "failed (probe wavelength %s, %d missed accesses). The criterion will "
+                "fabricate no Rate layer.", _wl0, swing_ctx.n_absents,
+            )
+            swing_ctx = None
+    else:
+        logger.warning(
+            "[RATE] rate_by_swing=true INACTIVE: nominal arrays missing, or "
+            "`clues_at_wl` (%s) / `all_wls` (%s) are not of the expected type. Falling "
+            "back on block boundaries only.",
+            type(clues_at_wl).__name__, type(all_wls).__name__,
+        )
+    return swing_ctx
+
+
 def _expand_with_rate_variants(
     strategies: list[dict[str, Any]],
     params: dict[str, Any],
@@ -597,46 +651,7 @@ def _expand_with_rate_variants(
     # guarded by `RATE_MIN_LAYERS_PER_BLOCK`, the swing criterion IS NOT. A strategy that
     # monitors layer by layer -- the regime §24-40 measures as WINNING on 2 seeds out of
     # 5 -- therefore finally receives Rate candidates.
-    swing_ctx: _RateSwingContext | None = None
-    if bool(params.get("rate_by_swing", True)):
-        # 🔴 `clues_at_wl` IS NOT ALWAYS A DICTIONARY, and a full run died of that
-        # assumption on 2026-08-19. In the pipeline it arrives as a shared-memory object
-        # (`SharedIndicesWorker`): `calculate_dynamics_ULTIMATE` calls `.items()` on it, raises
-        # an `AttributeError` drowned in 3900 log lines, and the run ends on a "No strategies
-        # found" that does not say why.
-        #
-        # 🔑 Yet the same file showed the remedy six hundred lines higher:
-        # `_prepare_robustness_nominal_optics` wraps the same value in `_IdxWrapper` instead of
-        # treating it as a dict. A REAL mapping is therefore required here, and otherwise the
-        # code falls back NOISILY on the block boundaries -- an inert criterion must report
-        # itself, never return a plausible result.
-        _pret = (p_thick_nominal is not None and nominal_matrix_cache is not None
-                 and all_wls is not None and clues_at_wl is not None
-                 and hasattr(all_wls, "astype"))
-        if _pret:
-            threshold = float(params.get("dynamics_threshold", RATE_SWING_MIN_DEFAULT))
-            swing_ctx = _RateSwingContext(p_thick_nominal, clues_at_wl,
-                                          nominal_matrix_cache, all_wls, threshold)
-            # 🔑 SELF-TEST BEFORE THE LOOP: a single evaluation, on the first layer of the
-            # first strategy. If the wiring is broken, it is known within a second and SAID,
-            # instead of killing a 25-minute run halfway -- which happened three times on
-            # 2026-08-19, for three different causes.
-            _wl0 = next((_wl_de_la_couche(s, 0) for s in strategies
-                         if _wl_de_la_couche(s, 0) is not None), None)
-            if _wl0 is None or swing_ctx.n_absents or swing_ctx.swing_at(0, _wl0) == float("inf"):
-                logger.warning(
-                    "[RATE] rate_by_swing DISABLED: the swing evaluation self-test "
-                    "failed (probe wavelength %s, %d missed accesses). The criterion will "
-                    "fabricate no Rate layer.", _wl0, swing_ctx.n_absents,
-                )
-                swing_ctx = None
-        else:
-            logger.warning(
-                "[RATE] rate_by_swing=true INACTIVE: nominal arrays missing, or "
-                "`clues_at_wl` (%s) / `all_wls` (%s) are not of the expected type. Falling "
-                "back on block boundaries only.",
-                type(clues_at_wl).__name__, type(all_wls).__name__,
-            )
+    swing_ctx = _swing_context_or_none(strategies, params, logger, p_thick_nominal, nominal_matrix_cache, all_wls, clues_at_wl)
 
     # 🔑 TAIL SWEEP -- 👤 2026-08-19: "before layer i, the most perfect filter possible
     # fully optical, then layers i+1 to N in rate". INACTIVE by default (empty list), so the
@@ -789,8 +804,8 @@ def _expand_with_rate_variants(
         _dt = time.perf_counter() - _t0
         _extra = ""
         if swing_ctx is not None:
-            _extra = (f" [SWING] seuil {swing_ctx.threshold:g}, {swing_ctx.n_calls} "
-                     f"evaluations TMM a lambda fixe, {_dt:.1f} s au total pour cette "
+            _extra = (f" [SWING] threshold {swing_ctx.threshold:g}, {swing_ctx.n_calls} "
+                     f"TMM evaluations at a fixed wavelength, {_dt:.1f} s in total for this "
                      f"expansion.")
         logger.info(
             f"[RATE] {len(variants)} variants on {len(strategies)} strategies, "

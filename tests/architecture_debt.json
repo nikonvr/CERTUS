@@ -4,9 +4,6 @@
   "cycles": [],
   "fonctions_longues": {
     "certus/core/certus_re_solvers.py::re_execute_phase2_splines": 394,
-    "certus/core/certus_re_solvers.py::re_execute_phase2_candidate": 307,
-    "certus/core/certus_strat_robustness.py::run_final_simulation_block": 320,
-    "certus/core/certus_strat_robustness_rate.py::_expand_with_rate_variants": 314,
     "certus/core/certus_substrate_index.py::IndexCore._fit_model_spline_adaptive": 357,
     "certus/core/certus_substrate_sellmeier.py::_fit_model_sellmeier3poles": 380,
     "certus/physics/certus_opt_needle.py::needle_scan_cached": 412,
@@ -21,8 +18,7 @@
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 445,
     "certus/spline/spline_pipeline_mesh_insert.py::insert_manual_sigma_nodes": 480,
     "certus/spline/spline_pipeline_orchestrator.py::worker_spline_optimization": 446,
-    "certus/spline/spline_workers.py::_run_free_knot_stage": 678,
-    "certus/spline/spline_workers.py::_run_single_spline_stage": 325
+    "certus/spline/spline_workers.py::_run_free_knot_stage": 678
   },
   "fonctions_complexes": {
     "certus/spline/certus_corridor_fitter.py::_fit_nodes_at_fixed_d": 83,
@@ -36,7 +32,7 @@
     "certus/physics/gradient_analytic.py": 1653,
     "certus/spline/certus_corridor_orchestrator_utils.py": 1791,
     "certus/spline/certus_index_spline_core.py": 2105,
-    "certus/spline/spline_workers.py": 1974,
+    "certus/spline/spline_workers.py": 1966,
     "certus/utils/certus_re_helpers.py": 1972,
     "certus/utils/certus_strat_service.py": 1616,
     "certus/workers/certus_strat_workers.py": 1736

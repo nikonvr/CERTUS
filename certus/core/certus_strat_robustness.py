@@ -128,6 +128,7 @@ from certus.core.certus_strat_robustness_rate import (
     _reserve_elite_optical_parent_pool,
     _scaled,
     _select_elite_optical_parents,
+    _swing_context_or_none,
     _variant_id,
     _wl_de_la_couche,
 )
@@ -783,6 +784,35 @@ def _execute_robustness_tasks(
 # _select_best_strat_result has been moved to certus_strat_ranking.py
 
 
+def _prefetch_clues(
+    opti_results: dict[str, Any], all_strategies: list[dict[str, Any]], params: dict[str, Any], p_thick_nominal: Any, logger: logging.Logger
+) -> _SafeLocalClues:
+    """The indices at every wavelength of the scan and of the plans, read once from the shared memory into a local dictionary."""
+    clues_at_wl = opti_results.get("clues_at_wl")
+    if clues_at_wl is None:
+        logger.info("[ROBUSTNESS] 'clues_at_wl' not found in opti_results. Recomputing clues on the fly.")
+        clues_at_wl, _, _ = precompute_clues_and_matrices(params, p_thick_nominal, logger)
+
+    wls_to_fetch: set[float] = set()
+    if hasattr(clues_at_wl, "wls"):
+        wls_to_fetch.update(float(w) for w in clues_at_wl.wls)
+    elif hasattr(clues_at_wl, "keys"):
+        wls_to_fetch.update(float(w) for w in clues_at_wl.keys())
+    for strat in all_strategies:
+        for blk in strat.get("blocks", []):
+            wls_to_fetch.add(float(blk["wavelength"]))
+
+    idx_dict = _IdxWrapper(clues_at_wl)
+    local_clues = _SafeLocalClues(clues_at_wl)
+    for wl in wls_to_fetch:
+        try:
+            local_clues[wl] = idx_dict[wl]
+        except Exception:
+            logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
+
+    return local_clues
+
+
 def run_final_simulation_block(
     opti_results: dict[str, Any],
     params: dict[str, Any],
@@ -856,29 +886,7 @@ def run_final_simulation_block(
             "all_strategies_results": [],
         }
 
-    clues_at_wl = opti_results.get("clues_at_wl")
-    if clues_at_wl is None:
-        logger.info("[ROBUSTNESS] 'clues_at_wl' not found in opti_results. Recomputing clues on the fly.")
-        clues_at_wl, _, _ = precompute_clues_and_matrices(params, p_thick_nominal, logger)
-
-    wls_to_fetch: set[float] = set()
-    if hasattr(clues_at_wl, "wls"):
-        wls_to_fetch.update(float(w) for w in clues_at_wl.wls)
-    elif hasattr(clues_at_wl, "keys"):
-        wls_to_fetch.update(float(w) for w in clues_at_wl.keys())
-    for strat in all_strategies:
-        for blk in strat.get("blocks", []):
-            wls_to_fetch.add(float(blk["wavelength"]))
-
-    idx_dict = _IdxWrapper(clues_at_wl)
-    local_clues = _SafeLocalClues(clues_at_wl)
-    for wl in wls_to_fetch:
-        try:
-            local_clues[wl] = idx_dict[wl]
-        except Exception:
-            logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
-
-    clues_at_wl = local_clues
+    clues_at_wl = _prefetch_clues(opti_results, all_strategies, params, p_thick_nominal, logger)
     opti_results = dict(opti_results)
     opti_results["clues_at_wl"] = clues_at_wl
 

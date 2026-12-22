@@ -1647,6 +1647,44 @@ def _log_factual_sol2_analysis(
     }
 
 
+def _log_manual_start(cfg: SplineOptConfig, x0: np.ndarray, sigma_knots: np.ndarray, manual_rmse: float, lgr: logging.Logger) -> None:
+    """Write the values that come from the manual dialog, node by node, to compare them with what the worker starts from."""
+    lgr.info("=" * 60)
+    lgr.info("FACTUAL - SOL 1: VALUES FROM THE MANUAL DIALOGUE")
+    lgr.info(
+        " -> Stored RMSE (worker mesh, same metric as SOL2 below) = %.8f",
+        manual_rmse,
+    )
+    lgr.info(
+        " -> If the Smart Init window displayed a better value: it was the preview; logs use the value above.",
+    )
+    lgr.info(
+        " -> Regrid K_dialog -> K_worker: see ``INDEX_SPLINE_smart_init_Ksrc_to_worker_mesh`` (snap / interp / extrap)."
+    )
+    lgr.info(" -> d (x0 before clip) = %.6f nm", float(x0[0]))
+    lgr.info(
+        " -> sigma_knots (nm⁻¹) K=%d : %s",
+        int(sigma_knots.size),
+        np.array2string(np.asarray(sigma_knots, dtype=np.float64), precision=6, max_line_width=200),
+    )
+    k_nodes = int(sigma_knots.size)
+    n_pre = x_slice_n_to_physical_nodes(x0[1 : 1 + k_nodes], sigma_knots, cfg.n_mono_band_nm)
+    L_pre = np.asarray(x0[1 + k_nodes : 1 + 2 * k_nodes], dtype=np.float64).ravel()
+    for ii in range(k_nodes):
+        sig_ii = float(sigma_knots[ii])
+        lam_ii = 1.0 / max(sig_ii, 1e-30)
+        lgr.info(
+            " -> Node %2d/%2d  sigma=%.6e nm⁻¹  lambda=%10.4f nm  n=%.6f  ln k=%.6f",
+            ii + 1,
+            k_nodes,
+            sig_ii,
+            lam_ii,
+            float(n_pre[ii]),
+            float(L_pre[ii]),
+        )
+    lgr.info("-" * 60)
+
+
 def _run_single_spline_stage(
     cfg: SplineOptConfig,
     stop_event: Event,
@@ -1706,53 +1744,7 @@ def _run_single_spline_stage(
 
         cfg.smart_init_manual_force_restart = False
 
-        lgr.info("=" * 60)
-
-        lgr.info("FACTUAL - SOL 1: VALUES FROM THE MANUAL DIALOGUE")
-
-        lgr.info(
-            " -> Stored RMSE (worker mesh, same metric as SOL2 below) = %.8f",
-            manual_rmse,
-        )
-
-        lgr.info(
-            " -> If the Smart Init window displayed a better value: it was the preview; logs use the value above.",
-        )
-
-        lgr.info(
-            " -> Regrid K_dialog -> K_worker: see ``INDEX_SPLINE_smart_init_Ksrc_to_worker_mesh`` (snap / interp / extrap)."
-        )
-
-        lgr.info(" -> d (x0 before clip) = %.6f nm", float(x0[0]))
-
-        lgr.info(
-            " -> sigma_knots (nm⁻¹) K=%d : %s",
-            int(sigma_knots.size),
-            np.array2string(np.asarray(sigma_knots, dtype=np.float64), precision=6, max_line_width=200),
-        )
-
-        k_nodes = int(sigma_knots.size)
-
-        n_pre = x_slice_n_to_physical_nodes(x0[1 : 1 + k_nodes], sigma_knots, cfg.n_mono_band_nm)
-
-        L_pre = np.asarray(x0[1 + k_nodes : 1 + 2 * k_nodes], dtype=np.float64).ravel()
-
-        for ii in range(k_nodes):
-            sig_ii = float(sigma_knots[ii])
-
-            lam_ii = 1.0 / max(sig_ii, 1e-30)
-
-            lgr.info(
-                " -> Node %2d/%2d  sigma=%.6e nm⁻¹  lambda=%10.4f nm  n=%.6f  ln k=%.6f",
-                ii + 1,
-                k_nodes,
-                sig_ii,
-                lam_ii,
-                float(n_pre[ii]),
-                float(L_pre[ii]),
-            )
-
-        lgr.info("-" * 60)
+        _log_manual_start(cfg, x0, sigma_knots, manual_rmse, lgr)
 
     obj = SplinePWLObjective(cfg, sigma_knots)
 

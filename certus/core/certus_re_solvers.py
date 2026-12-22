@@ -932,6 +932,21 @@ def re_execute_phase2_splines(worker: Any) -> None:
             "RE phase 2 cancelled (stopped by user).",
         )
 
+def _new_prefit_state() -> dict[str, Any]:
+    """What the residual and the Jacobian of prefit 2a share: last point, its results, call count, executor."""
+    return {
+        "x": None,
+        "res": None,
+        "jac": None,
+        "mse": None,
+        "i": 0,
+        "last_emit": time.perf_counter(),
+        "tk_w_c": None,
+        "tk_lam2": None,
+        "fd_executor": None,
+    }
+
+
 def re_execute_phase2_candidate(
     worker: Any,
     *,
@@ -1013,17 +1028,7 @@ def re_execute_phase2_candidate(
             ]
         )
 
-        _cb2a: dict[str, Any] = {
-            "x": None,
-            "res": None,
-            "jac": None,
-            "mse": None,
-            "i": 0,
-            "last_emit": time.perf_counter(),
-            "tk_w_c": None,
-            "tk_lam2": None,
-            "fd_executor": None,
-        }
+        _cb2a = _new_prefit_state()
 
         def _fun_res_p2a(x_sp: np.ndarray, _cb2a: Any = _cb2a) -> Any:
             return worker._compute_fun_res_p2a(ctx_p2, x_sp, _cb2a)

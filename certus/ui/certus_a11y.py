@@ -352,6 +352,108 @@ def _apply_names(planned: list[tuple]) -> int:
             label.setBuddy(widget)
     return len(planned)
 
+# =============================================================================
+# Twin controls
+# =============================================================================
+#: What `_name_the_twins` wrote on a control, and the name it started from: a later pass starts again from the latter.
+_TWIN_FULL: Final[str] = "certus_twin_full"
+_TWIN_BASE: Final[str] = "certus_twin_base"
+
+
+def _spoken_name(widget) -> str:
+    """What a screen reader says for ``widget`` before any context is added: its name, its label's, or its caption."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QAbstractButton, QLabel
+
+    name = widget.accessibleName().strip()
+    if name and name == widget.property(_TWIN_FULL):
+        return str(widget.property(_TWIN_BASE))
+    parent = widget.parentWidget()
+    if not name and parent is not None:
+        for label in parent.findChildren(QLabel, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if label.buddy() is widget:
+                return _plain(label.text()).rstrip(":").strip()
+    if not name and isinstance(widget, QAbstractButton):
+        name = _plain(widget.text())
+        return name if _ALNUM.search(name) else ""
+    return name
+
+
+def _table_rows(root) -> dict[int, int]:
+    """``id(cell widget) -> row``, for every table below ``root``. Counted from 1, as the window shows them."""
+    from PyQt6.QtWidgets import QTableWidget
+
+    rows = {}
+    for table in root.findChildren(QTableWidget):
+        for r in range(table.rowCount()):
+            for c in range(table.columnCount()):
+                cell = table.cellWidget(r, c)
+                if cell is not None:
+                    rows[id(cell)] = r + 1
+    return rows
+
+
+def _places(widget, rows: Mapping[int, int]) -> list[str]:
+    """Where ``widget`` is, the nearest place first: its row, its plot, the title of its card or box, its tab."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QGroupBox, QLabel, QTabWidget, QToolBar, QWidget
+
+    places: list[str] = []
+    below, here = widget, widget
+    while here is not None and not here.isWindow():
+        if id(here) in rows:
+            places.append(f"row {rows[id(here)]}")
+        if isinstance(here, QToolBar) and here.parentWidget() is not None:
+            siblings = here.parentWidget().findChildren(QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly)
+            places.extend(filter(None, (_plain(getattr(w, "_certus_init_title", "")) for w in siblings)))
+        if isinstance(here, QGroupBox):
+            places.append(_plain(here.title()))
+        elif here.objectName() == "CertusCard":
+            title = here.findChild(QLabel, "CertusCardTitle")
+            owner = title.parentWidget().parentWidget() if title is not None else None
+            if owner is here:  # not the title of a card inside this one
+                places.append(_plain(title.text()))
+        elif isinstance(here, QTabWidget) and here.indexOf(below) >= 0:
+            places.append(_plain(here.tabText(here.indexOf(below))))
+        if here.objectName() != "qt_tabwidget_stackedwidget":
+            below = here
+        here = here.parentWidget()
+    return [p for p in places if _ALNUM.search(p)]
+
+
+def _name_the_twins(controls: Iterable) -> None:
+    """Add to the name of each control that has a twin (same class, same name) the places that tell them apart.
+
+    The name keeps its beginning: what is written on a button stays the first thing said (WCAG 2.5.3).
+    """
+    twins: dict[tuple, list] = {}
+    for widget in controls:
+        name = _spoken_name(widget)
+        if name:
+            twins.setdefault((id(widget.window()), type(widget), name), []).append(widget)
+    rows: dict[int, dict[int, int]] = {}
+    for (window, _cls, name), group in twins.items():
+        if len(group) == 1:
+            if group[0].property(_TWIN_FULL):  # its twin is gone
+                group[0].setAccessibleName(name)
+                group[0].setProperty(_TWIN_FULL, None)
+            continue
+        if window not in rows:
+            rows[window] = _table_rows(group[0].window())
+        places = [_places(widget, rows[window]) for widget in group]
+        shared = set(places[0]).intersection(*places[1:])
+        places = [[p for p in found if p not in shared] for found in places]
+        depth = 1
+        while depth < max(map(len, places)) and len({tuple(found[:depth]) for found in places}) < len(group):
+            depth += 1
+        for widget, found in zip(group, places, strict=True):
+            full = ", ".join([name, *found[:depth]])
+            if full != name:
+                widget.setProperty(_TWIN_BASE, name)
+                widget.setProperty(_TWIN_FULL, full)
+                widget.setAccessibleName(full)
+
+
 def apply_accessibility_defaults(
     root,
     *,
@@ -364,6 +466,8 @@ def apply_accessibility_defaults(
     - if ``accessibleName()`` is empty, give it the name :func:`derive_accessible_name` finds, and make the label that
       gave it the control's buddy (no ``&`` in it: a mnemonic would grab a key; not when the label captions several
       fields). A control nothing can name stays unnamed.
+    - if another control of the window has the same class and the same name, add what tells them apart (its row, its
+      plot, its card, its tab); a help button says the label it stands beside.
     - if ``focusPolicy()`` is ``NoFocus`` on an input-class widget, force it to
       :attr:`Qt.FocusPolicy.<focus_policy>`.
 
@@ -381,6 +485,8 @@ def apply_accessibility_defaults(
             QLineEdit,
             QPlainTextEdit,
             QTextEdit,
+            QToolBar,
+            QToolButton,
             QWidget,
         )
     except ImportError:
@@ -394,10 +500,19 @@ def apply_accessibility_defaults(
         return 0
 
     planned: list[tuple] = []
+    controls: list = []
     for w in children:
         try:
             if _is_inner_editor(w):
                 continue
+            if isinstance(w, nameable):
+                controls.append(w)
+            if isinstance(w, QToolButton) and isinstance(w.parentWidget(), QToolBar) and not bool(w.property("certus_chrome")):
+                w.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # a toolbar gives its buttons NoFocus: no key reached them
+            if _is_help_button(w) and w.accessibleName() == "Help":
+                caption = adjacent_label(w)
+                if caption is not None:
+                    w.setAccessibleName(f"Help: {_plain(caption.text()).rstrip(':').strip()}")
             if isinstance(w, nameable) and not w.accessibleName().strip():
                 name, label = derive_accessible_name(w, label_map=label_map)
                 if name:
@@ -416,7 +531,9 @@ def apply_accessibility_defaults(
         except (AttributeError, RuntimeError, TypeError, ValueError):
             continue
     try:
-        return _apply_names(planned)
+        named = _apply_names(planned)
+        _name_the_twins(controls)
+        return named
     except (AttributeError, RuntimeError, TypeError):
         return 0
 
@@ -429,15 +546,35 @@ def keep_names_current(root, *, delay_ms: int = 1500, label_map: Mapping[str, st
     import weakref
 
     from PyQt6.QtCore import QTimer
-    from PyQt6.QtWidgets import QStackedWidget, QTabWidget
+    from PyQt6.QtWidgets import QStackedWidget, QTableWidget, QTabWidget
 
     ref = weakref.ref(root)
+    pending = False
 
     def run(*_args) -> None:
+        nonlocal pending
+        pending = False
         target = ref()
-        if target is not None:
-            apply_accessibility_defaults(target, label_map=label_map)
+        if target is None:
+            return
+        apply_accessibility_defaults(target, label_map=label_map)
+        watch_tables(target)
 
+    def soon(*_args) -> None:
+        """One pass for a burst of rows: filling a table of 99 layers inserts 99 of them."""
+        nonlocal pending
+        if not pending:
+            pending = True
+            QTimer.singleShot(0, run)
+
+    def watch_tables(target) -> None:
+        for table in target.findChildren(QTableWidget):
+            if not table.property("certus_names_watched"):
+                table.setProperty("certus_names_watched", True)
+                table.model().rowsInserted.connect(soon)
+                table.model().rowsRemoved.connect(soon)
+
+    watch_tables(root)
     QTimer.singleShot(delay_ms, run)
     def _on_page_changed(*_args: object) -> None:
         QTimer.singleShot(0, run)

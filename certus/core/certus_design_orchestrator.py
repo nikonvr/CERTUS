@@ -694,7 +694,7 @@ class DesignOrchestrator:
 
             d_back = np.ascontiguousarray(ep_back, dtype=float_dtype)
 
-        # NeedleWorker expects 'has_back' key for calculationation activation
+        # NeedleWorker expects 'has_back' key for calculation activation
 
         has_back_calc = back_enabled
 

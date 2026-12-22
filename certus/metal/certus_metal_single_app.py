@@ -108,9 +108,9 @@ class OptimizationWorker(MetalOptimizationWorker):
 
         - Parameter optimization for single metal layer
 
-        - Spectral calculationation and target fitting
+        - Spectral calculation and target fitting
 
-        - MSE calculationation and convergence tracking
+        - MSE calculation and convergence tracking
 
         - Progress monitoring and signal emission
 
@@ -405,7 +405,7 @@ class BeamAnalysisWorker(QObject):
 
             l_min_val, l_max_val = l_array.min(), l_array.max()
 
-            # Precompute values for objective function (avoid recalculationation in hot loop)
+            # Precompute values for objective function (avoid recalculation in hot loop)
 
             nSub_real = get_n_substrate_array_by_id(substrate_id, l_array)
 

@@ -891,7 +891,7 @@ class EvalWorker(QThread):
                     spectra_vis, wls_vis, n_front_vis_T, d_front, n_sub_vis
                 )
 
-                logging.info("[EVAL-WORKER] VIS spectra calculationation complete")
+                logging.info("[EVAL-WORKER] VIS spectra calculation complete")
 
             else:
                 Ts_vis = _transmission_non_oblique(

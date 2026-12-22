@@ -134,9 +134,9 @@ class OptimizationWorker(MetalOptimizationWorker):
 
         - Parameter optimization for metal layers
 
-        - Spectral calculationation and fitting
+        - Spectral calculation and fitting
 
-        - MSE calculationation and convergence checking
+        - MSE calculation and convergence checking
 
         - Progress tracking and signal emission
 

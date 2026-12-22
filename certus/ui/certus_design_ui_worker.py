@@ -707,7 +707,7 @@ class WorkerManager:
 
         This method performs color analysis including:
 
-        - Color coordinate calculationation (CIE XYZ, LAB)
+        - Color coordinate calculation (CIE XYZ, LAB)
 
         - Monte Carlo simulation for color variation
 

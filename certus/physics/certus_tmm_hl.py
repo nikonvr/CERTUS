@@ -19,7 +19,7 @@ def _calculate_RT_HL_core(
     nSub: np.ndarray,
     thicknesses: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Core TMM calculationation for alternating H/L stacks (front surface only).
+    """Core TMM calculation for alternating H/L stacks (front surface only).
 
     Index array dtype matches input nH dtype (f32 -> c64, f64 -> c128)."""
 
@@ -114,7 +114,7 @@ def calculate_RT_vectorized_real_HL(
         return calculate_RT_with_backside_fused(thicknesses, n_layers_all_wls, nSub_f, wls)
 
     else:
-        # Front surface calculationation only
+        # Front surface calculation only
 
         Rf, Tf = _calculate_RT_HL_core(wls, nH, nL, nSub, thicknesses)
 

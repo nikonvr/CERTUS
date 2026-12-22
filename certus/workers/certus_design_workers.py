@@ -316,7 +316,7 @@ class OptimWorker(QObject):
 
         - Local and global optimization
 
-        - Target calculationations
+        - Target calculations
 
         - Result processing
 

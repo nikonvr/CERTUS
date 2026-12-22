@@ -823,7 +823,9 @@ def _fit_model_sellmeier3poles(
             max_nfev=ls_max_nfev,
         )
 
-        q_sell = np.asarray(res_pol.x, dtype=np.float64)
+        # The solver first moves the start off its bounds: at a floored pole this can send the curve far away for good.
+        polish_is_worse = float(res_pol.cost) > 0.5 * float(np.sum(_residuals_polish_q(q_lbfgs) ** 2))
+        q_sell = q_lbfgs if polish_is_worse else np.asarray(res_pol.x, dtype=np.float64)
 
         p_sell = _p_from_q(q_sell)
 

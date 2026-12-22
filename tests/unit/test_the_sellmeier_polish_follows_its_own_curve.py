@@ -8,9 +8,12 @@ Found on 2026-12-22 by comparing every derivative handed to scipy with a central
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
+from certus.core import certus_substrate_sellmeier as sellmeier
 from certus.core.certus_substrate_sellmeier import (
     _sellmeier_2poles_param_bounds,
     _sellmeier_param_reparam_helpers,
@@ -56,3 +59,35 @@ def test_a_floored_denominator_does_not_move_with_its_pole(log_poles):
 
     floored = np.append(WL_UM < 0.7, False)
     assert np.all(given[floored, 6] == 0.0)
+
+
+def test_a_polish_that_ends_worse_is_not_kept(monkeypatch):
+    """The polish first moves the parameters off their bounds; a floored pole then sends the curve far away.
+
+    The band check gives such a polish up when the solution before it was in the band, not when both are out of it:
+    3 fits of 150 kept the worse one (2026-12-22, silica between 1 and 5 um: cost 2.3e5 before, 4.6e8 after). Here the
+    band refuses both, and the polish raises the constant term.
+    """
+    curves = []
+    real_polish = sellmeier.least_squares
+
+    def worse_polish(fun, x0, **options):
+        if "f_scale" not in options:
+            return real_polish(fun, x0, **options)
+        x = np.asarray(x0, dtype=float).copy()
+        x[0] += 0.5
+        curves.extend(sellmeier.sellmeier_2poles_const_eval(q, WL_UM) for q in (np.asarray(x0), x))
+        return SimpleNamespace(x=x, cost=float(np.sum(fun(x) ** 2)) / 2.0)
+
+    monkeypatch.setattr(sellmeier, "least_squares", worse_polish)
+    monkeypatch.setattr(sellmeier, "SELLMEIER_N_ACCEPT_LO", 3.0)
+    monkeypatch.setattr(sellmeier, "_sellmeier_3term_standard_eval", lambda _p, x: np.full(np.shape(x), np.nan))
+    mask = np.ones(N_DATA.size, dtype=bool)
+    curve, source, _coeffs, _extra = sellmeier._fit_model_sellmeier3poles(
+        N_DATA, 1000.0 * WL_UM, mask, N_DATA, 1000.0 * WL_UM, WL_UM, None, None, 300, 12, 3000, False, sellmeier_ir_pole=False
+    )
+
+    before, after = curves
+    assert source == "analytic-sellmeier-3poles-A"
+    assert not np.array_equal(before, after)
+    assert np.array_equal(curve, before)

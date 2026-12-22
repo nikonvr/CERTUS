@@ -43,7 +43,7 @@ class _DummyLogger:
 
 
 @pytest.fixture
-def minimal_ctx() -> SplineReportContext:
+def minimal_ctx(tmp_path) -> SplineReportContext:
     result = {
         "rmse": 0.0021,
         "d_nm": 1715.95,
@@ -79,7 +79,7 @@ def minimal_ctx() -> SplineReportContext:
     return SplineReportContext(
         result=result,
         df=df,
-        spectrum_path=str(Path("sample.xlsx")),
+        spectrum_path=str(tmp_path / "sample.xlsx"),  # the workbook goes beside it: a relative name put it at the root of the repository
         t_is_ratio=False,
         sub_name="SiO2",
         rmse_fit_lambda_tuple=(400.0, 600.0, 0.0),

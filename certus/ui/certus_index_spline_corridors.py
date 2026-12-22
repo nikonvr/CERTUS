@@ -40,6 +40,8 @@ from certus.ui.certus_index_spline_corridor_gen import (
 )
 from certus.ui.certus_index_spline_corridor_worker import (
     _CorridorWorkerMixin,
+    _log_corridor_post_merge_curve,
+    _select_corridor_grid_promotion_candidate,
 )
 
 

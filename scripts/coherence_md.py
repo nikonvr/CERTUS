@@ -407,53 +407,21 @@ def _symboles_du_code() -> dict[str, set]:
 
 
 def _profondeurs_par_mode() -> dict[str, dict[str, float]]:
-    """La table `mode -> profondeurs`, lue dans les branches `if mode == ...` de l'interface.
+    """La table `mode -> profondeurs` : le litteral `_MODE_BUDGETS` de l'interface.
 
     🔑 C'est la seule source de verite pour « fast = 50 tirages » etc., et ce document l'a
     ecrit faux au moins une fois (« 50 -> 150 tirages », retire le 2026-08-18).
+
+    🔴 Une table absente est une ERREUR, jamais `{}` : la lecture cherchait des branches
+    `if mode == ...`, remplacees par cette table le 2026-09-27, et le controle a rendu
+    « 0 en desaccord » sans rien comparer jusqu'au 2026-12-22.
     """
     p = ROOT / "certus" / "ui" / "certus_strat_ui_state.py"
-    if not p.exists():
-        return {}
-    try:
-        arbre = ast.parse(p.read_text(encoding="utf-8", errors="replace"))
-    except SyntaxError:
-        return {}
-    out: dict[str, dict[str, float]] = {}
-
-    def _lit(corps, cible: dict[str, float]) -> None:
-        for st in corps:
-            if (isinstance(st, ast.Assign) and len(st.targets) == 1
-                    and isinstance(st.targets[0], ast.Subscript)
-                    and isinstance(st.targets[0].slice, ast.Constant)
-                    and isinstance(st.value, ast.Constant)
-                    and isinstance(st.value.value, (int, float))):
-                cible[str(st.targets[0].slice.value)] = float(st.value.value)
-
-    for n in ast.walk(arbre):
-        if not isinstance(n, ast.If) or not isinstance(n.test, ast.Compare):
-            continue
-        g = n.test.comparators[0] if n.test.comparators else None
-        if not (isinstance(g, ast.Constant) and g.value in ("fast", "premium", "deep", "extreme")):
-            continue
-        # ⚠️ `premium` n'a PAS de branche a lui : c'est le `else` de la chaine, donc le mode
-        # PAR DEFAUT. Le rater ferait croire que le triplet 50/150/300 n'est verifiable qu'aux
-        # deux bouts -- alors que la valeur du milieu est dans le code, juste ailleurs.
-        if g.value == "fast" and n.orelse:
-            queue = n.orelse
-            while len(queue) == 1 and isinstance(queue[0], ast.If):
-                queue = queue[0].orelse
-            if queue:
-                _lit(queue, out.setdefault("premium", {}))
-        d = out.setdefault(g.value, {})
-        for st in n.body:
-            if (isinstance(st, ast.Assign) and len(st.targets) == 1
-                    and isinstance(st.targets[0], ast.Subscript)
-                    and isinstance(st.targets[0].slice, ast.Constant)
-                    and isinstance(st.value, ast.Constant)
-                    and isinstance(st.value.value, (int, float))):
-                d[str(st.targets[0].slice.value)] = float(st.value.value)
-    return out
+    for n in ast.parse(p.read_text(encoding="utf-8")).body:
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.target.id == "_MODE_BUDGETS" and n.value:
+            table = ast.literal_eval(n.value)
+            return {mode: {cle: float(v) for cle, v in d.items()} for mode, d in table.items()}
+    raise RuntimeError(f"_MODE_BUDGETS introuvable dans {p.name} : le controle D ne compare plus rien")
 
 
 def _sweep_symboles(fichiers, sym) -> tuple[int, int]:

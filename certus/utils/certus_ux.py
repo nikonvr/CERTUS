@@ -627,6 +627,7 @@ QTableCornerButton::section {{
 /* -- Checkboxes and Radio Buttons ------------------------------------- */
 QCheckBox, QRadioButton {{
     spacing: 8px;
+    min-height: {ClickTarget.MIN_HEIGHT}px;
     font-size: 9.5pt;
     color: {text_main};
 }}

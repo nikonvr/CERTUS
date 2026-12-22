@@ -36,7 +36,6 @@ from certus.ui.certus_ui import (
     CertusCard,
     CertusStatusPill,
     CertusTheme,
-    CertusThemeToggle,
     EnhancedProgressWidget,
     confirm_stop_with_timeout,
     get_export_config,
@@ -219,11 +218,6 @@ class MetalBaseWorkflowMixin(_MetalBaseHost):
         self.progress_widget.setToolTip("Optimization progress and live convergence feedback.")
 
         self.status_bar.addPermanentWidget(self.progress_widget)
-
-        self.btn_theme = CertusThemeToggle(self)
-        self.btn_theme.setToolTip("Toggle between light and dark themes.")
-
-        self.status_bar.addPermanentWidget(self.btn_theme)
 
     def _metal_start_optimization(
         self,

@@ -131,7 +131,7 @@ def _build_toast_class():
             self._duration_ms = int(duration_ms)
 
             bg, fg, accent = _variant_colors(variant)
-            from certus.utils.certus_ux import Radius
+            from certus.utils.certus_ux import ClickTarget, Radius
 
             self.setObjectName("CertusToastStack")
             self.setStyleSheet(
@@ -156,7 +156,8 @@ def _build_toast_class():
                     background: transparent;
                     color: {fg};
                     border: none;
-                    padding: 0px 4px;
+                    padding: 0px;
+                    min-width: {ClickTarget.MIN_HEIGHT}px;
                     font-size: 12pt;
                 }}
                 QPushButton#toast-close:hover {{
@@ -211,9 +212,10 @@ def _build_toast_class():
             close_btn = QPushButton("✕", self)
             close_btn.setObjectName("toast-close")
             close_btn.setToolTip("Dismiss notification")
-            close_btn.setAccessibleName("Dismiss notification")  # the caption is a glyph, and a toast is built after any pass
+            # The caption is a glyph, and a toast is built after any naming pass. Three can be on screen: the name says which one.
+            close_btn.setAccessibleName(f"Dismiss notification: {title or text}")
             close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-            close_btn.setFixedSize(22, 22)
+            close_btn.setFixedSize(ClickTarget.MIN_HEIGHT, ClickTarget.MIN_HEIGHT)
             close_btn.clicked.connect(self._dismiss)
             root.addWidget(close_btn, 0, Qt.AlignmentFlag.AlignTop)
 

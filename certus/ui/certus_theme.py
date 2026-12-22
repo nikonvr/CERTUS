@@ -45,6 +45,7 @@ from certus.ui.certus_qt_widgets import QColor, QGraphicsDropShadowEffect
 # here rather than restated. `certus/utils/certus_ux.py` imports only `dataclasses` and
 # `typing` at module level, so this cannot cycle back; and `ui -> utils` is the allowed
 # direction (it is `utils -> ui` that CLAUDE.md counts as an inversion).
+from certus.utils.certus_ux import ClickTarget
 from certus.utils.certus_ux import Typography as _Typography
 
 #: The two inks a solid button's label is drawn in: white, and the dark ink of the light theme. A label is
@@ -1151,8 +1152,8 @@ class CertusTheme:
             }}
 
             /* ── Checkboxes / Radio ───────────────────────────────────────────── */
-            QCheckBox {{ color: {CertusTheme.TEXT_MAIN}; spacing: 6px; }}
-            QRadioButton {{ color: {CertusTheme.TEXT_MAIN}; spacing: 6px; }}
+            QCheckBox {{ color: {CertusTheme.TEXT_MAIN}; spacing: 6px; min-height: {ClickTarget.MIN_HEIGHT}px; }}
+            QRadioButton {{ color: {CertusTheme.TEXT_MAIN}; spacing: 6px; min-height: {ClickTarget.MIN_HEIGHT}px; }}
             QCheckBox::indicator, QRadioButton::indicator {{
                 width: 14px;
                 height: 14px;

@@ -110,7 +110,7 @@ from certus.ui.certus_qt_widgets import (
     QVBoxLayout,
     QWidget,
 )
-from certus.utils.certus_ux import Typography
+from certus.utils.certus_ux import ClickTarget, Typography
 
 if SVG_AVAILABLE:
     from PyQt6.QtSvgWidgets import QSvgWidget
@@ -235,6 +235,7 @@ class CertusHub(CertusDialogMixin, QMainWindow):
             QCheckBox {{ 
                 color: {CertusTheme.TEXT_MAIN}; 
                 spacing: {CertusTheme.SPACING_MD}px; 
+                min-height: {ClickTarget.MIN_HEIGHT}px;
                 font-weight: {CertusTheme.FONT_WEIGHT_MEDIUM};
                 font-family: {CertusTheme.FONT_FAMILY};
             }}
@@ -492,7 +493,7 @@ class CertusHub(CertusDialogMixin, QMainWindow):
 
         self.chk_export.setChecked(auto_export_val)
 
-        self.chk_export.setToolTip("Automatically generate Excel/HTML reports after calculationation.")
+        self.chk_export.setToolTip("Automatically generate Excel/HTML reports after the calculation.")
 
         self.chk_export.setFont(CertusTheme.get_font(CertusTheme.FONT_SIZE_BASE))
 

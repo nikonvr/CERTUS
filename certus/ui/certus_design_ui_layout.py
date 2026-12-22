@@ -962,6 +962,7 @@ class LayoutManager:
                 ("layers", "LAYERS"),
                 ("thickness", "TOTAL THICKNESS"),
                 ("best", "BEST RMSE (SESSION)"),
+                ("minimum", "LOCAL MINIMUM"),
                 ("status", "STATUS"),
             ]
         )

@@ -195,12 +195,18 @@
                 uses a weighted residual Jacobian in the supported normal-incidence path, with a cost agreement
                 check against the production objective. The separate PGLOBAL branch samples and clusters candidates
                 before refining representatives.</p>
+            <p>The <strong>Synthesis</strong> tab shows <strong>LOCAL MINIMUM: Certified</strong> when the design is
+                within 0.01 nm of a point where the merit has zero slope and positive curvature in every free
+                direction, checked with exact second derivatives. Layers held at the <em>Min. Layer</em> floor are
+                allowed for. This proves a local minimum, not the global one. It is not tested at oblique incidence or
+                with absorbing layers.</p>
             <table>
                 <caption>Options stored in the design file's <code>optimization</code> block</caption>
                 <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
                     <tr><td><code>memetic_polisher</code></td><td><code>lbfgs_then_lm</code></td>
-                        <td>Also accepts <code>lbfgs</code> and <code>lm</code>.</td></tr>
+                        <td>Also accepts <code>lbfgs</code>, <code>lm</code> and <code>cubic_newton</code> (Newton's method with exact second derivatives,
+                            to try on filters of many layers).</td></tr>
                     <tr><td><code>memetic_workers</code></td><td>1</td>
                         <td>Number of candidate polishes run in parallel. Use the same setting for paired benchmarks.</td></tr>
                     <tr><td><code>memetic_robust_sigma_nm</code></td><td>0</td>
@@ -278,7 +284,7 @@
                 is nominal, so evaluate the exported final stack under errors as well.</p>
             <ul>
                 <li>The criterion requires the normal-incidence, real-index fast context and an available
-                    <code>lm</code> or <code>lbfgs_then_lm</code> polisher. The residuals must reproduce the
+                    <code>lm</code>, <code>lbfgs_then_lm</code> or <code>cubic_newton</code> polisher. The residuals must reproduce the
                     production merit, and the layer bounds must respect the active thickness floor.</li>
                 <li>If these conditions fail, the log explains the fallback and warns that the robustness
                     setting was ignored. Check the optimization log before interpreting a run as robust.</li>

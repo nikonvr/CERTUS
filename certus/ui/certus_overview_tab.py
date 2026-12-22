@@ -97,14 +97,16 @@ class CertusKpiBanner(QFrame):
             f" border: 1px solid {CertusTheme.BORDER}; border-radius: 8px; }}"
         )
 
-    def set_value(self, key: str, value: str, tone: str = "primary") -> None:
-        """Update one KPI. Unknown keys are ignored rather than raising."""
+    def set_value(self, key: str, value: str, tone: str = "primary", tooltip: str | None = None) -> None:
+        """Update one KPI, and its tooltip when one is given. Unknown keys are ignored rather than raising."""
         lbl = self._values.get(key)
         if lbl is None:
             logging.getLogger("CERTUS").debug("Unknown KPI key %r", key)
             return
         try:
             lbl.setText(str(value))
+            if tooltip is not None:
+                lbl.setToolTip(tooltip)
             lbl.setStyleSheet(f"color: {_tone_color(tone)}; font-size: {Typography.H2}pt; font-weight: 700;")
         except RuntimeError:  # widget already destroyed
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)

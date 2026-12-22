@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 
 from certus.core.certus_core import NUMERICAL_FAULT_EXCEPTIONS
+from certus.core.certus_design_worker_utils import optim_var_indices_from_stack
 
 if TYPE_CHECKING:
+    from certus.core.certus_design_certificate import MinimumCertificate
+
     class _FinalCleanupHost(Protocol):
         ui: Any
 
@@ -21,6 +25,49 @@ else:
 
 
 class FinalCleanupMixin(_FinalCleanupHost):
+    def _normal_cost_context(self) -> Any:
+        """The merit of the window's design at normal incidence, or None when it has no wavelength or no target."""
+        from certus.core.certus_design_cost_context import prepare_design_cost_context
+        from certus.core.certus_design_worker_utils import (
+            design_substrate_thickness_nm,
+            optim_backside_flags_from_cfg,
+        )
+
+        wls = np.asarray(self.ui._get_optim_wls(), dtype=np.float64)
+        tgts = [t for t in self.ui._get_tgts() if t.valid()]
+        if len(wls) == 0 or not tgts:
+            return None
+        has_back_stack, has_back_calc, back_stack = optim_backside_flags_from_cfg(
+            {
+                "back": self.ui.back_check.isChecked(),
+                "use_back_coat": self.ui.back_coat_check.isChecked(),
+                "stack_back": self.ui._get_back_stack(),
+            }
+        )
+        ep_back = np.asarray(self.ui.ep_back_current) if self.ui.ep_back_current is not None else np.array([])
+        return prepare_design_cost_context(
+            self.ui._get_materials(), self.ui._get_front_stack(), wls, tgts,
+            stack_back=back_stack, ep_back=ep_back, has_back_stack=has_back_stack, has_back_calc=has_back_calc,
+            substrate_thickness_nm=design_substrate_thickness_nm(self.ui),
+        )
+
+    def minimum_certificate(self, ep: Any) -> MinimumCertificate | None:
+        """Is the design `ep` a local minimum of the window's merit? None where the question has no answer here."""
+        from certus.core.certus_design_certificate import certify_local_minimum
+
+        if getattr(self.ui, "oblique_mode", False) or ep is None:
+            return None
+        try:
+            stack = self.ui._get_front_stack()
+            context = self._normal_cost_context()
+            if context is None or len(ep) != len(stack) or len(stack) == 0:
+                return None
+            floors = self._min_layer_thickness([layer.mat for layer in stack])
+            return certify_local_minimum(context, ep, optim_var_indices_from_stack(stack), floors)
+        except (*NUMERICAL_FAULT_EXCEPTIONS, KeyError, TypeError, AttributeError, ValueError):
+            logging.getLogger("CERTUS").debug("No minimum certificate", exc_info=True)
+            return None
+
     def _final_cleanup(self) -> int | None:
         """Clean the final design: each thin layer removed or raised to its floor, then a last polish.
 
@@ -38,30 +85,11 @@ class FinalCleanupMixin(_FinalCleanupHost):
         if len(state) == 0 or len(ep0) != len(state):
             return None
         try:
-            from certus.core.certus_design_cost_context import prepare_design_cost_context
             from certus.core.certus_design_final_cleanup import design_cost_factory, final_cleanup
-            from certus.core.certus_design_worker_utils import (
-                design_substrate_thickness_nm,
-                optim_backside_flags_from_cfg,
-            )
 
-            wls = np.asarray(self.ui._get_optim_wls(), dtype=np.float64)
-            tgts = [t for t in self.ui._get_tgts() if t.valid()]
-            if len(wls) == 0 or not tgts:
+            context = self._normal_cost_context()
+            if context is None:
                 return None
-            has_back_stack, has_back_calc, back_stack = optim_backside_flags_from_cfg(
-                {
-                    "back": self.ui.back_check.isChecked(),
-                    "use_back_coat": self.ui.back_coat_check.isChecked(),
-                    "stack_back": self.ui._get_back_stack(),
-                }
-            )
-            ep_back = np.asarray(self.ui.ep_back_current) if self.ui.ep_back_current is not None else np.array([])
-            context = prepare_design_cost_context(
-                self.ui._get_materials(), self.ui._get_front_stack(), wls, tgts,
-                stack_back=back_stack, ep_back=ep_back, has_back_stack=has_back_stack, has_back_calc=has_back_calc,
-                substrate_thickness_nm=design_substrate_thickness_nm(self.ui),
-            )
             names = [row["mat"] for row in state]
             floors = {name: float(self._min_layer_thickness([name])[0]) for name in set(names)}
             result = final_cleanup(

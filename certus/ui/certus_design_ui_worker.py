@@ -240,9 +240,26 @@ class WorkerManager:
             banner.set_value("thickness", f"{total_nm:.1f} nm" if total_nm else PLACEHOLDER)
             best = getattr(self.ui, "_workflow_best_rmse", float("inf"))
             banner.set_value("best", f"{best:.6f}" if best != float("inf") else PLACEHOLDER)
+            self._show_minimum_certificate(banner, ep if valid else None)
             banner.set_value("status", "Evaluated" if valid else "No valid RMSE", "good" if valid else "warn")
         except (*NUMERICAL_FAULT_EXCEPTIONS, AttributeError, TypeError):
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
+
+    def _show_minimum_certificate(self, banner, ep) -> None:
+        """The Synthesis tile that says whether the design shown is a proven local minimum of its merit."""
+        certificate = self.ui.optimization_manager.minimum_certificate(ep)
+        limits = (
+            "A local minimum: no small change of the thicknesses lowers the merit.\n"
+            "It is not a proof of the global minimum: another design may be better."
+        )
+        if certificate is None or certificate.certified is None:
+            why = certificate.reason if certificate is not None else "normal incidence and valid targets are needed"
+            banner.set_value("minimum", PLACEHOLDER, "neutral", f"Not tested: {why}.\n{limits}")
+        elif certificate.certified:
+            banner.set_value("minimum", "Certified", "good",
+                             f"Certified within {certificate.distance_nm:.1e} nm: {certificate.reason}.\n{limits}")
+        else:
+            banner.set_value("minimum", "Not certified", "warn", f"Not certified: {certificate.reason}.\n{limits}")
 
     def _capped_global_budgets(self) -> tuple[int, int, int, int]:
         """Budgets of the global phase that seeds the Needle: the window's values, capped.

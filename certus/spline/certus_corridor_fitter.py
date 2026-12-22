@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 
 import numpy as np
 from scipy.optimize import minimize
@@ -158,6 +159,42 @@ def _fit_local_quadratic_rmse_profile(
         return out
     out.update(best_candidate)
     return out
+def _chi2_gradient(
+    cfg: SplineOptConfig,
+    sigma_knots: np.ndarray,
+    sig_t: float,
+    sig_r: float,
+    sigma_t_f: np.ndarray | None,
+    sigma_r_f: np.ndarray | None,
+) -> Callable[[np.ndarray], np.ndarray | None]:
+    """Derivative of the chi2 of the likelihood ratio mode, with respect to x = [d, n_slice..., L_slice...].
+
+    Chi2 is the sum of w (e / sigma)^2 over the masked grid, channel by channel. Each channel is the mean square error of
+    ``SplinePWLObjective`` with its weights divided by sigma^2, so its analytic derivative serves, times the number of points.
+    """
+    channels: list[tuple[SplinePWLObjective, float]] = []
+    for name, sig, sig_f in (("weight_t", sig_t, sigma_t_f), ("weight_r", sig_r, sigma_r_f)):
+        only = {"weight_t": 0.0, "weight_r": 0.0, name: 1.0}
+        objective = SplinePWLObjective(cfg.replace(spline_pure_spectral_objective=True, **only), sigma_knots)
+        weight = float(getattr(cfg, name))
+        if weight <= 0.0 or not (objective._use_t or objective._use_r):
+            continue
+        noise = float(sig) if sig_f is None else np.asarray(sig_f, dtype=np.float64).ravel()
+        objective.w_t = objective.w_t / noise**2
+        channels.append((objective, weight * objective.n_pix))
+
+    def gradient(x_full: np.ndarray) -> np.ndarray | None:
+        total = np.zeros(np.asarray(x_full).size, dtype=np.float64)
+        for objective, scale in channels:
+            part = objective.analytic_gradient(x_full)
+            if part is None:
+                return None
+            total += scale * part
+        return total
+
+    return gradient
+
+
 def _fit_nodes_at_fixed_d(
     cfg: SplineOptConfig,
     sigma_knots: np.ndarray,
@@ -308,8 +345,9 @@ def _fit_nodes_at_fixed_d(
             e = np.asarray(t_exp_f, dtype=np.float64) - t_th
             if sigma_t_f is not None:
                 st = np.asarray(sigma_t_f, dtype=np.float64).ravel()
-                if st.size == e.size:
-                    chi += float(cfg.weight_t) * float(np.dot(w, (e / st) ** 2))
+                if st.size != e.size:
+                    return 1e30  # as in _chi2_masked_constant_sigma: no chi2 without this channel
+                chi += float(cfg.weight_t) * float(np.dot(w, (e / st) ** 2))
             else:
                 chi += float(cfg.weight_t) * float(np.dot(w, (e / float(sig_t)) ** 2))
         if cfg.data_type in (DataType.REFLECTION, DataType.BOTH) and r_exp_f is not None and float(cfg.weight_r) > 0:
@@ -320,8 +358,9 @@ def _fit_nodes_at_fixed_d(
             e = np.asarray(r_exp_f, dtype=np.float64) - r_th
             if sigma_r_f is not None:
                 sr = np.asarray(sigma_r_f, dtype=np.float64).ravel()
-                if sr.size == e.size:
-                    chi += float(cfg.weight_r) * float(np.dot(w, (e / sr) ** 2))
+                if sr.size != e.size:
+                    return 1e30
+                chi += float(cfg.weight_r) * float(np.dot(w, (e / sr) ** 2))
             else:
                 chi += float(cfg.weight_r) * float(np.dot(w, (e / float(sig_r)) ** 2))
 
@@ -384,6 +423,10 @@ def _fit_nodes_at_fixed_d(
 
     from certus.spline.spline_objective import spline_pwl_analytic_grad_supported
 
+    # The derivative is the one of the objective in use. Until 2026-12-22 the likelihood ratio mode received the one of the
+    # mean square error, about 1e5 times too small: the refit stopped at once, with a chi2 several times too large.
+    _grad_full = _chi2_gradient(cfg, sk, sig_t, sig_r, sigma_t_f, sigma_r_f) if use_lr else obj_stage.analytic_gradient
+
     def _jac_nodes(x_nodes: np.ndarray) -> np.ndarray | None:
 
         if not spline_pwl_analytic_grad_supported(cfg):
@@ -391,7 +434,7 @@ def _fit_nodes_at_fixed_d(
 
         x_full = _pack(x_nodes)
 
-        g_full = obj_stage.analytic_gradient(x_full)
+        g_full = _grad_full(x_full)
 
         if g_full is None:
             return None
@@ -528,6 +571,7 @@ def _fit_nodes_at_fixed_d(
     # regularization penalty would be incorrectly rejected, narrowing the corridor.
     # We lazily evaluate the seed RMSE only when the gate might trigger.
     keep_seed = False
+    keep_seed_tol = float("nan")  # reported as such when the gate is off: no tolerance was applied
     if bool(keep_nominal_seed_if_refit_worse) and np.isfinite(rmse):
         rmse_seed_for_gate, _, _, _ = _eval_seed_rmse()
         keep_seed_tol = max(

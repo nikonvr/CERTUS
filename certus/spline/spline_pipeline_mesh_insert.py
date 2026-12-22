@@ -15,7 +15,9 @@ from .spline_pipeline_utils import (
 """Main spline pipeline: JSON logging, RMSE snapshots, worker orchestration."""
 import logging
 import time
+from functools import partial
 from threading import Event
+from typing import Any
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
@@ -38,118 +40,84 @@ from certus.spline.spline_objective import (
 )
 from certus.utils.certus_copy_utils import copy_spline_result
 
+#: Fields of the former polish: the mesh has changed, they no longer describe the current n(sigma), k(sigma).
+_STALE_AFTER_A_NEW_MESH = (
+    "spectral_rmse_seg_spline_sigma",
+    "spectral_rmse_polished_value",
+    "spectral_rmse_global_best_value",
+    "spectral_rmse_best_value",
+    "spectral_rmse_polished_best_value",
+    "spectral_rmse_polished_label",
+    "spectral_rmse_global_best_label",
+    "spectral_rmse_best_label",
+    "spectral_rmse_global_best_source",
+    "spectral_rmse_polished_source",
+    "spectral_rmse_polished_status",
+    "spectral_rmse_global_best_status",
+    "n_lam_seg_spline_sigma",
+    "k_lam_seg_spline_sigma",
+    "d_nm_seg_spline_sigma",
+)
 
-def insert_manual_sigma_nodes(
-    cfg: SplineOptConfig,
-    base_result: dict,
-    stop_event: Event,
-    extra_sigma_knots: np.ndarray,
-    target_sigma_knots: np.ndarray | None = None,
-    force_reopt: bool = False,
-    progress_cb=None,
-    live_cb=None,
-) -> dict:
-    """Insert one or more user-defined sigma knots and re-optimize locally.
 
-    Standard mode only (no split sigma_knots_n / sigma_knots_L).
-    Insertions remain guarded by RMSE checks. Explicit target-mesh reductions are
-    accepted as long as the local polish returns a finite result, so manual knot
-    deletions can be re-optimized without being rolled back solely because RMSE rises.
-    Returns the updated result dict (or base_result unchanged on skip/rollback/fallback).
-    """
-    log = logging.getLogger("CERTUS")
-    out = dict(base_result)  # shallow copy – keys replaced atomically on accept
+class _InsertionStopped(Exception):
+    """The insertion ends before the polish: nothing to do ("skip") or no usable start ("fallback")."""
 
+    def __init__(self, outcome: str, reason: str, sentence: str, level: int = logging.INFO) -> None:
+        super().__init__(sentence)
+        self.outcome = outcome
+        self.reason = reason
+        self.level = level
+
+    def write(self, log: logging.Logger) -> None:
+        _log_spline_pipeline_json(log, f"manual_node_insert_{self.outcome}", seq="05b", reason=self.reason)
+        log.log(self.level, "INDEX_SPLINE [MANUAL NODE INSERT] %s: %s", self.outcome.capitalize(), self)
+
+
+def _knots_of_the_result(out: dict) -> np.ndarray:
+    """The sigma knots of a result in standard mode, at least two of them."""
     if "sigma_knots_n" in out or "sigma_knots_L" in out:
-        _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="split_knot_mode")
-        log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: split-knot mode detected.")
-        return base_result
-
+        raise _InsertionStopped("skip", "split_knot_mode", "split-knot mode detected.")
     sk = np.asarray(out.get("sigma_knots", []), dtype=np.float64).ravel()
     if sk.size < 2:
-        _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="sigma_knots_too_small")
-        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] Skip: sigma_knots has < 2 elements.")
-        return base_result
+        raise _InsertionStopped("skip", "sigma_knots_too_small", "sigma_knots has < 2 elements.", logging.WARNING)
+    return sk
 
-    target_raw = np.asarray(target_sigma_knots if target_sigma_knots is not None else [], dtype=np.float64).ravel()
-    base_offset = float(out.get("substrate_n_offset", 0.0))
-    cfg_offset = float(getattr(cfg, "substrate_n_offset", 0.0) or 0.0)
-    offset_changed = abs(cfg_offset - base_offset) > 1e-12
-    if target_raw.size > 0:
-        if not np.all(np.isfinite(target_raw)):
-            _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="target_sigma_not_finite")
-            log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: target sigma knots contain non-finite values.")
-            return base_result
-        sk_new = np.unique(np.sort(target_raw))
-        if sk_new.size < 2:
-            _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="target_sigma_too_small")
-            log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: target sigma knot count < 2.")
-            return base_result
-        sigma_lo = float(np.min(sk))
-        sigma_hi = float(np.max(sk))
-        tol = max(1e-12, 1e-8 * max(abs(sigma_lo), abs(sigma_hi), 1.0))
-        if np.any(sk_new < (sigma_lo - tol)) or np.any(sk_new > (sigma_hi + tol)):
-            _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="target_sigma_out_of_range")
-            log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: target sigma knots out of base range.")
-            return base_result
-        if _should_skip_manual_insert_for_equal_mesh(
-            sk_new,
-            sk,
-            offset_changed=offset_changed,
-            force_reopt=force_reopt,
-        ):
-            _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="target_sigma_equals_base")
-            log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: target sigma knots equal current mesh.")
-            return base_result
-        extra_sorted = np.asarray([], dtype=np.float64)
-    else:
+
+def _requested_mesh(
+    sk: np.ndarray,
+    extra_sigma_knots: np.ndarray,
+    target_raw: np.ndarray,
+    *,
+    offset_changed: bool,
+    force_reopt: bool,
+) -> tuple[np.ndarray, np.ndarray]:
+    """(new knots, knots added one by one), from the target mesh when there is one, else from the extra knots."""
+    if target_raw.size == 0:
         extra_sorted = _validated_extra_sigma_knots(sk, extra_sigma_knots)
         if extra_sorted.size == 0:
-            _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="no_valid_extra_sigma_knots")
-            log.info("INDEX_SPLINE [MANUAL NODE INSERT] Skip: no valid extra sigma knots (duplicates or out of range).")
-            return base_result
-        sk_new = np.sort(np.concatenate([sk, extra_sorted]))
+            raise _InsertionStopped("skip", "no_valid_extra_sigma_knots", "no valid extra sigma knots (duplicates or out of range).")
+        return np.sort(np.concatenate([sk, extra_sorted])), extra_sorted
 
-    mesh_summary = _sigma_mesh_change_summary_for_log(sk, sk_new)
+    if not np.all(np.isfinite(target_raw)):
+        raise _InsertionStopped("skip", "target_sigma_not_finite", "target sigma knots contain non-finite values.")
+    sk_new = np.unique(np.sort(target_raw))
+    if sk_new.size < 2:
+        raise _InsertionStopped("skip", "target_sigma_too_small", "target sigma knot count < 2.")
+    sigma_lo = float(np.min(sk))
+    sigma_hi = float(np.max(sk))
+    tol = max(1e-12, 1e-8 * max(abs(sigma_lo), abs(sigma_hi), 1.0))
+    if np.any(sk_new < (sigma_lo - tol)) or np.any(sk_new > (sigma_hi + tol)):
+        raise _InsertionStopped("skip", "target_sigma_out_of_range", "target sigma knots out of base range.")
+    if _should_skip_manual_insert_for_equal_mesh(sk_new, sk, offset_changed=offset_changed, force_reopt=force_reopt):
+        raise _InsertionStopped("skip", "target_sigma_equals_base", "target sigma knots equal current mesh.")
+    return sk_new, np.asarray([], dtype=np.float64)
 
-    rmse_ref = _reference_rmse_of_the_base_result(out)
-    if not np.isfinite(rmse_ref):
-        _log_spline_pipeline_json(log, "manual_node_insert_skip", seq="05b", reason="rmse_not_finite")
-        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] Skip: reference RMSE not finite.")
-        return base_result
 
-    K_before = int(sk.size)
-    K_new = int(sk_new.size)
-
-    # Snap sk_new to base knots when K is identical and positions match at floating-point level.
-    # Lambda→sigma conversion in the dialog can shift sigma values by ~1e-12..1e-10.
-    # Even a sub-epsilon shift can change n_mono_segment_flags (chain structure), causing
-    # project_n_pwl_monotone_chains inside encode_physical_n_to_xi_n to modify the n values
-    # and produce a grossly wrong x0 (RMSE×2 or worse).
-    if target_raw.size > 0 and K_new == K_before and np.allclose(sk_new, sk, rtol=1e-9, atol=1e-11):
-        sk_new = sk.copy()
-        log.debug(
-            "INDEX_SPLINE [MANUAL NODE INSERT] sk_new snapped to base sk (K=%d, fp-level match).",
-            K_before,
-        )
-
-    xb_sk = build_segment_optimizer_x_vector(out, cfg)
-    if xb_sk is None:
-        _log_spline_pipeline_json(
-            log, "manual_node_insert_fallback", seq="05b", reason="build_segment_optimizer_failed"
-        )
-        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] Fallback: cannot build x vector from result.")
-        return base_result
-    x_ref, _ = xb_sk
-
-    try:
-        n_phys = x_slice_n_to_physical_nodes(x_ref[1 : 1 + K_before], sk, cfg.n_mono_band_nm)
-        L_nodes = np.asarray(x_ref[1 + K_before : 1 + 2 * K_before], dtype=np.float64).copy()
-    except NUMERICAL_FAULT_EXCEPTIONS as ex:
-        _log_spline_pipeline_json(log, "manual_node_insert_fallback", seq="05b", reason=f"decode_failed:{ex}")
-        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] Fallback: node decode failed: %s", ex)
-        return base_result
-
+def _nodes_on_new_mesh(
+    log: logging.Logger, sk: np.ndarray, n_phys: np.ndarray, L_nodes: np.ndarray, sk_new: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The current n(sigma) and ln k(sigma) read at the new knots."""
     # ── WARM START: project current n(σ), k(σ) onto the new knot mesh ──────────
     # This is the single most critical step for RMSE stability during knot
     # insertion/removal.  We use PCHIP (Piecewise Cubic Hermite Interpolating
@@ -179,8 +147,8 @@ def insert_manual_sigma_nodes(
 
     log.debug(
         "INDEX_SPLINE [MANUAL NODE INSERT] warm-start | K %d -> %d | n_range=[%.4f, %.4f] | L_range=[%.4f, %.4f] | n_new_range=[%.4f, %.4f] | L_new_range=[%.4f, %.4f]",
-        K_before,
-        K_new,
+        int(sk.size),
+        int(sk_new.size),
         n_lo,
         n_hi,
         L_lo_data,
@@ -190,13 +158,39 @@ def insert_manual_sigma_nodes(
         float(np.min(L_nodes_new)),
         float(np.max(L_nodes_new)),
     )
+    return n_phys_new, L_nodes_new
+
+
+def _start_vector(
+    log: logging.Logger, cfg: SplineOptConfig, out: dict, sk: np.ndarray, sk_new: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """(start vector, bounds) of the polish on the new mesh, from the current result."""
+    K_before = int(sk.size)
+    K_new = int(sk_new.size)
+
+    xb_sk = build_segment_optimizer_x_vector(out, cfg)
+    if xb_sk is None:
+        raise _InsertionStopped(
+            "fallback", "build_segment_optimizer_failed", "cannot build x vector from result.", logging.WARNING
+        )
+    x_ref, _ = xb_sk
+
+    try:
+        n_phys = x_slice_n_to_physical_nodes(x_ref[1 : 1 + K_before], sk, cfg.n_mono_band_nm)
+        L_nodes = np.asarray(x_ref[1 + K_before : 1 + 2 * K_before], dtype=np.float64).copy()
+    except NUMERICAL_FAULT_EXCEPTIONS as ex:
+        raise _InsertionStopped(
+            "fallback", f"decode_failed:{ex}", f"node decode failed: {ex}", logging.WARNING
+        ) from ex
+
+    n_phys_new, L_nodes_new = _nodes_on_new_mesh(log, sk, n_phys, L_nodes, sk_new)
 
     try:
         bounds_new, x0_new, L_lo, L_hi = _bounds_x0_for_sigma_knots(cfg, sk_new)
     except NUMERICAL_FAULT_EXCEPTIONS as ex:
-        _log_spline_pipeline_json(log, "manual_node_insert_fallback", seq="05b", reason=f"bounds_failed:{ex}")
-        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] Fallback: _bounds_x0_for_sigma_knots failed: %s", ex)
-        return base_result
+        raise _InsertionStopped(
+            "fallback", f"bounds_failed:{ex}", f"_bounds_x0_for_sigma_knots failed: {ex}", logging.WARNING
+        ) from ex
 
     # ── CONSTRUCT INITIAL GUESS x0 FOR L-BFGS-B ───────────────────────────────
     # x0 layout: [d_nm, ξ_n_0..ξ_n_{K-1}, L_0..L_{K-1}]
@@ -206,7 +200,11 @@ def insert_manual_sigma_nodes(
     x0_new[0] = float(np.clip(float(x_ref[0]), bounds_new[0, 0], bounds_new[0, 1]))
     x0_new[1 : 1 + K_new] = physical_nodes_to_x_slice_n(n_phys_new, sk_new, cfg.n_mono_band_nm)
     x0_new[1 + K_new : 1 + 2 * K_new] = np.clip(L_nodes_new, L_lo, L_hi)
+    return x0_new, bounds_new
 
+
+def _polish_budget(cfg: SplineOptConfig) -> int:
+    """Number of evaluations given to the polish of a new mesh."""
     # ── ITERATION BUDGET ──────────────────────────────────────────────────────
     # The polish budget determines convergence depth.  For manual operations
     # (user clicking buttons in the dialog), we want deep convergence by default.
@@ -217,209 +215,61 @@ def insert_manual_sigma_nodes(
     # use a much larger iteration budget than the standard mesh polish by default.
     mf_override = getattr(cfg, "manual_node_insert_polish_maxfun", None)
     if mf_override is not None:
-        mf_ins = int(mf_override)
-    else:
-        mf_ins = int(max(2000, 4 * max(300, mf_base)))
+        return int(mf_override)
+    return int(max(2000, 4 * max(300, mf_base)))
 
-    op_id = f"05b-{time.time_ns()}"
 
-    _log_manual_insert_decision(
-        log,
-        event="manual_node_insert_attempt",
-        op_id=op_id,
-        decision="attempt",
-        reason="polish_requested",
-        K_before=K_before,
-        K_after=K_new,
-        rmse_ref=float(rmse_ref),
-        rmse_cand=None,
-        mesh_summary=mesh_summary,
-        extra_sigma_knots=extra_sorted.tolist(),
-        explicit_mesh_edit=bool(target_raw.size > 0),
-        explicit_k_reduction=bool(target_raw.size > 0 and K_new < K_before),
-        force_reopt=bool(force_reopt),
-        maxfun=mf_ins,
-    )
-    delta_ns = float(out.get("substrate_n_offset", 0.0))
-    log.debug(
-        "INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | K=%d -> K=%d | extra_sigma=%s | RMSE_ref=%.8f | maxfun=%d | delta_ns=%+.6f | before_lambda=%s | after_lambda=%s | removed=%s | added=%s",
-        op_id,
-        K_before,
-        K_new,
-        np.array2string(extra_sorted, precision=6, separator=", "),
-        rmse_ref,
-        mf_ins,
-        delta_ns,
-        mesh_summary["mesh_before_lambda_summary"],
-        mesh_summary["mesh_after_lambda_summary"],
-        mesh_summary["mesh_removed_lambda_summary"],
-        mesh_summary["mesh_added_lambda_summary"],
-    )
+def _refusal(
+    cfg: SplineOptConfig,
+    rmse_ref: float,
+    rmse_cand: float,
+    *,
+    mesh_edit: bool,
+    k_reduction: bool,
+    force_reopt: bool,
+) -> tuple[str, int, str] | None:
+    """(reason, log level, sentence) when the polished mesh is refused, None when it is kept.
 
-    try:
-        pack = _spectral_polish_node_mesh_profile(
-            cfg,
-            out,
-            x0_new,
-            sk_new,
-            bounds_new,
-            stop_event=stop_event,
-            maxfun=mf_ins,
-            progress_cb=progress_cb,
-        )
-    except NUMERICAL_FAULT_EXCEPTIONS as ex:
-        _log_spline_pipeline_json(
-            log,
-            "manual_node_insert_fallback",
-            seq="05b",
-            op_id=op_id,
-            reason=f"polish_exception:{ex}",
-            K_before=K_before,
-            K_after=K_new,
-        )
-        log.warning(
-            "INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | Fallback: polish exception: %s",
-            op_id,
-            ex,
-        )
-        return base_result
-
-    if pack is None:
-        _log_spline_pipeline_json(
-            log,
-            "manual_node_insert_fallback",
-            seq="05b",
-            op_id=op_id,
-            reason="polish_returned_None",
-            K_before=K_before,
-            K_after=K_new,
-        )
-        log.info(
-            "INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | Fallback: polish returned None.",
-            op_id,
-        )
-        return base_result
-
-    rmse_cand_raw = pack.get("spectral_rmse")
-    rmse_cand = float(rmse_cand_raw) if rmse_cand_raw is not None else float("inf")
-
-    is_explicit_mesh_edit = target_raw.size > 0
-    is_explicit_k_reduction = bool(is_explicit_mesh_edit and K_new < K_before)
-
+    An inserted knot must lower the RMSE. A mesh drawn by the user may raise it within the tolerance;
+    a removal of knots asked with `force_reopt` may raise it freely.
+    """
     if not np.isfinite(rmse_cand):
-        _log_manual_insert_decision(
-            log,
-            event="manual_node_insert_rejected",
-            op_id=op_id,
-            decision="reject",
-            reason="rmse_candidate_not_finite",
-            K_before=K_before,
-            K_after=K_new,
-            rmse_ref=float(rmse_ref),
-            rmse_cand=None,
-            mesh_summary=mesh_summary,
-            extra_sigma_knots=extra_sorted.tolist(),
-            explicit_mesh_edit=bool(is_explicit_mesh_edit),
-            explicit_k_reduction=bool(is_explicit_k_reduction),
-            force_reopt=bool(force_reopt),
-        )
-        log.warning(
-            "INDEX_SPLINE [MANUAL NODE INSERT] Rejected: attempt=%s | RMSE candidate non-finite - rollback.",
-            op_id,
-        )
-        return base_result
-
-    if (not is_explicit_k_reduction) and _spl_rmse_regression_exceeds_tolerance(cfg, rmse_ref, rmse_cand):
-        _log_manual_insert_decision(
-            log,
-            event="manual_node_insert_rejected",
-            op_id=op_id,
-            decision="reject",
-            reason="rmse_regression_exceeds_tolerance",
-            K_before=K_before,
-            K_after=K_new,
-            rmse_ref=float(rmse_ref),
-            rmse_cand=float(rmse_cand) if np.isfinite(rmse_cand) else None,
-            mesh_summary=mesh_summary,
-            extra_sigma_knots=extra_sorted.tolist(),
-            explicit_mesh_edit=bool(is_explicit_mesh_edit),
-            explicit_k_reduction=bool(is_explicit_k_reduction),
-            force_reopt=bool(force_reopt),
-            regression_abs=(float(rmse_cand - rmse_ref) if np.isfinite(rmse_cand) else None),
-            tolerance_abs=float(getattr(cfg, "manual_node_insert_max_rmse_regression_abs", 5e-5) or 5e-5),
-            tolerance_rel=float(getattr(cfg, "manual_node_insert_max_rmse_regression_rel", 0.0) or 0.0),
-        )
-        log.warning(
-            "INDEX_SPLINE [MANUAL NODE INSERT] Rejected: attempt=%s | RMSE regression exceeded tolerance - rollback.",
-            op_id,
-        )
-        return base_result
-
-    if is_explicit_k_reduction and rmse_cand > rmse_ref and not force_reopt:
-        if _spl_rmse_regression_exceeds_tolerance(cfg, rmse_ref, rmse_cand):
-            _log_manual_insert_decision(
-                log,
-                event="manual_node_insert_rejected",
-                op_id=op_id,
-                decision="reject",
-                reason="explicit_k_reduction_regression_exceeds_tolerance",
-                K_before=K_before,
-                K_after=K_new,
-                rmse_ref=float(rmse_ref),
-                rmse_cand=float(rmse_cand) if np.isfinite(rmse_cand) else None,
-                mesh_summary=mesh_summary,
-                extra_sigma_knots=extra_sorted.tolist(),
-                explicit_mesh_edit=bool(is_explicit_mesh_edit),
-                explicit_k_reduction=True,
-                force_reopt=bool(force_reopt),
-                regression_abs=(float(rmse_cand - rmse_ref) if np.isfinite(rmse_cand) else None),
-                tolerance_abs=float(getattr(cfg, "manual_node_insert_max_rmse_regression_abs", 5e-5) or 5e-5),
-                tolerance_rel=float(getattr(cfg, "manual_node_insert_max_rmse_regression_rel", 0.0) or 0.0),
+        return "rmse_candidate_not_finite", logging.WARNING, "RMSE candidate non-finite - rollback."
+    if k_reduction:
+        if rmse_cand > rmse_ref and not force_reopt and _spl_rmse_regression_exceeds_tolerance(cfg, rmse_ref, rmse_cand):
+            return (
+                "explicit_k_reduction_regression_exceeds_tolerance",
+                logging.WARNING,
+                "explicit K reduction exceeded RMSE tolerance - rollback.",
             )
-            log.warning(
-                "INDEX_SPLINE [MANUAL NODE INSERT] Rejected: attempt=%s | explicit K reduction exceeded RMSE tolerance - rollback.",
-                op_id,
-            )
-            return base_result
-        log.debug(
-            "INDEX_SPLINE [MANUAL NODE INSERT] Explicit K reduction accepted within tolerance: attempt=%s | K %d -> %d | RMSE %.8f -> %.8f.",
-            op_id,
-            K_before,
-            K_new,
-            rmse_ref,
-            rmse_cand,
+    elif _spl_rmse_regression_exceeds_tolerance(cfg, rmse_ref, rmse_cand):
+        return (
+            "rmse_regression_exceeds_tolerance",
+            logging.WARNING,
+            "RMSE regression exceeded tolerance - rollback.",
         )
+    if not mesh_edit and not _spl_rmse_improves_meaningfully(rmse_ref, rmse_cand):
+        return "no_meaningful_gain", logging.DEBUG, "no meaningful RMSE gain - rollback."
+    return None
 
-    if not is_explicit_mesh_edit and not _spl_rmse_improves_meaningfully(rmse_ref, rmse_cand):
-        _log_manual_insert_decision(
-            log,
-            event="manual_node_insert_rejected",
-            op_id=op_id,
-            decision="reject",
-            reason="no_meaningful_gain",
-            K_before=K_before,
-            K_after=K_new,
-            rmse_ref=float(rmse_ref),
-            rmse_cand=float(rmse_cand) if np.isfinite(rmse_cand) else None,
-            mesh_summary=mesh_summary,
-            extra_sigma_knots=extra_sorted.tolist(),
-            explicit_mesh_edit=bool(is_explicit_mesh_edit),
-            explicit_k_reduction=bool(is_explicit_k_reduction),
-            force_reopt=bool(force_reopt),
-        )
-        log.debug(
-            "INDEX_SPLINE [MANUAL NODE INSERT] Rejected: attempt=%s | no meaningful RMSE gain - rollback.",
-            op_id,
-        )
-        return base_result
 
+def _regression_fields(cfg: SplineOptConfig, reason: str, rmse_ref: float, rmse_cand: float) -> dict[str, Any]:
+    """How far the RMSE rose and what was allowed, for the two refusals that compare them."""
+    if not reason.endswith("regression_exceeds_tolerance"):
+        return {}
+    return {
+        "regression_abs": float(rmse_cand - rmse_ref),
+        "tolerance_abs": float(getattr(cfg, "manual_node_insert_max_rmse_regression_abs", 5e-5) or 5e-5),
+        "tolerance_rel": float(getattr(cfg, "manual_node_insert_max_rmse_regression_rel", 0.0) or 0.0),
+    }
+
+
+def _write_polished_mesh(log: logging.Logger, cfg: SplineOptConfig, out: dict, sk_new: np.ndarray, pack: dict) -> None:
+    """Put the polished mesh in the result `out`, with the spectra it gives."""
+    K_new = int(sk_new.size)
     x_new = np.asarray(pack["x_best"], dtype=np.float64)
     n_lam_new = np.asarray(pack["n_lam"], dtype=np.float64)
     k_lam_new = np.asarray(pack["k_lam"], dtype=np.float64)
-    d_new = float(pack["d_nm"])
-    mse_new = float(pack.get("spectral_mse", 0.0))
-    rmse_new = float(pack["spectral_rmse"])
-
     out["sigma_knots"] = sk_new
     out["n_seg"] = K_new - 1
     out["x"] = x_new
@@ -427,30 +277,12 @@ def insert_manual_sigma_nodes(
     out["L_nodes"] = np.asarray(x_new[1 + K_new : 1 + 2 * K_new], dtype=np.float64).copy()
     out["n_lam"] = n_lam_new
     out["k_lam"] = k_lam_new
-    out["d_nm"] = d_new
-    out["mse"] = mse_new
-    out["rmse"] = rmse_new
+    out["d_nm"] = float(pack["d_nm"])
+    out["mse"] = float(pack.get("spectral_mse", 0.0))
+    out["rmse"] = float(pack["spectral_rmse"])
     out["nk_profile_interp"] = str(pack.get("profile_interp", "smooth"))
-    # Clear stale polished RMSE fields: the mesh has changed, old polished values
-    # no longer correspond to the current n/k parameterisation.
-    for _stale_k in (
-        "spectral_rmse_seg_spline_sigma",
-        "spectral_rmse_polished_value",
-        "spectral_rmse_global_best_value",
-        "spectral_rmse_best_value",
-        "spectral_rmse_polished_best_value",
-        "spectral_rmse_polished_label",
-        "spectral_rmse_global_best_label",
-        "spectral_rmse_best_label",
-        "spectral_rmse_global_best_source",
-        "spectral_rmse_polished_source",
-        "spectral_rmse_polished_status",
-        "spectral_rmse_global_best_status",
-        "n_lam_seg_spline_sigma",
-        "k_lam_seg_spline_sigma",
-        "d_nm_seg_spline_sigma",
-    ):
-        out.pop(_stale_k, None)
+    for stale in _STALE_AFTER_A_NEW_MESH:
+        out.pop(stale, None)
     n_sub_base = (
         np.asarray(
             getattr(cfg, "substrate_n_base", None) if getattr(cfg, "substrate_n_base", None) is not None else cfg.n_sub,
@@ -464,28 +296,22 @@ def insert_manual_sigma_nodes(
     out["substrate_n_offset"] = float(getattr(cfg, "substrate_n_offset", out.get("substrate_n_offset", 0.0)) or 0.0)
     _sync_theoretical_tr_from_nk_dict(cfg, out, log=log, reason="manual_sigma_insertion_ok")
 
-    log_index_spline_d_trace(
-        log, "manual sigma insertion accepted (+ spectral sync)", d_new, detail=f"RMSE {rmse_ref:.8f}->{rmse_new:.8f}"
-    )
 
-    _log_manual_insert_decision(
-        log,
-        event="manual_node_insert_accepted",
-        op_id=op_id,
-        decision="accept",
-        reason="polish_converged",
-        K_before=K_before,
-        K_after=K_new,
-        rmse_ref=float(rmse_ref),
-        rmse_cand=float(rmse_new),
-        mesh_summary=mesh_summary,
-        extra_sigma_knots=extra_sorted.tolist(),
-        explicit_mesh_edit=bool(is_explicit_mesh_edit),
-        explicit_k_reduction=bool(is_explicit_k_reduction),
-        force_reopt=bool(force_reopt),
-        rmse_before=float(rmse_ref),
-        rmse_after=rmse_new,
-    )
+def _log_accepted_mesh(
+    log: logging.Logger,
+    cfg: SplineOptConfig,
+    out: dict,
+    op_id: str,
+    K_before: int,
+    rmse_ref: float,
+    mesh_summary: dict,
+    *,
+    is_explicit_k_reduction: bool,
+) -> None:
+    """The readable line of an accepted mesh; it says so when the RMSE went up."""
+    K_new = int(out["sigma_knots"].size)
+    rmse_new = out["rmse"]
+    d_new = out["d_nm"]
     rmse_delta_final = float(rmse_new - rmse_ref) if np.isfinite(rmse_new) and np.isfinite(rmse_ref) else float("nan")
     acceptance_rule = (
         "explicit_k_reduction_or_rmse_within_tolerance"
@@ -513,6 +339,172 @@ def insert_manual_sigma_nodes(
         mesh_summary["mesh_added_lambda_summary"],
         acceptance_rule,
         audit_status,
+    )
+
+
+def insert_manual_sigma_nodes(
+    cfg: SplineOptConfig,
+    base_result: dict,
+    stop_event: Event,
+    extra_sigma_knots: np.ndarray,
+    target_sigma_knots: np.ndarray | None = None,
+    force_reopt: bool = False,
+    progress_cb=None,
+    live_cb=None,
+) -> dict:
+    """Insert one or more user-defined sigma knots, or go to a target mesh, and re-optimize locally.
+
+    Standard mode only (no split sigma_knots_n / sigma_knots_L). Returns the updated result, or
+    `base_result` itself, unchanged, when there is nothing to do, when the polish fails, or when
+    `_refusal` turns its result down.
+    """
+    log = logging.getLogger("CERTUS")
+    out = dict(base_result)  # shallow copy: keys replaced atomically on accept
+    target_raw = np.asarray(target_sigma_knots if target_sigma_knots is not None else [], dtype=np.float64).ravel()
+    try:
+        sk = _knots_of_the_result(out)
+        base_offset = float(out.get("substrate_n_offset", 0.0))
+        cfg_offset = float(getattr(cfg, "substrate_n_offset", 0.0) or 0.0)
+        offset_changed = abs(cfg_offset - base_offset) > 1e-12
+        sk_new, extra_sorted = _requested_mesh(
+            sk, extra_sigma_knots, target_raw, offset_changed=offset_changed, force_reopt=force_reopt
+        )
+        mesh_summary = _sigma_mesh_change_summary_for_log(sk, sk_new)
+        rmse_ref = _reference_rmse_of_the_base_result(out)
+        if not np.isfinite(rmse_ref):
+            raise _InsertionStopped("skip", "rmse_not_finite", "reference RMSE not finite.", logging.WARNING)
+        K_before = int(sk.size)
+        K_new = int(sk_new.size)
+
+        # Snap sk_new to base knots when K is identical and positions match at floating-point level.
+        # Lambda→sigma conversion in the dialog can shift sigma values by ~1e-12..1e-10.
+        # Even a sub-epsilon shift can change n_mono_segment_flags (chain structure), causing
+        # project_n_pwl_monotone_chains inside encode_physical_n_to_xi_n to modify the n values
+        # and produce a grossly wrong x0 (RMSE×2 or worse).
+        if target_raw.size > 0 and K_new == K_before and np.allclose(sk_new, sk, rtol=1e-9, atol=1e-11):
+            sk_new = sk.copy()
+            log.debug(
+                "INDEX_SPLINE [MANUAL NODE INSERT] sk_new snapped to base sk (K=%d, fp-level match).",
+                K_before,
+            )
+
+        x0_new, bounds_new = _start_vector(log, cfg, out, sk, sk_new)
+    except _InsertionStopped as stopped:
+        stopped.write(log)
+        return base_result
+
+    is_explicit_mesh_edit = bool(target_raw.size > 0)
+    is_explicit_k_reduction = bool(is_explicit_mesh_edit and K_new < K_before)
+    mf_ins = _polish_budget(cfg)
+    op_id = f"05b-{time.time_ns()}"
+    log_decision = partial(
+        _log_manual_insert_decision,
+        log,
+        op_id=op_id,
+        K_before=K_before,
+        K_after=K_new,
+        rmse_ref=float(rmse_ref),
+        mesh_summary=mesh_summary,
+        extra_sigma_knots=extra_sorted.tolist(),
+        explicit_mesh_edit=is_explicit_mesh_edit,
+        explicit_k_reduction=is_explicit_k_reduction,
+        force_reopt=bool(force_reopt),
+    )
+    log_decision(
+        event="manual_node_insert_attempt",
+        decision="attempt",
+        reason="polish_requested",
+        rmse_cand=None,
+        maxfun=mf_ins,
+    )
+    delta_ns = float(out.get("substrate_n_offset", 0.0))
+    log.debug(
+        "INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | K=%d -> K=%d | extra_sigma=%s | RMSE_ref=%.8f | maxfun=%d | delta_ns=%+.6f | before_lambda=%s | after_lambda=%s | removed=%s | added=%s",
+        op_id,
+        K_before,
+        K_new,
+        np.array2string(extra_sorted, precision=6, separator=", "),
+        rmse_ref,
+        mf_ins,
+        delta_ns,
+        mesh_summary["mesh_before_lambda_summary"],
+        mesh_summary["mesh_after_lambda_summary"],
+        mesh_summary["mesh_removed_lambda_summary"],
+        mesh_summary["mesh_added_lambda_summary"],
+    )
+
+    fallback = "manual_node_insert_fallback"
+    sizes = {"K_before": K_before, "K_after": K_new}
+    try:
+        pack = _spectral_polish_node_mesh_profile(
+            cfg,
+            out,
+            x0_new,
+            sk_new,
+            bounds_new,
+            stop_event=stop_event,
+            maxfun=mf_ins,
+            progress_cb=progress_cb,
+        )
+    except NUMERICAL_FAULT_EXCEPTIONS as ex:
+        _log_spline_pipeline_json(log, fallback, seq="05b", op_id=op_id, reason=f"polish_exception:{ex}", **sizes)
+        log.warning("INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | Fallback: polish exception: %s", op_id, ex)
+        return base_result
+    if pack is None:
+        _log_spline_pipeline_json(log, fallback, seq="05b", op_id=op_id, reason="polish_returned_None", **sizes)
+        log.info("INDEX_SPLINE [MANUAL NODE INSERT] attempt=%s | Fallback: polish returned None.", op_id)
+        return base_result
+
+    rmse_cand_raw = pack.get("spectral_rmse")
+    rmse_cand = float(rmse_cand_raw) if rmse_cand_raw is not None else float("inf")
+    refused = _refusal(
+        cfg,
+        rmse_ref,
+        rmse_cand,
+        mesh_edit=is_explicit_mesh_edit,
+        k_reduction=is_explicit_k_reduction,
+        force_reopt=force_reopt,
+    )
+    if refused is not None:
+        reason, level, sentence = refused
+        log_decision(
+            event="manual_node_insert_rejected",
+            decision="reject",
+            reason=reason,
+            rmse_cand=float(rmse_cand) if np.isfinite(rmse_cand) else None,
+            **_regression_fields(cfg, reason, rmse_ref, rmse_cand),
+        )
+        log.log(level, "INDEX_SPLINE [MANUAL NODE INSERT] Rejected: attempt=%s | " + sentence, op_id)
+        return base_result
+
+    if is_explicit_k_reduction and rmse_cand > rmse_ref and not force_reopt:
+        log.debug(
+            "INDEX_SPLINE [MANUAL NODE INSERT] Explicit K reduction accepted within tolerance: attempt=%s | K %d -> %d | RMSE %.8f -> %.8f.",
+            op_id,
+            K_before,
+            K_new,
+            rmse_ref,
+            rmse_cand,
+        )
+
+    _write_polished_mesh(log, cfg, out, sk_new, pack)
+    rmse_new = out["rmse"]
+    log_index_spline_d_trace(
+        log,
+        "manual sigma insertion accepted (+ spectral sync)",
+        out["d_nm"],
+        detail=f"RMSE {rmse_ref:.8f}->{rmse_new:.8f}",
+    )
+    log_decision(
+        event="manual_node_insert_accepted",
+        decision="accept",
+        reason="polish_converged",
+        rmse_cand=rmse_new,
+        rmse_before=float(rmse_ref),
+        rmse_after=rmse_new,
+    )
+    _log_accepted_mesh(
+        log, cfg, out, op_id, K_before, rmse_ref, mesh_summary, is_explicit_k_reduction=is_explicit_k_reduction
     )
 
     if live_cb is not None:

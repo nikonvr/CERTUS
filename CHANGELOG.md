@@ -7,15 +7,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 - DESIGN: the Synthesis tab says whether the design shown is a certified local
-  minimum of its merit, from exact second derivatives (normal incidence,
-  layers without absorption).
+  minimum of its merit, from exact second derivatives (normal or oblique
+  incidence, layers without absorption).
 - DESIGN: the local descent of the global search chooses its own step,
   Levenberg-Marquardt or Newton's method with exact second derivatives. The
   option `memetic_polisher` is removed. The same seed gives other designs than
   before.
 - DESIGN: oblique runs use the memetic global search and the exact descent, as
-  normal incidence does, instead of PGLOBAL. On four oblique problems it ends
-  on a merit at least as good for 5 to 9 times less computing time.
+  normal incidence does, instead of PGLOBAL. On four oblique problems, with the
+  window's settings, it ends on a better merit for 2 to 4 times less computing
+  time.
 - Headless public Python SDK (`certus/api.py`): `simulate`,
   `substrate_dispersion`, `color_from_spectrum`, and interchange re-exports
   supporting `s`, `p`, and `avg` (unpolarized) modes with zero PyQt6 dependency.

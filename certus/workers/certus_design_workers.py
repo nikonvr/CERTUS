@@ -26,6 +26,7 @@ from certus.core.certus_core import (
     get_float_dtype,
 )
 from certus.core.certus_design_cost_context import prepare_design_cost_context
+from certus.core.certus_design_oblique_configs import build_oblique_configs
 from certus.core.certus_design_worker_utils import (
     optim_backside_flags_from_cfg,
     optim_bounds_thickness_global,
@@ -375,11 +376,7 @@ class OptimWorker(QObject):
             if oblique_mode:
                 valid_targets = [tgt for tgt in oblique_tgts if tgt.valid()]
                 display_oblique_keys = optim_oblique_unique_display_keys(valid_targets)
-                config_groups = optim_oblique_group_targets_on_wavelengths(wls, valid_targets)
-                oblique_configs = optim_oblique_configs_from_groups(config_groups, wls, n_sub, n_layers_T)
-                optim_oblique_attach_local_positions(oblique_configs)
-                for config in oblique_configs:
-                    config['sw_cfg'] = optim_oblique_config_weights(config)
+                oblique_configs = build_oblique_configs(wls, valid_targets, n_sub, n_layers_T)
                 tgt_vals = None
                 tgt_weights = None
             else:
@@ -449,13 +446,7 @@ class OptimWorker(QObject):
                     # ALG-03: the oblique cost reads self._oblique_configs, still built on the initial grid. Rebuild them
                     # on the densified grid, as the run's setup does, and score the start point there.
                     valid_targets = [tgt for tgt in oblique_tgts if tgt.valid()]
-                    dense_configs = optim_oblique_configs_from_groups(
-                        optim_oblique_group_targets_on_wavelengths(wls, valid_targets), wls, n_sub, n_layers_T
-                    )
-                    optim_oblique_attach_local_positions(dense_configs)
-                    for config in dense_configs:
-                        config['sw_cfg'] = optim_oblique_config_weights(config)
-                    self._oblique_configs = dense_configs
+                    self._oblique_configs = build_oblique_configs(wls, valid_targets, n_sub, n_layers_T)
                     best_cost = float(
                         self._evaluate_thicknesses(
                             ep_current, oblique_mode=oblique_mode, compute_oblique_error=compute_oblique_error,

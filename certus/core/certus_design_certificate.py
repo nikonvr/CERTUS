@@ -39,7 +39,6 @@ def certify_local_minimum(
     context: DesignCostContext, ep: Any, var_idx: Any, floors: Any = None,
 ) -> MinimumCertificate:
     """The certificate of the design `ep` (nm, layer 1 next to the substrate), its layers `var_idx` free above `floors`."""
-    from certus.core.certus_design_cubic import cubic_newton
     from certus.core.certus_design_lm import lossless_least_squares
     from certus.physics.design_fast_kernels import prepare_normal_fast_context
 
@@ -55,6 +54,26 @@ def certify_local_minimum(
     problem = None
     if fast is not None and fast.get("use_real_approx"):
         problem = lossless_least_squares(fast, ep, idx, values, weights)
+    return _certify(problem, ep, idx, floors)
+
+
+def certify_oblique_local_minimum(
+    oblique_configs: list[dict], has_back: bool, ep: Any, var_idx: Any, floors: Any = None,
+) -> MinimumCertificate:
+    """The same certificate for the merit of an oblique run (`certus_design_oblique_configs`, optics precomputed)."""
+    from certus.core.certus_design_lm import lossless_oblique_least_squares
+
+    ep = np.asarray(ep, dtype=np.float64)
+    idx = np.asarray(var_idx, dtype=np.int64)
+    if idx.size == 0:
+        return MinimumCertificate(None, "no layer is free to vary")
+    return _certify(lossless_oblique_least_squares(oblique_configs, has_back, ep, idx), ep, idx, floors)
+
+
+def _certify(problem: Any, ep: np.ndarray, idx: np.ndarray, floors: Any) -> MinimumCertificate:
+    """The certificate itself, from the residuals, their Jacobian and the curvature of the merit."""
+    from certus.core.certus_design_cubic import cubic_newton
+
     if problem is None:
         return MinimumCertificate(None, "exact second derivatives need layers and a substrate without absorption")
     res_jac, curvature = problem

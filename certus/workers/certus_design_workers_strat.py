@@ -12,6 +12,7 @@ from certus.core.certus_design_core import (
     _design_optimization_callback_common,
     substrate_thickness_of,
 )
+from certus.core.certus_design_oblique_configs import attach_precomputed_targets
 from certus.core.certus_design_worker_utils import (
     build_pglobal_config_from_cfg,
     build_pglobal_optimizer,
@@ -26,7 +27,6 @@ from certus.physics.design_fast_kernels import (
     compute_gradient_lossless_front_fast,
     cost_lossless_backside_fast,
     cost_lossless_front_fast,
-    precompute_oblique_optical_terms,
     prepare_normal_fast_context,
 )
 from certus.utils.certus_progress_tracker import StepState, build_progress_callback, build_progress_snapshot
@@ -425,44 +425,10 @@ class DesignOptimizationStrategy:
         else:
             worker._normal_fast_ctx = None
             if oblique_configs is not None:
-                for config in oblique_configs:
-                    wls_cfg = config["wls_config"]
-                    n_layers_cfg = config["n_layers_T_config"]
-                    n_sub_cfg = config["n_sub_config"]
-                    sw_cfg = config["sw_cfg"]
-                    angle = float(config["angle"])
-                    is_s_pol = bool(config["is_s_pol"])
-                    precomp_targets: list[dict[str, Any] | None] = []
-                    for tgt_data in config["targets"]:
-                        loc = tgt_data["local_positions"]
-                        if loc.size == 0:
-                            precomp_targets.append(None)
-                            continue
-                        n_back_sel = (
-                            n_back_T[config["all_clues"], :][loc, :]
-                            if (has_back_calc and has_back_stack)
-                            else None
-                        )
-                        pre = precompute_oblique_optical_terms(
-                            wls=wls_cfg[loc],
-                            n_layers_T=n_layers_cfg[loc, :],
-                            n_sub=n_sub_cfg[loc],
-                            angle_deg=angle,
-                            is_s_pol=is_s_pol,
-                            has_back_calc=has_back_calc,
-                            n_back_T=n_back_sel,
-                            d_back=np.asarray(d_back, dtype=np.float64) if (has_back_calc and has_back_stack and d_back is not None) else None,
-                            substrate_thickness_nm=substrate_thickness_of(worker),
-                        )
-                        precomp_targets.append(
-                            {
-                                "pre": pre,
-                                "tgt_vals": np.asarray(tgt_data["tgt_vals"], dtype=np.float64),
-                                "tgt_w": sw_cfg[loc] * float(tgt_data["weight"]),
-                                "is_reflectance": bool(tgt_data["target_type"] == "R"),
-                            }
-                        )
-                    config["precomputed_targets"] = precomp_targets
+                attach_precomputed_targets(
+                    oblique_configs, has_back_calc=has_back_calc, has_back_stack=has_back_stack, n_back_T=n_back_T, d_back=d_back,
+                    substrate_thickness_nm=substrate_thickness_of(worker),
+                )
 
     @staticmethod
 

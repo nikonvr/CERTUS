@@ -100,3 +100,59 @@ def test_it_does_not_answer_where_it_has_no_exact_derivatives() -> None:
     context = _context(HL6, k=1e-5)  # a weak absorption counts: the fast kernels of the search would neglect it
     assert certify_local_minimum(context, START, np.arange(6)).certified is None
     assert certify_local_minimum(_context(HL6), START, np.empty(0, dtype=np.int64)).certified is None
+
+
+def _oblique_configs(back: bool) -> list[dict]:
+    """T must be 0.5 in s and in p at 45 degrees; the back is bare."""
+    from types import SimpleNamespace
+
+    from certus.core.certus_design_oblique_configs import attach_precomputed_targets, build_oblique_configs
+
+    context = _context(HL6)
+    targets = [SimpleNamespace(angle=45.0, pol=p, target_type="T", lmin=WLS[0], lmax=WLS[-1], tmin=0.5, tmax=0.5, w=1.0)
+               for p in "sp"]
+    configs = build_oblique_configs(WLS, targets, context.n_sub, context.n_front)
+    attach_precomputed_targets(configs, has_back_calc=back, has_back_stack=False, n_back_T=None, d_back=None,
+                               substrate_thickness_nm=1e6)
+    return configs
+
+
+@pytest.mark.parametrize("back", [False, True])
+def test_at_oblique_incidence_an_optimum_is_certified_and_a_moved_design_refused(back) -> None:
+    """The optimum comes from L-BFGS-B on the oblique cost of the worker, a kernel the certificate does not use."""
+    from types import SimpleNamespace
+
+    from scipy.optimize import minimize
+
+    from certus.core.certus_design_certificate import certify_oblique_local_minimum
+    from certus.core.certus_design_core import _design_compute_oblique_error_and_grad_analytic_common as cost_and_grad
+
+    configs, idx = _oblique_configs(back), np.arange(6)
+    app = SimpleNamespace(_oblique_configs=configs, _has_back_calc=back, _var_idx=idx)
+
+    def scaled(x):
+        cost, grad = cost_and_grad(app, np.ascontiguousarray(x))
+        return 1e4 * cost, 1e4 * np.asarray(grad)
+
+    x = minimize(scaled, START, jac=True, method="L-BFGS-B", bounds=[(5.0, 400.0)] * 6,
+                 options={"ftol": 1e-16, "gtol": 1e-10, "maxiter": 5000}).x
+    floors = np.full(6, 5.0)
+    certificate = certify_oblique_local_minimum(configs, back, x, idx, floors)
+    assert certificate.certified is True, certificate
+    here = cost_and_grad(app, x)[0]
+    steps = np.random.default_rng(0).standard_normal((200, 6))
+    assert all(cost_and_grad(app, np.maximum(x + 0.5 * s / np.linalg.norm(s), 5.0))[0] >= here for s in steps)
+    assert certify_oblique_local_minimum(configs, back, x + 0.1 * (x > 6.0), idx, floors).certified is False
+
+
+def test_the_window_answers_at_oblique_incidence(qapp) -> None:
+    from pathlib import Path
+
+    from certus.ui.certus_design_ui import CertusDesignApp
+
+    app = CertusDesignApp()
+    app.load_config(str(Path(__file__).parents[2] / "example/example_design/JSON-design-oblique-example.json"))
+    ep = np.array([550.0 / (4.0 * app._get_materials()[layer.mat].n4) for layer in app._get_front_stack()])
+    certificate = app.optimization_manager.minimum_certificate(ep)
+    assert certificate is not None
+    assert certificate.certified is False  # the quarter-wave start of the example is no minimum

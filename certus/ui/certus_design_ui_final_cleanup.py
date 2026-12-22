@@ -27,6 +27,12 @@ else:
 class FinalCleanupMixin(_FinalCleanupHost):
     def _normal_cost_context(self) -> Any:
         """The merit of the window's design at normal incidence, or None when it has no wavelength or no target."""
+        targets = [t for t in self.ui._get_tgts() if t.valid()]
+        return self._cost_context(targets)[0] if targets else None
+
+    def _cost_context(self, targets: list | None) -> tuple[Any, bool]:
+        """The indices of the window's design on its wavelengths, with `targets` at normal incidence (None: oblique
+        targets, which the caller groups itself), and whether the back is coated. (None, False) without a wavelength."""
         from certus.core.certus_design_cost_context import prepare_design_cost_context
         from certus.core.certus_design_worker_utils import (
             design_substrate_thickness_nm,
@@ -34,9 +40,8 @@ class FinalCleanupMixin(_FinalCleanupHost):
         )
 
         wls = np.asarray(self.ui._get_optim_wls(), dtype=np.float64)
-        tgts = [t for t in self.ui._get_tgts() if t.valid()]
-        if len(wls) == 0 or not tgts:
-            return None
+        if len(wls) == 0:
+            return None, False
         has_back_stack, has_back_calc, back_stack = optim_backside_flags_from_cfg(
             {
                 "back": self.ui.back_check.isChecked(),
@@ -45,20 +50,23 @@ class FinalCleanupMixin(_FinalCleanupHost):
             }
         )
         ep_back = np.asarray(self.ui.ep_back_current) if self.ui.ep_back_current is not None else np.array([])
-        return prepare_design_cost_context(
-            self.ui._get_materials(), self.ui._get_front_stack(), wls, tgts,
+        context = prepare_design_cost_context(
+            self.ui._get_materials(), self.ui._get_front_stack(), wls, targets,
             stack_back=back_stack, ep_back=ep_back, has_back_stack=has_back_stack, has_back_calc=has_back_calc,
             substrate_thickness_nm=design_substrate_thickness_nm(self.ui),
         )
+        return context, has_back_stack
 
     def minimum_certificate(self, ep: Any) -> MinimumCertificate | None:
         """Is the design `ep` a local minimum of the window's merit? None where the question has no answer here."""
         from certus.core.certus_design_certificate import certify_local_minimum
 
-        if getattr(self.ui, "oblique_mode", False) or ep is None:
+        if ep is None:
             return None
         try:
             stack = self.ui._get_front_stack()
+            if getattr(self.ui, "oblique_mode", False):
+                return self._oblique_minimum_certificate(ep, stack)
             context = self._normal_cost_context()
             if context is None or len(ep) != len(stack) or len(stack) == 0:
                 return None
@@ -67,6 +75,28 @@ class FinalCleanupMixin(_FinalCleanupHost):
         except (*NUMERICAL_FAULT_EXCEPTIONS, KeyError, TypeError, AttributeError, ValueError):
             logging.getLogger("CERTUS").debug("No minimum certificate", exc_info=True)
             return None
+
+    def _oblique_minimum_certificate(self, ep: Any, stack: Any) -> MinimumCertificate | None:
+        """The certificate at oblique incidence, from air (an immersed design is optimized on an equivalent problem)."""
+        from certus.core.certus_design_certificate import MinimumCertificate, certify_oblique_local_minimum
+        from certus.core.certus_design_immersion import AIR_INDEX, incident_index_of
+        from certus.core.certus_design_oblique_configs import attach_precomputed_targets, build_oblique_configs
+
+        targets = [t for t in self.ui._get_oblique_tgts() if t.valid()]
+        if not targets or len(ep) != len(stack) or len(stack) == 0:
+            return None
+        if incident_index_of(self.ui) != AIR_INDEX:
+            return MinimumCertificate(None, "the light must come from air")
+        context, coated_back = self._cost_context(None)
+        if context is None:
+            return None
+        configs = build_oblique_configs(context.wls, targets, context.n_sub, context.n_front)
+        attach_precomputed_targets(
+            configs, has_back_calc=context.has_back_calc, has_back_stack=coated_back, n_back_T=context.n_back,
+            d_back=context.d_back, substrate_thickness_nm=context.substrate_thickness_nm)
+        floors = self._min_layer_thickness([layer.mat for layer in stack])
+        return certify_oblique_local_minimum(
+            configs, context.has_back_calc, ep, optim_var_indices_from_stack(stack), floors)
 
     def _final_cleanup(self) -> int | None:
         """Clean the final design: each thin layer removed or raised to its floor, then a last polish.

@@ -253,7 +253,7 @@ class WorkerManager:
             "It is not a proof of the global minimum: another design may be better."
         )
         if certificate is None or certificate.certified is None:
-            why = certificate.reason if certificate is not None else "normal incidence and valid targets are needed"
+            why = certificate.reason if certificate is not None else "valid targets are needed"
             banner.set_value("minimum", PLACEHOLDER, "neutral", f"Not tested: {why}.\n{limits}")
         elif certificate.certified:
             banner.set_value("minimum", "Certified", "good",

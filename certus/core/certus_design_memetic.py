@@ -72,7 +72,7 @@ def run_memetic(
     starts are the sequential ones; the children differ from the sequential search, which
     ``pool=None`` (default) keeps unchanged.
 
-    ``polisher(x, maxiter) -> (x, cost)`` replaces L-BFGS-B for every polish (`build_memetic_lm_polisher`);
+    ``polisher(x, maxiter) -> (x, cost)`` replaces L-BFGS-B for every polish (`build_memetic_polisher`);
     ``None`` (default) keeps L-BFGS-B. Its own evaluations are not counted in ``evaluations``.
     """
     lo_b = np.asarray(bounds, dtype=np.float64)[:, 0]
@@ -92,7 +92,7 @@ def run_memetic(
         return float(c), np.asarray(g, dtype=np.float64)
 
     def polish(x: np.ndarray, maxiter: int) -> tuple[np.ndarray, float]:
-        if polisher is not None:  # `memetic_polisher` (2026-11-13): None keeps L-BFGS-B, unchanged
+        if polisher is not None:  # None: L-BFGS-B, where the exact derivatives cannot serve
             xp, yp = polisher(np.clip(x, lo_b, hi_b), maxiter)
             return np.asarray(xp, dtype=np.float64), float(yp)
         res = minimize(f, np.clip(x, lo_b, hi_b), jac=True, method="L-BFGS-B", bounds=list(zip(lo_b, hi_b, strict=True)),

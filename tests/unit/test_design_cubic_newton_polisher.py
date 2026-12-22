@@ -1,6 +1,7 @@
-"""`memetic_polisher = "cubic_newton"` (2026-12-22): Newton's method with cubic regularization and the exact Hessian.
+"""The exact Hessian of DESIGN's merit and Newton's method with cubic regularization (2026-12-22).
 
-An option: the default `lbfgs_then_lm` does not change. Synthetic stacks only, no published design in this repository.
+They serve the adaptive descent of the memetic stage and the certificate of a local minimum. Synthetic stacks only, no
+published design in this repository.
 """
 
 from __future__ import annotations
@@ -9,7 +10,7 @@ import numpy as np
 import pytest
 
 from certus.core.certus_design_cubic import cubic_newton
-from certus.core.certus_design_lm import build_memetic_lm_polisher
+from certus.core.certus_design_lm import build_memetic_polisher
 from certus.physics.design_fast_gauss_newton import _res_jac_lossless_normal_kernel
 from certus.physics.design_fast_hessian import lossless_normal_curvature
 from certus.physics.design_fast_normal import compute_gradient_lossless_front_fast, prepare_normal_fast_context
@@ -104,10 +105,7 @@ def test_it_leaves_a_saddle_and_never_ends_worse_than_it_started() -> None:
     assert x == pytest.approx([0.5, 0.1])
 
 
-def test_the_worker_builds_it_and_the_default_does_not_change() -> None:
-    from certus.core.certus_design_workers_dto import DESIGN_OPTIONAL_STEPS
-
-    assert DESIGN_OPTIONAL_STEPS["memetic_polisher"] == "lbfgs_then_lm"
+def test_the_polisher_of_the_memetic_stage_minimizes_the_merit_with_its_qwot_ceiling() -> None:
     wls = np.linspace(400.0, 1200.0, 161)
     layers = 12
     ctx = _stack(layers, wls)
@@ -128,9 +126,9 @@ def test_the_worker_builds_it_and_the_default_does_not_change() -> None:
         return c + 0.01 * excess**2, g + 0.02 * excess * q
 
     for fun, kw in ((cost_and_grad, {}), (with_ceiling, {"qwot_max": 9.0, "q_per_nm": q, "qwot_penalty": 0.01})):
-        polisher, why = build_memetic_lm_polisher(
+        polisher, why = build_memetic_polisher(
             fun, fast_ctx=ctx, ep_full=x0, var_idx=var, tgt_vals=tv, tgt_weights=tw, bounds=bounds, min_d=5.0, probe=x0,
-            cubic=True, **kw)
+            **kw)
         assert polisher is not None, why
         x, cost = polisher(x0, 3000)
         assert cost == pytest.approx(fun(x)[0])
@@ -138,22 +136,24 @@ def test_the_worker_builds_it_and_the_default_does_not_change() -> None:
         assert np.all((x >= 5.0) & (x <= 400.0))
 
 
-def test_a_worker_run_polishes_by_the_choice_it_is_given(qapp, monkeypatch) -> None:
-    """The whole path, from the configuration to the result: the choice reaches the memetic search."""
+@pytest.mark.parametrize("absorbing", [False, True])
+def test_a_worker_run_polishes_by_the_adaptive_descent_where_it_applies(qapp, monkeypatch, absorbing) -> None:
+    """The whole path, from the configuration to the result; without the fast context, L-BFGS-B polishes."""
     from test_design_memetic_global_stage import _window_global_cfg
 
-    import certus.core.certus_design_cubic as cubic
+    import certus.core.certus_design_adaptive_descent as adaptive
+    import certus.core.certus_design_lm as builder
     import certus.workers.certus_design_workers as design_workers
 
     calls = []
-    real = cubic.cubic_newton
-    monkeypatch.setattr(cubic, "cubic_newton", lambda *a, **k: calls.append(1) or real(*a, **k))
-    for choice in ("lbfgs_then_lm", "cubic_newton"):
-        cfg = _window_global_cfg(qapp, monkeypatch, memetic_children=2, memetic_population=2)
-        cfg["memetic_polisher"] = choice
-        finished = []
-        worker = design_workers.OptimWorker(cfg)
-        worker.signals.finished.connect(finished.append)
-        worker.run()
-        assert len(finished) == 1
-        assert bool(calls) == (choice == "cubic_newton")
+    real, real_build = adaptive.adaptive_descent, builder.build_memetic_polisher
+    monkeypatch.setattr(adaptive, "adaptive_descent", lambda *a, **k: calls.append(1) or real(*a, **k))
+    if absorbing:
+        monkeypatch.setattr(builder, "build_memetic_polisher", lambda *a, **k: real_build(*a, **{**k, "fast_ctx": None}))
+    finished = []
+    worker = design_workers.OptimWorker(_window_global_cfg(qapp, monkeypatch, memetic_children=2, memetic_population=2))
+    worker.signals.finished.connect(finished.append)
+    worker.run()
+    assert len(finished) == 1
+    assert finished[0]["ok"]
+    assert bool(calls) != absorbing

@@ -272,21 +272,17 @@ class OptimWorker(QObject):
             pool = ThreadPoolExecutor(max_workers=workers, initializer=PGlobalOptimizer._init_pool_thread,
                                       initargs=(PGlobalOptimizer._inner_numba_threads(workers),))
             logging.getLogger('CERTUS').info(f'[OPTIM] Memetic global stage: {workers} designs polished at once')
-        polisher = None
-        choice = self._optional_step('memetic_polisher')
         robust_sigma = float(self._optional_step('memetic_robust_sigma_nm') or 0.0)
-        if choice in ('lm', 'lbfgs_then_lm', 'cubic_newton'):
-            from certus.core.certus_design_lm import build_memetic_lm_polisher
+        from certus.core.certus_design_lm import build_memetic_polisher
 
-            probe = np.asarray(x0_start, dtype=np.float64) if x0_start is not None and len(x0_start) == len(var_idx) \
-                else wide.mean(axis=1)
-            polisher, why = build_memetic_lm_polisher(
-                cost_and_grad, fast_ctx=getattr(self, '_normal_fast_ctx', None), ep_full=self._ep_buffer, var_idx=var_idx,
-                tgt_vals=self._tgt_vals, tgt_weights=self._tgt_weights, bounds=wide, min_d=min_d, probe=probe,
-                qwot_max=qwot_max, q_per_nm=q_per_nm, qwot_penalty=QWOT_EXCESS_PENALTY,
-                after_lbfgs=(choice == 'lbfgs_then_lm'), robust_sigma_nm=robust_sigma, cubic=(choice == 'cubic_newton'))
-            logging.getLogger('CERTUS').info(f'[OPTIM] Memetic polisher: {choice}' if polisher is not None
-                                             else f'[OPTIM] Memetic polisher: L-BFGS-B kept, {choice} not usable: {why}')
+        probe = np.asarray(x0_start, dtype=np.float64) if x0_start is not None and len(x0_start) == len(var_idx) \
+            else wide.mean(axis=1)
+        polisher, why = build_memetic_polisher(
+            cost_and_grad, fast_ctx=getattr(self, '_normal_fast_ctx', None), ep_full=self._ep_buffer, var_idx=var_idx,
+            tgt_vals=self._tgt_vals, tgt_weights=self._tgt_weights, bounds=wide, min_d=min_d, probe=probe,
+            qwot_max=qwot_max, q_per_nm=q_per_nm, qwot_penalty=QWOT_EXCESS_PENALTY, robust_sigma_nm=robust_sigma)
+        logging.getLogger('CERTUS').info('[OPTIM] Memetic polisher: adaptive descent with the exact Hessian' if polisher is not None
+                                         else f'[OPTIM] Memetic polisher: L-BFGS-B, the exact second derivatives cannot serve: {why}')
         try:
             result = run_memetic(cost_and_grad, wide, x0=x0_start, population=population, children=children,
                                  seed=self.cfg.get('memetic_seed'), screen_maxiter=int(self.cfg.get('memetic_screen_maxiter', 0)),
@@ -299,7 +295,7 @@ class OptimWorker(QObject):
         result.x = np.where(result.x < min_d, 0.0, result.x)
         if robust_sigma > 0.0:
             if polisher is None:
-                logging.getLogger('CERTUS').warning('[OPTIM] memetic_robust_sigma_nm ignored: it needs the Levenberg-Marquardt polisher')
+                logging.getLogger('CERTUS').warning('[OPTIM] memetic_robust_sigma_nm ignored: it needs the polisher with exact derivatives')
             else:
                 result.y = float(cost_and_grad(result.x)[0])  # the nominal cost, from which the final refinement starts
         logging.getLogger('CERTUS').info(f'[OPTIM] Memetic global stage done: best cost={result.y:.6e}, cost calls={result.evaluations}')

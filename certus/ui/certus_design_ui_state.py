@@ -372,6 +372,8 @@ class StateManager:
         self.ui._floor_at_end = bool(opt.get("floor_at_end", False))
         # Optional steps of 2026-10-26, off unless the file names them (DESIGN_OPTIONAL_STEPS).
         self.ui._design_optional_steps = {k: opt[k] for k in DESIGN_OPTIONAL_STEPS if k in opt}
+        if "memetic_polisher" in opt:  # a choice until 2026-12-22
+            self.ui.log("[CONFIG] `memetic_polisher` is no longer an option: DESIGN chooses its descent by itself", "INFO")
         if hasattr(self.ui, "auto_grid_check") and hasattr(self.ui, "layout_manager"):
             self.ui.layout_manager.sync_auto_grid()
 

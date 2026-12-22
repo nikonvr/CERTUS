@@ -9,8 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - DESIGN: the Synthesis tab says whether the design shown is a certified local
   minimum of its merit, from exact second derivatives (normal incidence,
   layers without absorption).
-- DESIGN: `memetic_polisher` accepts `cubic_newton`, Newton's method with cubic
-  regularization and exact second derivatives. The default does not change.
+- DESIGN: the local descent of the global search chooses its own step,
+  Levenberg-Marquardt or Newton's method with exact second derivatives. The
+  option `memetic_polisher` is removed. The same seed gives other designs than
+  before.
 - Headless public Python SDK (`certus/api.py`): `simulate`,
   `substrate_dispersion`, `color_from_spectrum`, and interchange re-exports
   supporting `s`, `p`, and `avg` (unpolarized) modes with zero PyQt6 dependency.

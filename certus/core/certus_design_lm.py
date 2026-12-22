@@ -91,7 +91,7 @@ def lm_nielsen(
 
 
 #: Iterations granted to one polish of the memetic stage (the 50/50 beamsplitter needed 22 to 182).
-MEMETIC_LM_MAX_ITER = 300
+MEMETIC_MAX_WORK = 300.0
 #: The residuals must reproduce the memetic cost to this relative precision, or the polisher is not used.
 COST_AGREEMENT_RTOL = 1e-8
 
@@ -141,7 +141,7 @@ def lossless_least_squares(
     return res_jac, curvature
 
 
-def build_memetic_lm_polisher(
+def build_memetic_polisher(
     cost_and_grad: Callable[[np.ndarray], tuple[float, np.ndarray]],
     *,
     fast_ctx: dict | None,
@@ -155,30 +155,25 @@ def build_memetic_lm_polisher(
     qwot_max: float | None = None,
     q_per_nm: np.ndarray | None = None,
     qwot_penalty: float = 0.0,
-    after_lbfgs: bool = False,
     robust_sigma_nm: float = 0.0,
-    cubic: bool = False,
 ) -> tuple[Polisher | None, str]:
-    """The polisher of the memetic stage of DESIGN by Levenberg-Marquardt, or (None, why it cannot be used).
+    """The polisher of the memetic stage of DESIGN, or (None, why it cannot be used: L-BFGS-B then polishes).
+
+    It is the descent that chooses its own step, Levenberg-Marquardt or Newton with the exact Hessian
+    (certus_design_adaptive_descent). Owner's rule of 2026-12-22: keep the method that is nearly always the best, unplug
+    the others; `lbfgs`, `lm` and `lbfgs_then_lm` were choices until then.
 
     The residuals come from the normal-incidence lossless kernel of the Gauss-Newton refinement (ALG-07), with one
     more residual for the ceiling on total QWOT. They are trusted only if, at `probe`, their squared sum equals the
     memetic cost `cost_and_grad` to COST_AGREEMENT_RTOL: otherwise the two would optimize different merits. Each
     polish returns the memetic cost of its result, so the population is judged as before.
 
-    `after_lbfgs` (choice `lbfgs_then_lm`): L-BFGS-B first, as before, then Levenberg-Marquardt from its result. Never
-    worse than L-BFGS-B alone; measured on 2026-11-13 it was the only choice at least as good as L-BFGS-B on both the
-    50/50 beamsplitter and the three-line filter (audits 2026-11-13 §3.2).
-
     `robust_sigma_nm` > 0 (2026-11-13, off by default): the cost a polish RETURNS, by which the population is judged, is
     the memetic cost plus sigma^2 * sum_ij J_ij^2, the expected increase of the mean squared error under independent
     thickness errors of standard deviation sigma (Gauss-Newton term of Tikhonravov et al., Proc. SPIE 4829, 1061, 2003).
     The polish itself stays nominal: the selection prefers the wider valleys among the minima it finds.
-
-    `cubic` (choice `cubic_newton`, 2026-12-22): Newton's method with the exact Hessian (certus_design_cubic) in place of
-    Levenberg-Marquardt. The residual of the QWOT ceiling is linear in the thicknesses: it adds no curvature.
     """
-    from certus.core.certus_design_cubic import cubic_newton
+    from certus.core.certus_design_adaptive_descent import adaptive_descent
 
     if fast_ctx is None or not fast_ctx.get("use_real_approx"):
         return None, "it needs normal incidence and real indices (the fast lossless context)"
@@ -211,17 +206,7 @@ def build_memetic_lm_polisher(
         return None, f"its residuals give {float(r0 @ r0):.10e} where the memetic cost is {c0:.10e}"
 
     def polisher(x: np.ndarray, maxiter: int) -> tuple[np.ndarray, float]:
-        if after_lbfgs:
-            import scipy.optimize
-
-            res = scipy.optimize.minimize(lambda v: cost_and_grad(np.ascontiguousarray(v, dtype=np.float64)),
-                                          np.clip(x, lo, hi), jac=True, method="L-BFGS-B",
-                                          bounds=list(zip(lo, hi, strict=True)),
-                                          options={"maxiter": int(maxiter), "ftol": 1e-15, "gtol": 1e-12})
-            x = np.asarray(res.x, dtype=np.float64)
-        limit = min(int(maxiter), MEMETIC_LM_MAX_ITER)
-        xs, _f, _n = (cubic_newton(res_jac, curvature, x, lo, hi, max_iter=limit) if cubic
-                      else lm_nielsen(res_jac, x, lo, hi, max_iter=limit))
+        xs, _f, _work = adaptive_descent(res_jac, curvature, x, lo, hi, max_work=min(float(maxiter), MEMETIC_MAX_WORK))
         cost = float(cost_and_grad(xs)[0])
         if robust_sigma_nm > 0.0:
             jac = res_jac(xs)[1][: len(tv)]

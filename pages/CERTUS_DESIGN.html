@@ -191,9 +191,10 @@
         <section id="design-options">
             <h2>Optimization and wavelength sampling</h2>
             <p>Each memetic child inherits parts of its parents' thickness vectors and receives a perturbation.
-                Local polishing evaluates the child before it can replace a population member. Levenberg–Marquardt
-                uses a weighted residual Jacobian in the supported normal-incidence path, with a cost agreement
-                check against the production objective. The separate PGLOBAL branch samples and clusters candidates
+                Local polishing evaluates the child before it can replace a population member. The descent chooses its
+                own step: at normal incidence without absorption it alternates Levenberg–Marquardt and Newton's method
+                with exact second derivatives, whichever lowers the merit faster for the same work. L-BFGS-B polishes
+                the other cases. The log names the method. The separate PGLOBAL branch samples and clusters candidates
                 before refining representatives.</p>
             <p>The <strong>Synthesis</strong> tab shows <strong>LOCAL MINIMUM: Certified</strong> when the design is
                 within 0.01 nm of a point where the merit has zero slope and positive curvature in every free
@@ -204,14 +205,11 @@
                 <caption>Options stored in the design file's <code>optimization</code> block</caption>
                 <thead><tr><th scope="col">Option</th><th scope="col">Default</th><th scope="col">Effect</th></tr></thead>
                 <tbody>
-                    <tr><td><code>memetic_polisher</code></td><td><code>lbfgs_then_lm</code></td>
-                        <td>Also accepts <code>lbfgs</code>, <code>lm</code> and <code>cubic_newton</code> (Newton's method with exact second derivatives,
-                            to try on filters of many layers).</td></tr>
                     <tr><td><code>memetic_workers</code></td><td>1</td>
                         <td>Number of candidate polishes run in parallel. Use the same setting for paired benchmarks.</td></tr>
                     <tr><td><code>memetic_robust_sigma_nm</code></td><td>0</td>
-                        <td>A positive value adds $\sigma^2\lVert J\rVert_F^2$ to the population ranking when the LM
-                            polisher applies. Local descent still minimizes the nominal merit. This is the
+                        <td>A positive value adds $\sigma^2\lVert J\rVert_F^2$ to the population ranking when the exact
+                            derivatives apply. Local descent still minimizes the nominal merit. This is the
                             Gauss–Newton approximation for independent thickness errors.</td></tr>
                     <tr><td><code>auto_wavelength_grid</code></td><td><code>false</code></td>
                         <td>The <strong>Automatic wavelength grid</strong> checkbox selects the adaptive
@@ -264,7 +262,6 @@
                 and reload it. Older example files use the alias <code>optim</code>; update that existing block
                 rather than creating a second one. The robustness setting is configured through the design file.</p>
             <pre><code>"optimization": {
-    "memetic_polisher": "lbfgs_then_lm",
     "memetic_robust_sigma_nm": 1.0
 }</code></pre>
             <p>Here <code>1.0</code> means an independent physical-thickness error with a standard deviation of
@@ -283,8 +280,8 @@
                 Subsequent local refinement and cleanup also use the nominal merit. The final displayed RMSE
                 is nominal, so evaluate the exported final stack under errors as well.</p>
             <ul>
-                <li>The criterion requires the normal-incidence, real-index fast context and an available
-                    <code>lm</code>, <code>lbfgs_then_lm</code> or <code>cubic_newton</code> polisher. The residuals must reproduce the
+                <li>The criterion requires the normal-incidence, real-index fast context, where the
+                    descent with exact derivatives applies. The residuals must reproduce the
                     production merit, and the layer bounds must respect the active thickness floor.</li>
                 <li>If these conditions fail, the log explains the fallback and warns that the robustness
                     setting was ignored. Check the optimization log before interpreting a run as robust.</li>
@@ -313,7 +310,7 @@
                 On the three tested pairs, the 1 nm selection penalty increased deposited RMSE by 52–82%.
                 The plans used rate control for 31–32 of 34 layers under the simulated rate model.
                 The thickness covariance prediction was 0.9–9.4% below the observed RMS.</p>
-            <p>Implementation: <code>build_memetic_lm_polisher</code>, <code>OptimWorker._run_memetic_global</code>,
+            <p>Implementation: <code>build_memetic_polisher</code>, <code>adaptive_descent</code>, <code>OptimWorker._run_memetic_global</code>,
                 <code>WorkerManager.run_robust_n</code> and <code>spectral_monte_carlo</code>.
                 <a href="../../CERTUS-reports/questions_design_2026-11-13/bilan.md#11-grille-et-sélection-robuste-sur-le-5050">Measured protocol and individual results</a>.</p>
         </section>

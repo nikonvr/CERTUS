@@ -90,6 +90,7 @@ Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bi
 | 2026-11-19 | décision D98 | STRAT : arrêt tardif (`oms_arming` = 1) au lieu de l'attente sans fin | même meilleur SEEL, 101 plans optiques purs déposables contre 0 ([rapport](../../CERTUS-reports/STRAT_modele_d_arret_D96_D98_2026-10-12.md)) |
 | 2026-12-20 | C1 (bits par défaut) | STRAT : `RATE_TURN_NM` et `SAMPLE_DD` passent de 0.125 à 0.5/3 nm (changé dans `22a809f2`) | la machine tourne à 180 tr/min (👤) ; repères du §2 re-mesurés le 2026-12-20 (99c non re-mesuré) |
 | 2026-12-20 | interdit 7 (source unique TMM) | `certus/physics/certus_tmm_smatrix.py` (Redheffer, Parratt), appelé seulement par `certus/api.py` avec `method="smatrix"` ; aucun optimiseur ni gradient ne l'utilise | contrôle croisé optionnel d'Abelès (métaux épais, ondes évanescentes) ; Abelès reste le moteur des résultats |
+| 2026-12-22 | C1 (bits par défaut) | DESIGN : la descente alterne seule LM et Newton cubique (`adaptive_descent`) ; option `memetic_polisher` retirée, L-BFGS-B seulement sans dérivées exactes | règle de 👤 : garder la meilleure, débrancher les autres ; 5 problèmes sur 5 à temps égal, graines neuves (`reports/design_newton_cubique_2026-12-22/bilan.md`) |
 
 ### STRAT
 

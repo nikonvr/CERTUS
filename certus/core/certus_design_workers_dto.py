@@ -49,11 +49,6 @@ DESIGN_OPTIONAL_STEPS: dict[str, Any] = {
     "polish_after_5nm_rule": False,  # re-polish above the floor after the 5 nm rule removed layers
     # 2026-11-13 (owner): the final cleanup, on unless the file says false (then the 5 nm rule, as before)
     "final_cleanup": True,
-    # 2026-11-13: "lm" polishes the memetic designs by Levenberg-Marquardt (certus_design_lm), "lbfgs_then_lm" by
-    # L-BFGS-B then Levenberg-Marquardt; "lbfgs" keeps L-BFGS-B alone. Default "lbfgs_then_lm" (owner, 2026-11-13):
-    # an exception to C1, as the final cleanup; falls back to L-BFGS-B alone where LM does not apply
-    # 2026-12-22: "cubic_newton" polishes by Newton's method with the exact Hessian (certus_design_cubic), an option
-    "memetic_polisher": "lbfgs_then_lm",
     # 2026-11-13: the wavelength grid finds its own points (certus_design_auto_grid): a base grid per band from the TOT,
     # then, after each global or local stage, points added where the quadrature of the merit is not resolved, to
     # `auto_grid_rel_tol` of the merit. Normal incidence only; off by default (C1): points per target, as before

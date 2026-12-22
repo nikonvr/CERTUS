@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections import Counter
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -632,7 +633,6 @@ def font_sizes(win) -> dict:
     `scale` gives the painted size of Typography.CAPTION and BODY in the same process: a point size depends on the
     resolution of the screen, and the offscreen one is not 96 dpi.
     """
-    from collections import Counter
 
     from PyQt6.QtGui import QFont, QFontInfo
     from PyQt6.QtWidgets import QAbstractButton, QAbstractSpinBox, QComboBox, QGroupBox, QLabel, QLineEdit, QTabBar
@@ -811,6 +811,7 @@ def _measure(tag: str, modname: str, clsname: str, width: int = 1920, height: in
     # those timers, and treat any movement as "was still building".
     _CONFIRM_S = 1.5
     _count_at_settle = _previous
+    _at_settle = Counter(skeleton(win))
     _confirm_until = time.monotonic() + _CONFIRM_S
     while time.monotonic() < _confirm_until:
         app.processEvents()
@@ -829,7 +830,7 @@ def _measure(tag: str, modname: str, clsname: str, width: int = 1920, height: in
         # silent half-built measurement into a self-healing one.
         out["ERROR"] = (
             f"skeleton was still building: {_count_at_settle} controls when it looked settled, "
-            f"{_count_confirmed} after {_CONFIRM_S:.1f} s more"
+            f"{_count_confirmed} after {_CONFIRM_S:.1f} s more: {sorted((Counter(skeleton(win)) - _at_settle).elements())[:12]}"
         )
     out["window"] = f"{width}x{height}"
     out["qpa_platform"] = os.environ.get("QT_QPA_PLATFORM", "default")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 from test_design_final_cleanup_at_the_end import _app_with
@@ -39,9 +41,33 @@ def test_a_design_edited_by_hand_loses_its_certificate(qapp) -> None:
     assert "nm" in tip
 
 
-def test_oblique_incidence_is_not_judged(qapp) -> None:
+def test_an_oblique_design_without_a_target_is_not_judged(qapp) -> None:
     app = _app_with()
     app.oblique_mode = True
     text, tip = _tile(app)
     assert text not in ("Certified", "Not certified")
-    assert "normal incidence" in tip
+    assert "valid targets" in tip
+
+
+def _oblique_example():
+    from certus.ui.certus_design_ui import CertusDesignApp
+
+    app = CertusDesignApp()
+    app.load_config(str(Path(__file__).parents[2] / "example/example_design/JSON-design-oblique-example.json"))
+    materials = app._get_materials()
+    app.ep_current = np.array([550.0 / (4.0 * materials[layer.mat].n4) for layer in app._get_front_stack()])
+    return app
+
+
+def test_an_oblique_design_is_judged(qapp) -> None:
+    """The quarter-wave start of the oblique example is no minimum."""
+    text, tip = _tile(_oblique_example())
+    assert text == "Not certified", tip
+
+
+def test_an_oblique_design_lit_from_glass_is_not_judged(qapp) -> None:
+    app = _oblique_example()
+    app.incident_index_spin.setValue(1.52)
+    text, tip = _tile(app)
+    assert text not in ("Certified", "Not certified")
+    assert "from air" in tip

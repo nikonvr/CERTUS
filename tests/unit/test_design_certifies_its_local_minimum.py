@@ -143,16 +143,3 @@ def test_at_oblique_incidence_an_optimum_is_certified_and_a_moved_design_refused
     steps = np.random.default_rng(0).standard_normal((200, 6))
     assert all(cost_and_grad(app, np.maximum(x + 0.5 * s / np.linalg.norm(s), 5.0))[0] >= here for s in steps)
     assert certify_oblique_local_minimum(configs, back, x + 0.1 * (x > 6.0), idx, floors).certified is False
-
-
-def test_the_window_answers_at_oblique_incidence(qapp) -> None:
-    from pathlib import Path
-
-    from certus.ui.certus_design_ui import CertusDesignApp
-
-    app = CertusDesignApp()
-    app.load_config(str(Path(__file__).parents[2] / "example/example_design/JSON-design-oblique-example.json"))
-    ep = np.array([550.0 / (4.0 * app._get_materials()[layer.mat].n4) for layer in app._get_front_stack()])
-    certificate = app.optimization_manager.minimum_certificate(ep)
-    assert certificate is not None
-    assert certificate.certified is False  # the quarter-wave start of the example is no minimum

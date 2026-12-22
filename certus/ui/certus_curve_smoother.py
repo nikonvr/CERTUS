@@ -43,7 +43,7 @@ from certus.ui.certus_ui import (
     wrap_scientific_plot_with_toolbar,
 )
 from certus.ui.certus_ui_utils import notify
-from certus.utils.certus_atomic_io import atomic_open
+from certus.utils.certus_atomic_io import atomic_excel_writer
 from certus.utils.certus_qsettings import certus_settings
 from certus.utils.certus_spectral_preproc import smooth_dataframe_auto, smooth_spectrum_auto
 from certus.utils.errors import describe_error
@@ -477,7 +477,7 @@ class CurveSmootherGUI(CertusBaseApp):
                 target_p = beside_source.resolve()
                 self.log(f"The source workbook is never rewritten: saving to {target_p.name} next to it.", "WARNING")
             save_path = str(target_p)
-            with atomic_open(target_p, "wb") as handle, pd.ExcelWriter(handle, engine="openpyxl") as writer:
+            with atomic_excel_writer(target_p) as writer:
                 df_clean.to_excel(writer, sheet_name="clean_measurements", index=False)
             notify(
                 self,

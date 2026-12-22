@@ -75,7 +75,7 @@ from certus.core.certus_strat_objectives import (
     _normalize_phase_a_results,
     _run_phase_a_hybrid_loop,
 )
-from certus.utils.certus_atomic_io import atomic_open
+from certus.utils.certus_atomic_io import atomic_open, excel_writer
 from certus.utils.certus_strat_context import (  # noqa: E402
     PlotCache,
     ThreadSafeCounter,
@@ -166,7 +166,7 @@ def generate_excel_report(
     with PERF_MONITOR.measure("generate_excel_report"):
         output = io.BytesIO()
 
-        with pd.ExcelWriter(output, engine=engine) as writer:
+        with excel_writer(output, engine=engine) as writer:
             params_clean = {k: str(v) for k, v in filter_params_for_serialization(params).items()}
 
             pd.DataFrame.from_dict(params_clean, orient="index", columns=["Value"]).to_excel(

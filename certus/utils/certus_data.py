@@ -256,61 +256,6 @@ def to_csv_robust(df: pd.DataFrame, filepath: str, decimal_separator: str | None
     df.to_csv(filepath, **kwargs)
 
 
-def _clean_and_truncate_df_for_excel(df: pd.DataFrame) -> pd.DataFrame:
-    """Truncate cell contents to Excel's limit of 32767 characters to avoid UserWarning."""
-    needs_cleaning = False
-    for col in df.columns:
-        if pd.api.types.is_numeric_dtype(df[col]):
-            continue
-        for val in df[col]:
-            if val is None or pd.isna(val):
-                continue
-            if isinstance(val, str):
-                if len(val) > 32750:
-                    needs_cleaning = True
-                    break
-            else:
-                try:
-                    if len(str(val)) > 32750:
-                        needs_cleaning = True
-                        break
-                except Exception:
-                    logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
-        if needs_cleaning:
-            break
-
-    if not needs_cleaning:
-        return df
-
-    df = df.copy()
-    for col in df.columns:
-        if pd.api.types.is_numeric_dtype(df[col]):
-            continue
-        def truncate_val(val):
-            if val is None or pd.isna(val):
-                return val
-            if isinstance(val, str):
-                if len(val) > 32750:
-                    return val[:32750] + "..."
-            else:
-                s = str(val)
-                if len(s) > 32750:
-                    return s[:32750] + "..."
-            return val
-        df[col] = df[col].apply(truncate_val)
-    return df
-
-
-# Monkey-patch pd.DataFrame.to_excel systematically to avoid Excel UserWarning
-_original_to_excel = pd.DataFrame.to_excel
-
-def _patched_to_excel(self, *args, **kwargs):
-    df_clean = _clean_and_truncate_df_for_excel(self)
-    return _original_to_excel(df_clean, *args, **kwargs)
-
-pd.DataFrame.to_excel = _patched_to_excel
-
-
 def to_excel_robust(df: pd.DataFrame, filepath: str, **kwargs) -> None:
     """
     Writes a DataFrame to an Excel file.
@@ -1402,4 +1347,4 @@ def load_spectrum_columns(
 
 # QueueHandler and setup_gui_logger are defined in certus_core.py (Single Source of Truth)
 from certus.core.certus_core import QueueHandler, setup_gui_logger
-from certus.utils.certus_atomic_io import atomic_excel_writer, atomic_open
+from certus.utils.certus_atomic_io import _clean_and_truncate_df_for_excel, atomic_excel_writer, atomic_open

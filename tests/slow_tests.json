@@ -251,7 +251,7 @@
   "tests/unit/test_strat_numeric_entries.py::test_a_typed_decimal_comma_is_accepted_by_the_field": 1.7,
   "tests/unit/test_strat_numeric_entries.py::test_a_value_that_breaks_the_spectral_grid_stops_the_run": 1.9,
   "tests/unit/test_strat_numeric_entries.py::test_an_entry_that_is_not_a_number_stops_the_run_and_names_the_field": 1.8,
-  "tests/unit/test_strat_phase_a_state_coherence.py::test_neutral_parameters_are_bit_identical_to_the_legacy_call": 17.8,
+  "tests/unit/test_strat_phase_a_state_coherence.py::test_neutral_parameters_match_the_legacy_call": 17.8,
   "tests/unit/test_strat_phase_a_state_coherence.py::test_poem_can_be_switched_off_in_the_propagated_state": 4.0,
   "tests/unit/test_strat_ranking_logger.py::TestTheCallersHandTheirLogger::test_the_block_worker_hands_its_w_logger": 2.0,
   "tests/unit/test_strat_rate_and_resolution.py::test_no_profile_is_bit_identical_to_a_zero_profile": 14.5,

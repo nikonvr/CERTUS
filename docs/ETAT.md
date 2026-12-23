@@ -91,6 +91,7 @@ Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bi
 | 2026-12-20 | C1 (bits par défaut) | STRAT : `RATE_TURN_NM` et `SAMPLE_DD` passent de 0.125 à 0.5/3 nm (changé dans `22a809f2`) | la machine tourne à 180 tr/min (👤) ; repères du §2 re-mesurés le 2026-12-20 (99c non re-mesuré) |
 | 2026-12-20 | interdit 7 (source unique TMM) | `certus/physics/certus_tmm_smatrix.py` (Redheffer, Parratt), appelé seulement par `certus/api.py` avec `method="smatrix"` ; aucun optimiseur ni gradient ne l'utilise | contrôle croisé optionnel d'Abelès (métaux épais, ondes évanescentes) ; Abelès reste le moteur des résultats |
 | 2026-12-22 | C1 (bits par défaut) | DESIGN : la descente alterne seule LM et Newton cubique (`adaptive_descent`) ; option `memetic_polisher` retirée, L-BFGS-B seulement sans dérivées exactes | règle de 👤 : garder la meilleure, débrancher les autres ; 5 problèmes sur 5 à temps égal, graines neuves (`reports/design_newton_cubique_2026-12-22/bilan.md`) |
+| 2026-12-23 | C1 (égalité au bit) | STRAT, deux tests seulement : `test_neutral_parameters_match_the_legacy_call` et `test_a_zero_oms_calibration_error_amp_changes_nothing` tolèrent 1e-6 nm | deux compilations Numba du même noyau diffèrent de 5.4e-9 nm, sans portée physique (👤) ; `c1_diff.py` reste au bit |
 
 ### STRAT
 

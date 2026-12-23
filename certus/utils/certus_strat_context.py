@@ -686,13 +686,26 @@ def _plan_signature(blocks: list[dict[str, Any]], rate_layers: Any = None) -> tu
 
 
 def _strategy_signature(strategy: dict[str, Any]) -> tuple:
+    """What makes two strategies the same to the simulation: their blocks, Rate layers, own slit and changes of test glass.
+
+    A strategy that sets none of the last three keeps the signature made of its blocks alone.
+    """
     if not isinstance(strategy, dict):
         return tuple()
     try:
         n_blocks = int(strategy.get("n_blocks", len(strategy.get("blocks", []))))
     except (TypeError, ValueError):
         n_blocks = len(strategy.get("blocks", []))
-    return (n_blocks, _blocks_signature(strategy.get("blocks", [])))
+    sig: tuple = (n_blocks, _plan_signature(strategy.get("blocks", []), strategy.get("rate_layers")))
+    slit = strategy.get("monochromator_resolution_nm")
+    if slit is not None:
+        sig += (("slit", slit),)
+    # A list, or a string separated by `;` or `,` (_resolve_witness_resets).
+    raw = strategy.get("witness_reset_layers") or ()
+    resets = {str(i).strip() for i in (raw.replace(";", ",").split(",") if isinstance(raw, str) else raw)} - {""}
+    if resets:
+        sig += (("witness", tuple(sorted(resets))),)
+    return sig
 
 
 def _strategy_id_sort_token(strategy_id: Any) -> tuple:

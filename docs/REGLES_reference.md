@@ -23,7 +23,6 @@ Une recompilation décale les derniers bits (`fastmath`). `python scripts\c1_dif
 ## 6. Pièges d'exécution
 
 - `params` (DTO Pydantic) : `get` et `[]` marchent, pas `setdefault`. Dans `certus/physics`, éviter `certus_physics.X` (cycle via `__init__.py`).
-- Cache Numba des tests : `<clé>-tests`.
 - **Cache Numba** (`numba_cache_key` dans `certus/core/certus_core.py`) : inclure `numba` dans le texte de tout module exposant une constante/façade aux noyaux (`tests/unit/test_the_cache_key_covers_what_the_kernels_read.py`). Chauffer Numba avant tout chronométrage.
 - **Qt / tests** : restaurer les caches de classe par fixture ; utiliser la fixture `qapp` (jamais de `QApplication` locale). `tests/headless/test_design.py` et `test_strat.py` simulent ; mesurer avec `scripts/bench_examples.py`.
 - Phase A : `reports/STRAT_observability_*.json`. Dans INDEX SPLINE, `d_lo`/`d_hi` = nominale/tolérance au widget mais bornes dans `SplineOptConfig`.

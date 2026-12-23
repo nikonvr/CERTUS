@@ -111,7 +111,7 @@ Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bi
 - Threads Numba : OpenMP, sauf STRAT et RE sous TBB optionnel (`certus_core.TBB_THREADING_LAYER`, 👤 2026-11-15 : juge de paix 1 074 s vs 1 339 s mêmes bits ; RE 17,5 s vs 28,2 s ; [STRAT](../../CERTUS-reports/audit_oms5100_2026-11-15/profil_strat_complet/bilan.md), [INDEX/RE](../../CERTUS-reports/audit_oms5100_2026-11-15/tbb_index_re/bilan.md)).
 - Fusion `master` soumise à 👤. Caps entrypoints dans `tests/unit/test_the_ai_entry_points_stay_small.py` (à abaisser librement).
 - Benchmarks litt. (2026-10-30) : Trubetskov 2020 (octave) / miroir chaud / antireflets hors champ ; OIC 2016 doit battre `0,0139`.
-- Décisions 2026-11-20 (👤) : la validation compile dans son propre cache Numba (`<clé>-tests`, chantier 8) ; RE garde le refus des références normalisées (T/T_sub) ; budgets de la passe 2 SPLINE au quart.
+- Décisions 2026-11-20 (👤) : RE garde le refus des références normalisées (T/T_sub) ; budgets de la passe 2 SPLINE au quart.
 - Décisions 2026-11-19 (👤) : politique stricte `ValueError` (D108/D109/D114 : `NaN`/`Inf`, `d < 0`, `k < 0`, `n_sub <= 0`) ; retrait du plancher `ε1 ≥ 1` dans INDEX ; `strat_local_search_fresh_id` par défaut ; optionnels P3 écartés (dérive Rate, guides HTML offline, bande fichiers récents étendue) ; consigne absolue de rester exclusivement dans le dépôt Drive `certus1111` (jamais cloner/déplacer ailleurs).
 
 ## 4. Limites et travaux ouverts
@@ -126,7 +126,7 @@ Chantiers ouverts : [`CHANTIERS_RESTANTS.md`](CHANTIERS_RESTANTS.md). Limites : 
 | **paquet `certus_re`** | mise à jour Zenodo avec citation saphir (Malitson & Dodge 1972) |
 | **publication** | vitrine, autorisation écrite Tikhonravov 1996 (`example/example_design/JSON-design-reference-tikhonravov-1996-published-design.json`) |
 | **hors-IA** | 5 PR Dependabot CI #10–#14 (41) sur GitHub ; essais humains U13 (33) bloqués sur date/testeurs |
-| **profil SPLINE et cache Numba** | profil RMSE(d) sensible à l'état du cache : un gradient décalé de 4e-17 envoie L-BFGS-B dans un autre minimum local, 9 points à chaud contre 31 à froid sur un cas réel ; décider s'il faut un profil robuste (multi-départ) ([mesure](../../CERTUS-reports/plan_amelioration_2026-12-20/sensibilite_spline_cache.md)) |
+| **bancs et cache Numba** | repères STRAT reproductibles au bit seulement à état de cache égal : bancs sur cache vierge, ou cache propre à la validation ([chantier 8](../../CERTUS-reports/chantier08_2026-11-20/bilan.md)). Même chose pour le profil RMSE(d) de SPLINE, amplifié : un gradient décalé de 4e-17 envoie L-BFGS-B dans un autre minimum local, 9 points à chaud contre 31 à froid sur un cas réel ; décider s'il faut un profil robuste (multi-départ) ([mesure](../../CERTUS-reports/plan_amelioration_2026-12-20/sensibilite_spline_cache.md)) |
 | **corridors d'épaisseur SPLINE** | afficher l'intervalle accepté par le seuil plutôt que trois pas garantis de chaque côté ; mémoire 50 de L-BFGS-B en mode par défaut (change les résultats) ; autres décisions du chantier : [bilan de clôture](../../CERTUS-reports/cloture_top3_2026-12-22/bilan.md) |
 | **contrôle de la recherche locale** | défaut de `strat_local_search_check_seeds` : garder 2 (proposé) ou passer à 6, qui coûte la recherche locale au 36c ([bilan](../../CERTUS-reports/chantier07_2026-11-20/bilan.md)) |
 

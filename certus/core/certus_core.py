@@ -296,20 +296,14 @@ def numba_cache_key(root: Path | None = None) -> str:
     return _numba_cache_key_of(str(Path(__file__).resolve().parents[2] if root is None else root))
 
 
-#: The test session compiles in `<key>-tests`, the applications and the benches in `<key>`. The fastmath kernels change
-#: their last bits with the context each specialization was compiled in: on the cache the 16 processes of a validation
-#: had filled, the 36c STRAT bench gave 1 436 strategies, on a virgin one 1 446 (chantier 8, 2026-11-20).
-TEST_NUMBA_CACHE_SUFFIX: str = "-tests"
-
-
-def numba_cache_dir(suffix: str = "") -> str:
-    """The directory of the Numba cache for this version of the sources (`suffix`: the test session's); created if missing."""
-    path = Path(tempfile.gettempdir()) / "CERTUS_Numba_Cache" / (numba_cache_key() + suffix)
+def numba_cache_dir() -> str:
+    """The directory of the Numba cache for this version of the sources; created if missing."""
+    path = Path(tempfile.gettempdir()) / "CERTUS_Numba_Cache" / numba_cache_key()
     path.mkdir(parents=True, exist_ok=True)
     return str(path)
 
 
-def ensure_numba_cache_dir(suffix: str = "") -> str:
+def ensure_numba_cache_dir() -> str:
     """Point Numba at the directory of this version of the sources unless the caller chose another; return it.
 
     For the code that imports the kernels without going through the entry point of an application, which calls
@@ -320,12 +314,11 @@ def ensure_numba_cache_dir(suffix: str = "") -> str:
 
     Only the directory: no thread count, no threading layer. `configure_numba_env` sets those for the
     applications, and a change of the thread count changes the order of a parallel sum, so the last bits of a
-    result. Must run before the first `import numba`: Numba fixes its cache location when it is imported. The test
-    session passes `TEST_NUMBA_CACHE_SUFFIX`, so it never hands its specializations to an application or a bench.
+    result. Must run before the first `import numba`: Numba fixes its cache location when it is imported.
     """
 
     if "NUMBA_CACHE_DIR" not in os.environ:
-        os.environ["NUMBA_CACHE_DIR"] = numba_cache_dir(suffix)
+        os.environ["NUMBA_CACHE_DIR"] = numba_cache_dir()
     return os.environ["NUMBA_CACHE_DIR"]
 
 

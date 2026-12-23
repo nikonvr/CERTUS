@@ -79,19 +79,17 @@ elif os.environ.get("CERTUS_CONFIG_DIR_IS_PRIVATE") == "1" and os.environ.get("P
     (_worker_dir / "certus_export.json").write_text(_PRIVATE_PREFS, encoding="utf-8")
     os.environ["CERTUS_CONFIG_DIR"] = str(_worker_dir)
 
-# Numba's cache: one directory per version of the sources (certus.core.certus_core.numba_cache_key), the
-# test session's own (`<key>-tests`, TEST_NUMBA_CACHE_SUFFIX). Left alone, Numba writes it next to the sources,
-# in certus/physics/__pycache__, where a function keeps the machine code of an OLD callee of another file
+# Numba's cache goes where the applications put it: one directory per version of the sources
+# (certus.core.certus_core.numba_cache_key). Left alone, Numba writes it next to the sources, in
+# certus/physics/__pycache__, where a function keeps the machine code of an OLD callee of another file
 # after an update: measured 2026-09-30, cost_numba_fast went on ignoring the substrate loss of the new
 # calc_spectrum_full_exact, and four oracle tests failed on code that was right
-# (tests/unit/test_numba_cache_is_keyed_by_the_sources.py). Its own directory, apart from the applications' and
-# the benches' `<key>`: the fastmath kernels change their last bits with the context each specialization was
-# compiled in, and a STRAT bench read on the cache a validation had filled gave 1 436 strategies where a virgin
-# cache gave 1 446 (chantier 8, 2026-11-20). Only the directory: no thread setting, so no change to the order of a
-# parallel sum. Before the first import that loads Numba: Numba fixes its cache location when it is imported.
-from certus.core.certus_core import TEST_NUMBA_CACHE_SUFFIX, ensure_numba_cache_dir  # noqa: E402
+# (tests/unit/test_numba_cache_is_keyed_by_the_sources.py). Only the directory: no thread setting, so no
+# change to the order of a parallel sum. Before the first import that loads Numba: Numba fixes its cache
+# location when it is imported.
+from certus.core.certus_core import ensure_numba_cache_dir  # noqa: E402
 
-ensure_numba_cache_dir(TEST_NUMBA_CACHE_SUFFIX)
+ensure_numba_cache_dir()
 
 # Force Qt offscreen platform for headless CI/test environments.
 # Must be set BEFORE any QApplication is created.

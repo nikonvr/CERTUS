@@ -12,6 +12,8 @@ from certus.core.certus_core import (
     N_MIN_LIMIT,
     NUMERICAL_FAULT_EXCEPTIONS,
     SMALL_EPSILON,
+    T_SUB_MIN_R_NORM,
+    T_SUB_MIN_T_NORM,
 )
 from certus.core.certus_index_core import (
     TLU_EDGE_DARK_T,
@@ -26,7 +28,9 @@ from certus_physics import (
     _compute_ir_global_cost_gradient_kernel,
     _compute_tlu_derivatives_kernel,
     calculate_bare_substrate_R,
+    calculate_bare_substrate_R_absorbing,
     calculate_bare_substrate_RT,
+    calculate_bare_substrate_T_absorbing,
     calculate_reflection_array,
     calculate_RT_single_layer_absorbing_substrate_array,
     calculate_RT_single_layer_backside_array,
@@ -90,12 +94,25 @@ class TLUObjective:
 
         # References for normalization
 
-        self.T_substrate = calculate_bare_substrate_RT(self.wavelengths, self.n_substrate)
+        # The bare substrate as it is measured: with its own absorption when it has one.
+        _absorbing = self.has_absorbing_substrate and not is_frosted_glass
+
+        if _absorbing:
+            self.T_substrate = calculate_bare_substrate_T_absorbing(
+                self.wavelengths, self.n_substrate, self.k_sub_data, self.substrate_thickness_nm
+            )
+        else:
+            self.T_substrate = calculate_bare_substrate_RT(self.wavelengths, self.n_substrate)
 
         self._inv_T_sub = np.where(self.T_substrate > SMALL_EPSILON, 1.0 / self.T_substrate, np.nan)
 
         if is_frosted_glass:
             self.R_substrate = calculate_single_interface_R(self.wavelengths, self.n_substrate)
+
+        elif _absorbing:
+            self.R_substrate = calculate_bare_substrate_R_absorbing(
+                self.wavelengths, self.n_substrate, self.k_sub_data, self.substrate_thickness_nm
+            )
 
         else:
             # POLISHED substrate (standard mode): the reference measurement includes the back
@@ -130,6 +147,11 @@ class TLUObjective:
             mask_fit = self.wavelengths > lambda_max_fit
 
             self.weights[mask_fit] = 0.0
+
+        # Nothing is known of a film through an opaque substrate: T / T_sub is noise there (thresholds of the IR stage).
+        if _absorbing and use_normalized:
+            _t_sub_min = T_SUB_MIN_T_NORM if data_type == DataType.TRANSMISSION else T_SUB_MIN_R_NORM
+            self.weights[~(self.T_substrate > _t_sub_min)] = 0.0
 
         # Normalize weights so mean of ACTIVE points is 1
 

@@ -33,6 +33,7 @@ from certus.utils.certus_strat_service import (
     _validate_candidates_phase_a as _service_validate_candidates_phase_a,
 )
 from certus_physics import (  # STRAT-specific kernels (previously imported from certus.core._certus_physics_impl)
+    CRASH_SENTINEL_MIN,
     K_MAX_LAYER_BACKSIDE,
     K_MAX_SUBSTRATE_BACKSIDE,
     NON_MONOTONIC_MODE_ATTENUATE,
@@ -73,6 +74,15 @@ PERF_MONITOR = PerformanceMonitor()
 # PlotCache and ThreadSafeCounter have been extracted to certus_strat_context.
 # Imported here for full backward compatibility.
 from certus.utils.certus_strat_context import PlotCache, ThreadSafeCounter  # noqa: E402
+
+
+def _mean_deposited_thickness(sim_nm: list[float], nominal_nm: float) -> float:
+    """Mean thickness of the runs that ended their layer; the nominal one when they all crashed.
+
+    A crashed run returns `nominal + cause * 1e6`: a code, not a thickness.
+    """
+    deposited = [t for t in sim_nm if not t > CRASH_SENTINEL_MIN]
+    return np.mean(deposited) if deposited else float(nominal_nm)
 
 
 def _run_phase_a_hybrid_loop(
@@ -137,7 +147,7 @@ def _run_phase_a_hybrid_loop(
         current_avg_stack: list[float] = []
         if i_layer > 0:
             for j in range(i_layer):
-                avg_t = np.mean([run["p_thick_sim"][j] for run in run_states])
+                avg_t = _mean_deposited_thickness([run["p_thick_sim"][j] for run in run_states], p_thick_nominal[j])
                 current_avg_stack.append(avg_t)
 
         n_H_scan = np.array([idx_dict_opt[float(wl)]["H"] for wl in scan_wl_range], dtype=np.complex128)

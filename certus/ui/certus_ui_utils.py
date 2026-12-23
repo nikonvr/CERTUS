@@ -908,12 +908,18 @@ def init_certus_app(
         except NUMERICAL_FAULT_EXCEPTIONS :
             logging.getLogger("CERTUS").debug("Silenced exception in %s", __name__, exc_info=True)
 
-    # Set Global App Icon
+    # Set Global App Icon (per-module square SVG icon when available, suite .ico fallback)
 
-    icon_path = get_resource_path("certus.ico")
+    from certus.core.certus_hub_config import module_icon_relpath
 
-    if Path(icon_path).exists():
-        app.setWindowIcon(QIcon(icon_path))
+    icon_rel = module_icon_relpath(app_name)
+    icon_candidates = ([get_resource_path(icon_rel)] if icon_rel else []) + [get_resource_path("certus.ico")]
+    for icon_path in icon_candidates:
+        if Path(icon_path).exists():
+            icon = QIcon(icon_path)
+            if not icon.isNull():
+                app.setWindowIcon(icon)
+                break
 
     CertusTheme.apply_to_app(app)
 

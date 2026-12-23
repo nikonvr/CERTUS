@@ -221,12 +221,14 @@ def create_header_logo_widget(
     layout = QHBoxLayout(w)
     layout.setContentsMargins(18, 8, 18, 8)
 
-    # Logo
-    if SVG_AVAILABLE and Path(get_resource_path("certus.svg")).exists():
+    # Logo (compact lockup in narrow headers so the acronym never blurs; falls back to full certus.svg)
+    compact_path = get_resource_path("assets/brand/certus_compact.svg")
+    logo_path = compact_path if Path(compact_path).exists() else get_resource_path("certus.svg")
+    if SVG_AVAILABLE and Path(logo_path).exists():
         from certus.ui.certus_icons import set_themed_logo
 
         logo = QSvgWidget()
-        set_themed_logo(logo, get_resource_path("certus.svg"))  # its words follow the theme (audit A10, U13)
+        set_themed_logo(logo, logo_path)  # its words follow the theme (audit A10, U13)
         # `logo_width` is the size it takes when there is room; the header may give some back before the panel
         # that holds it has to clip a button (measured 2026-10-02: a fixed logo made the header 442-453 px wide).
         logo.setMaximumSize(logo_width, 40)

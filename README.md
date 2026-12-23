@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="certus.svg" alt="CERTUS — Optical Thin-Film Suite (Calculated Error Reduction Through Unbiased Simulation)" width="560">
+</p>
+
 # CERTUS
 
 Optical thin-film suite: design, manufacturing strategy, index extraction and field analysis of multilayer

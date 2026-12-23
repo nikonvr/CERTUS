@@ -155,12 +155,17 @@ class StrategiesTableWindow(CertusWindowSpyMixin, QMainWindow):
 
         logo_layout.setContentsMargins(5, 5, 0, 0)
 
-        svg_path = get_resource_path("certus.svg")
+        svg_path = get_resource_path("assets/brand/certus_compact.svg")
+        if not Path(svg_path).exists():
+            svg_path = get_resource_path("certus.svg")
 
         if Path(svg_path).exists() and QSvgWidget is not None:
-            mini_logo = QSvgWidget(svg_path)
+            from certus.ui.certus_icons import set_themed_logo
 
-            mini_logo.setFixedSize(180, 40)
+            mini_logo = QSvgWidget()
+            set_themed_logo(mini_logo, svg_path)
+
+            mini_logo.setFixedSize(140, 35)
 
             logo_layout.addWidget(mini_logo)
 

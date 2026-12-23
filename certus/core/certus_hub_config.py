@@ -290,3 +290,31 @@ def hub_grid_columns(n_modules: int, max_cols: int = 5) -> int:
         return n_modules
     fits = [c for c in range(max_cols, 1, -1) if n_modules % c != 1]
     return max(fits) if fits else max_cols
+
+
+#: Ordered longest-first so compound module names match before their shorter prefix.
+_MODULE_ICON_TOKENS: Final[tuple[tuple[str, str], ...]] = (
+    ("index_spline", "index_spline"),
+    ("index-spline", "index_spline"),
+    ("metal_bilayer", "metal_bilayer"),
+    ("metal-bilayer", "metal_bilayer"),
+    ("metal_single", "metal_single"),
+    ("metal-single", "metal_single"),
+    ("substrate", "substrate"),
+    ("smoother", "smoother"),
+    ("design", "design"),
+    ("field", "field"),
+    ("index", "index"),
+    ("strat", "strat"),
+)
+
+
+def module_icon_relpath(app_name: str) -> str | None:
+    """Return the relative SVG icon path for a module name, or None to use the suite icon."""
+    lowered = (app_name or "").lower()
+    for token, slug in _MODULE_ICON_TOKENS:
+        if token in lowered:
+            return f"assets/brand/modules/icon_{slug}.svg"
+    if re.search(r"(?<![a-z])re(?![a-z])", lowered):
+        return "assets/brand/modules/icon_re.svg"
+    return None

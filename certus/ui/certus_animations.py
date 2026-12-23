@@ -115,6 +115,29 @@ def _ensure_opacity_effect(widget):
     return effect
 
 
+def _release_opacity_effect(widget, anim) -> None:
+    """Take the opacity effect off ``widget`` when ``anim`` ends.
+
+    Left in place, it hides what the widget holds: Qt does not paint an effect (the shadow of an inner card) inside
+    another one, so the inner card goes at the next repaint.
+    """
+    from PyQt6.QtWidgets import QGraphicsOpacityEffect
+
+    def release() -> None:
+        running = [a for a in widget._certus_anims.values() if a is not anim and a.state() == a.State.Running]
+        if not running and isinstance(widget.graphicsEffect(), QGraphicsOpacityEffect):
+            widget.setGraphicsEffect(None)
+
+    anim.finished.connect(release)
+
+
+def _stop_anim(widget, key: str) -> None:
+    """Stop the animation ``key`` of ``widget``: a fade that starts replaces the opposite one."""
+    anim = getattr(widget, "_certus_anims", {}).pop(key, None)
+    if anim is not None:
+        anim.stop()
+
+
 # =============================================================================
 # Fade
 # =============================================================================
@@ -133,6 +156,7 @@ def fade_in(widget, *, duration_ms: int = DEFAULT_DURATION_MS, easing: str = "ou
     except ImportError:
         return None
 
+    _stop_anim(widget, "fade_out")
     effect = _ensure_opacity_effect(widget)
     effect.setOpacity(0.0)
     if not widget.isVisible():
@@ -144,6 +168,7 @@ def fade_in(widget, *, duration_ms: int = DEFAULT_DURATION_MS, easing: str = "ou
     anim.setEndValue(1.0)
     anim.setEasingCurve(_resolve_easing(easing))
     _attach_anim(widget, "fade_in", anim)
+    _release_opacity_effect(widget, anim)
     anim.start()
     return anim
 
@@ -157,6 +182,7 @@ def fade_out(widget, *, duration_ms: int = DEFAULT_DURATION_MS, hide_on_finish: 
     except ImportError:
         return None
 
+    _stop_anim(widget, "fade_in")
     effect = _ensure_opacity_effect(widget)
     anim = QPropertyAnimation(effect, b"opacity", widget)
     anim.setDuration(int(duration_ms))
@@ -244,6 +270,7 @@ def pulse(widget, *, duration_ms: int = PULSE_DURATION_MS, min_opacity: float = 
     anim.setKeyValueAt(1.0, 1.0)
     anim.setEasingCurve(_resolve_easing("in_out_cubic"))
     _attach_anim(widget, "pulse", anim)
+    _release_opacity_effect(widget, anim)
     anim.start()
     return anim
 

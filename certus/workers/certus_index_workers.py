@@ -1188,13 +1188,13 @@ class IndexBeamAnalysisWorker(QObject):
             mask = (c.target_data["lambda"] >= c.lambda_min) & (c.target_data["lambda"] <= c.lambda_max)
             wls = c.target_data.loc[mask, "lambda"].to_numpy()
             sub_id = c.substrate_sellmeier_id
-            if sub_id is None:
-                raise ValueError(f"Unknown canonical substrate id for {c.substrate!r}")
             if c.n_sub_data is not None:
                 l_full = c.target_data["lambda"].to_numpy(dtype=np.float64)
                 n_sub = np.interp(wls, l_full, c.n_sub_data, left=c.n_sub_data[0], right=c.n_sub_data[-1]).astype(
                     np.float64
                 )
+            elif sub_id is None:
+                raise ValueError(f"Unknown canonical substrate id for {c.substrate!r}")
             else:
                 n_sub = _get_substrate_n_array_index(sub_id, wls)
             target_T = np.zeros_like(wls)

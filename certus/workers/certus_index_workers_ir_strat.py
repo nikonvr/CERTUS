@@ -687,7 +687,7 @@ class IRGlobalModelStrategy:
     ) -> Any:
         c = worker.config
         sub_id = c.substrate_sellmeier_id
-        if sub_id is None:
+        if sub_id is None and c.n_sub_data is None:
             raise ValueError(f"Unknown canonical substrate id for {c.substrate!r}")
         n_sub = c.n_sub_data if c.n_sub_data is not None else _get_substrate_n_array_index(sub_id, l_full)
         Rc, Tc, Ts = _compute_RT_from_config(c, l_full, n, k, thickness, n_sub)

@@ -853,11 +853,31 @@ class OptimizationWorker(QObject):
         if self.best_params is not None:
             self.curve_update.emit(np.asarray(self.best_params, dtype=np.float64).copy())
 
-    def _run_subset_optim(self, clues_slice, wls, n_sub, target_T, target_R, exclude_range) -> Any:
+    def _polish_objective(self, obj: TLUObjective) -> TLUObjective:
+        """A fresh objective on the points of `obj`, its substrate absorption included, for the polish of phase 3."""
+        c = self.config
+        return TLUObjective(
+            obj.wavelengths,
+            obj.target_T,
+            obj.target_R,
+            obj.n_substrate,
+            c.data_type,
+            (c.thickness_min, c.thickness_max),
+            use_normalized=c.use_normalized,
+            weight_T=c.weight_T,
+            weight_R=c.weight_R,
+            exclude_range=(c.exclude_min, c.exclude_max) if c.exclude_min is not None else None,
+            is_frosted_glass=c.is_frosted_glass,
+            has_absorbing_substrate=obj.has_absorbing_substrate,
+            k_sub_data=obj.k_sub_data,
+            substrate_thickness_nm=obj.substrate_thickness_nm,
+        )
+
+    def _run_subset_optim(self, clues_slice, wls, n_sub, target_T, target_R, exclude_range, k_sub=None) -> Any:
         from certus.workers.certus_index_workers_opt_strat import IndexOptimizationStrategy
 
         return IndexOptimizationStrategy()._run_subset_optim(
-            self, clues_slice, wls, n_sub, target_T, target_R, exclude_range
+            self, clues_slice, wls, n_sub, target_T, target_R, exclude_range, k_sub
         )
 
     def stop(self) -> None:
@@ -965,20 +985,7 @@ class OptimizationWorker(QObject):
                     )
                 )
                 try:
-                    exclude_range_p3 = (c.exclude_min, c.exclude_max) if c.exclude_min is not None else None
-                    obj_p3 = TLUObjective(
-                        wls,
-                        target_T,
-                        target_R,
-                        n_sub,
-                        c.data_type,
-                        (c.thickness_min, c.thickness_max),
-                        use_normalized=c.use_normalized,
-                        weight_T=c.weight_T,
-                        weight_R=c.weight_R,
-                        exclude_range=exclude_range_p3,
-                        is_frosted_glass=c.is_frosted_glass,
-                    )
+                    obj_p3 = self._polish_objective(obj)
                     assert self.best_params is not None
                     x0_p3 = self.best_params.copy()
                     _fb = obj_p3.get_bounds()
@@ -1027,7 +1034,7 @@ class OptimizationWorker(QObject):
                     from concurrent.futures import ThreadPoolExecutor
 
                     n_workers = min(3, get_safe_worker_count())
-                    task_runner = SubsetOptimTask(self, wls, n_sub, target_T, target_R, exclude_range)  # type: ignore[arg-type]
+                    task_runner = SubsetOptimTask(self, wls, n_sub, target_T, target_R, exclude_range, obj.k_sub_data)  # type: ignore[arg-type]
                     with ThreadPoolExecutor(max_workers=n_workers) as executor:
                         params_list = list(executor.map(task_runner, range(3)))
                     self.emit_progress_snapshot(

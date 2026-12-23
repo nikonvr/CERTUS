@@ -530,9 +530,11 @@ class PGlobalOptimizerINDEX:
 
 
 class SubsetOptimTask:
-    def __init__(self, worker: Any, wls: np.ndarray, n_sub: np.ndarray, target_T: np.ndarray, target_R: np.ndarray, exclude_range: Any) -> None:
+    def __init__(self, worker: Any, wls: np.ndarray, n_sub: np.ndarray, target_T: np.ndarray, target_R: np.ndarray, exclude_range: Any, k_sub: np.ndarray | None = None) -> None:
 
         self.worker = worker
+
+        self.k_sub = k_sub
 
         self.wls = wls
 
@@ -547,5 +549,5 @@ class SubsetOptimTask:
     def __call__(self, offset: int) -> Any:
 
         return self.worker._run_subset_optim(
-            slice(offset, None, 3), self.wls, self.n_sub, self.target_T, self.target_R, self.exclude_range
+            slice(offset, None, 3), self.wls, self.n_sub, self.target_T, self.target_R, self.exclude_range, self.k_sub
         )

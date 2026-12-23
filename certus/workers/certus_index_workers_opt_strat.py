@@ -53,7 +53,7 @@ from certus_physics import (
 
 class IndexOptimizationStrategy:
     @staticmethod
-    def _run_subset_optim(worker, clues_slice, wls, n_sub, target_T, target_R, exclude_range) -> Any:
+    def _run_subset_optim(worker, clues_slice, wls, n_sub, target_T, target_R, exclude_range, k_sub=None) -> Any:
         c = worker.config
         wls_sub = wls[clues_slice]
         n_sub_sub = n_sub[clues_slice]
@@ -71,6 +71,9 @@ class IndexOptimizationStrategy:
             weight_R=c.weight_R,
             exclude_range=exclude_range,
             is_frosted_glass=c.is_frosted_glass,
+            has_absorbing_substrate=c.has_absorbing_substrate,
+            k_sub_data=None if k_sub is None else k_sub[clues_slice],
+            substrate_thickness_nm=c.substrate_thickness_nm,
         )
         res_sub = scipy.optimize.minimize(
             obj_sub,

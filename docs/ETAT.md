@@ -64,7 +64,7 @@ Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bi
 | arrêt et étalonnage STRAT | arrêt tardif (`oms_arming` = 1, 👤 2026-11-19), étalonnage parfait (2026-11-17) ([bilan](../../CERTUS-reports/chantier44_etape3_2026-11-17/bilan.md)) |
 | `allow_rate`, `rate_by_swing`, `rate_rescue` (`rate_rescue_few` 10) | vrais (2026-10-12) |
 | `elite_rate_moves`, `elite_rate_max_candidates` | vrai, 120 (2026-10-13) |
-| `strat_local_search` | actif : recherche/contrôle ±0,010, garde au corridor configuré (`strat_local_search_guard`, 2026-10-23) |
+| `strat_local_search` | actif : recherche/contrôle ±0,010, garde au corridor configuré (`strat_local_search_guard`, 2026-10-23) ; toute la grille λ, arrêts libres à 1 %, pénalisés jusqu'à 5 % (👤 2026-12-23) |
 | `slit_bias_enabled` | vrai, nominal 2 nm (opérateur : 5 / 1 / 0,5 nm, bruit ÷1,5 / ×2 / ×5) |
 | profondeurs par mode (fast / premium / deep) | `robustness_num_runs` 50 / 150 / 300, `n_screen_runs` 10 / 25 / 50, `dp_top_k` 20 / 40 / 100 ; `[MODE]` prime |
 | graine réf. ; pas λ contrôle ; `machine_sampling_dd` | 42 ; 1 nm (`scan_wl_step`) ; 0 figé (~21 pts/couche, optimiste faux PT) |
@@ -92,6 +92,7 @@ Six bancs officiels du 2026-12-20 à 180 tr/min, code `5951656a`, graine 42 ([bi
 | 2026-12-20 | interdit 7 (source unique TMM) | `certus/physics/certus_tmm_smatrix.py` (Redheffer, Parratt), appelé seulement par `certus/api.py` avec `method="smatrix"` ; aucun optimiseur ni gradient ne l'utilise | contrôle croisé optionnel d'Abelès (métaux épais, ondes évanescentes) ; Abelès reste le moteur des résultats |
 | 2026-12-22 | C1 (bits par défaut) | DESIGN : la descente alterne seule LM et Newton cubique (`adaptive_descent`) ; option `memetic_polisher` retirée, L-BFGS-B seulement sans dérivées exactes | règle de 👤 : garder la meilleure, débrancher les autres ; 5 problèmes sur 5 à temps égal, graines neuves (`reports/design_newton_cubique_2026-12-22/bilan.md`) |
 | 2026-12-23 | C1 (égalité au bit) | STRAT, deux tests seulement : `test_neutral_parameters_match_the_legacy_call` et `test_a_zero_oms_calibration_error_amp_changes_nothing` tolèrent 1e-6 nm | deux compilations Numba du même noyau diffèrent de 5.4e-9 nm, sans portée physique (👤) ; `c1_diff.py` reste au bit |
+| 2026-12-23 | C1 (paramètre inactif par défaut) | STRAT : `strat_local_search_span_nm` = 0 (toute la grille) et `strat_local_search_accept_stops` allumés ; 60 et `false` rendent la recherche d'avant | le résultat dépendait du nombre de couches Rate du départ ; « j'accepte un faible taux d'échecs » (👤) ([mesures](../../CERTUS-reports/validation_strat_2026-12-23/bilan.md)) |
 
 ### STRAT
 

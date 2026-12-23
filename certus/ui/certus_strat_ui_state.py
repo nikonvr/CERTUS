@@ -582,7 +582,7 @@ class CertusStratStateMixin(_StratHost):
         config["show_plots"] = True
         config["export_excel"] = True
         config["force_first_layer_same_wl"] = True
-        config.update({k: v for k in ("strat_local_search_rounds", "strat_local_search_check_seeds") if (v := getattr(self, "_loaded_config", {}).get(k)) is not None})
+        config.update({k: v for k in ("strat_local_search_rounds", "strat_local_search_check_seeds", "strat_local_search_span_nm", "strat_local_search_accept_stops") if (v := getattr(self, "_loaded_config", {}).get(k)) is not None})
         return config
 
     def save_config(self) -> None:

@@ -175,6 +175,7 @@ def collect_strat_monitoring_and_error_sources(
         "tp_hysteresis_floor": config_float(getattr(host, "_loaded_config", {}), "tp_hysteresis_floor", 0.000415),  # T, 0 = off
         "strat_local_search": config_flag_default(getattr(host, "_loaded_config", {}), "strat_local_search", True),
         **{"strat_local_search_rounds": getattr(host, "_loaded_config", {}).get("strat_local_search_rounds", 1), "strat_local_search_check_seeds": getattr(host, "_loaded_config", {}).get("strat_local_search_check_seeds", 2)},
+        **{k: v for k in ("strat_local_search_span_nm", "strat_local_search_accept_stops") if (v := getattr(host, "_loaded_config", {}).get(k)) is not None},
         # ── Safety margin at turning point, in noise multiples ──────
         # > 0 : the stopping level must be separated from neighboring turning points
         # by at least `factor x trigger_tolerance/100`, IN TRANSMISSION. Activates at the

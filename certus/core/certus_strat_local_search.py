@@ -26,6 +26,13 @@ MAX_FALLBACK_PLANS intermediate plans of the search (the plan after k kept chang
 draws; the best admissible one must pass the same rule again on `confirm_seeds`, because choosing among several on
 the check draws tunes the choice to them. Otherwise the start is returned unchanged.
 
+THE RANGE AND THE STOPS (both on by default since 2026-12-23, owner decision; reports validation_strat_2026-12-23). An
+optical layer moved by +-60 nm at most while a Rate layer was tried on the whole control grid, so a search explored widely
+or narrowly according to the Rate layers of its start, and its result with it. Every layer now sees the whole grid
+(`strat_local_search_span_nm`: 0, the default; 60 gives the former range back). The plans so found often stop once or
+twice in a thousand draws, which the rule "no more stops" refused: `strat_local_search_accept_stops` counts nothing up to
+FREE_STOP_RATE, raises the score progressively up to MAX_STOP_RATE and forbids what is beyond; false gives the rule back.
+
 THE ROUNDS (`strat_local_search_rounds`, 1 by default: the single search). Two passes do not exhaust the search: run
 again from the plan it accepted, on seeds of its own, it still finds changes that fresh draws confirm. `further_rounds`
 does that until a round is refused.
@@ -63,6 +70,27 @@ def index_guided_settings(params: dict[str, Any]) -> tuple[int, int]:
 def guard_is_armed(params: dict[str, Any]) -> bool:
     """Whether the check also judges under the configured corridor. On by default (owner, 2026-10-22, after ten benches)."""
     return bool(params.get("strat_local_search_guard", True))
+
+
+def span_setting(params: dict[str, Any]) -> float:
+    """`strat_local_search_span_nm`: how far an optical layer moves, in nm; 0, the default, is the whole control grid."""
+    try:
+        span = float(params.get("strat_local_search_span_nm", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+    return span if np.isfinite(span) and span > 0.0 else 0.0
+
+
+def accepts_stops(params: dict[str, Any]) -> bool:
+    """Whether a small rate of stopped draws is accepted. On by default (owner, 2026-12-23)."""
+    return bool(params.get("strat_local_search_accept_stops", True))
+
+
+#: Stopped draws, as the rate of the worst noise level: nothing is counted up to the first, nothing accepted beyond the
+#: second (the 5 % of the ranking); in between the score is multiplied by up to 1 + STOP_PENALTY.
+FREE_STOP_RATE: float = 0.01
+MAX_STOP_RATE: float = 0.05
+STOP_PENALTY: float = 0.25
 
 
 def rounds_setting(params: dict[str, Any]) -> int:
@@ -138,8 +166,9 @@ class LocalSearchConfig:
     passes: int = 2
     search_runs: int = 300
     check_runs: int = 1000
-    span_nm: float = 60.0
+    span_nm: float = 60.0  # 0: the whole grid
     step_nm: float = 10.0
+    accept_stops: bool = False
     allow_rate: bool = True
     rate_min_layer: int = 2
     #: The operator's Rate rules (certus_strat_rate_rules): layers allowed in Rate (None: all), largest Rate count (None: no
@@ -209,7 +238,8 @@ def candidates(plan: dict[str, Any], layer: int, cfg: LocalSearchConfig) -> Iter
     if wl0 is None:
         return
     if layer not in cfg.repair_layers:
-        offsets = np.arange(-cfg.span_nm, cfg.span_nm + 1e-9, cfg.step_nm)
+        span = cfg.span_nm if cfg.span_nm > 0.0 else cfg.step_nm * np.ceil((grid[-1] - grid[0]) / cfg.step_nm)
+        offsets = np.arange(-span, span + 1e-9, cfg.step_nm)
         for wl in _snap(grid, wl0 + offsets):
             if wl != wl0:
                 yield f"L{layer} {wl0:g}->{wl:g}", with_wavelength(plan, layer, wl)
@@ -228,7 +258,8 @@ def group_candidates(plan: dict[str, Any], layers: list[int], cfg: LocalSearchCo
     if not rate.intersection(layers):
         wl0 = [wavelength_of(plan, k) for k in layers]
         if all(w is not None for w in wl0):
-            for off in np.arange(-cfg.span_nm, cfg.span_nm + 1e-9, cfg.step_nm):
+            span = cfg.span_nm if cfg.span_nm > 0.0 else cfg.step_nm * np.ceil((grid[-1] - grid[0]) / cfg.step_nm)
+            for off in np.arange(-span, span + 1e-9, cfg.step_nm):
                 if off == 0.0:
                     continue
                 out = plan
@@ -273,6 +304,34 @@ def index_sensitivity_by_layer(on: Callable[[dict[str, Any], int, int], Any], of
 def stops(ev: Evaluation) -> int:
     """Stopped draws over every noise level."""
     return int(sum(int(np.count_nonzero(stopped)) for _rmse, stopped in ev))
+
+
+def stop_rate(ev: Evaluation) -> float:
+    """Rate of stopped draws, worst noise level."""
+    return max(float(np.mean(stopped)) for _rmse, stopped in ev)
+
+
+def stop_excess(ev: Evaluation, cfg: LocalSearchConfig) -> int:
+    """The stopped draws the rule counts: all of them, or with `accept_stops` those beyond MAX_STOP_RATE of the worst level."""
+    if not cfg.accept_stops:
+        return stops(ev)
+    return max(max(0, int(np.count_nonzero(stopped)) - int(MAX_STOP_RATE * len(stopped))) for _rmse, stopped in ev)
+
+
+def stop_factor(ev: Evaluation, cfg: LocalSearchConfig) -> float:
+    """What the stopped draws multiply the score by: 1 up to FREE_STOP_RATE, then linearly up to 1 + STOP_PENALTY."""
+    if not cfg.accept_stops:
+        return 1.0
+    beyond = (stop_rate(ev) - FREE_STOP_RATE) / (MAX_STOP_RATE - FREE_STOP_RATE)
+    return 1.0 + STOP_PENALTY * min(1.0, max(0.0, beyond))
+
+
+def penalised_delta(ref: Evaluation, new: Evaluation, cfg: LocalSearchConfig) -> tuple[float, float]:
+    """`paired_delta` at the nominal level, each rmse multiplied by the stop factor of its plan."""
+    f_ref, f_new = stop_factor(ref, cfg), stop_factor(new, cfg)
+    if f_ref == 1.0 and f_new == 1.0:
+        return paired_delta(ref, new, cfg.nominal_level)
+    return paired_delta([(f_ref * r, s) for r, s in ref], [(f_new * r, s) for r, s in new], cfg.nominal_level)
 
 
 def paired_delta(ref: Evaluation, new: Evaluation, level: int) -> tuple[float, float]:
@@ -349,9 +408,9 @@ def joint_local_search(
             for label, plan in layer_candidates:
                 ev = evaluate(plan, search_seed, cfg.search_runs)
                 n_eval += 1
-                if stops(ev) > stops(cur_ev):
+                if stop_excess(ev, cfg) > stop_excess(cur_ev, cfg):
                     continue
-                d, _se = paired_delta(cur_ev, ev, cfg.nominal_level)
+                d, _se = penalised_delta(cur_ev, ev, cfg)
                 if d < 0.0 and (best is None or d < best[0]):
                     best = (d, label, plan, ev)
             if best is not None:
@@ -372,9 +431,9 @@ def joint_local_search(
                 for label, plan in group_candidates(current, layers, cfg):
                     ev = evaluate(plan, search_seed, cfg.search_runs)
                     n_eval += 1
-                    if stops(ev) > stops(cur_ev):
+                    if stop_excess(ev, cfg) > stop_excess(cur_ev, cfg):
                         continue
-                    d, _se = paired_delta(cur_ev, ev, cfg.nominal_level)
+                    d, _se = penalised_delta(cur_ev, ev, cfg)
                     if d < 0.0 and (best is None or d < best[0]):
                         best = (d, label, plan, ev)
                 if best is not None:
@@ -484,8 +543,8 @@ def _preselect(current: dict[str, Any], layer_candidates: list[tuple[str, dict[s
     scored = []
     for k, (_label, plan) in enumerate(layer_candidates):
         ev = evaluate(plan, search_seed, cfg.presel_runs)
-        if stops(ev) <= stops(ref):
-            scored.append((paired_delta(ref, ev, cfg.nominal_level)[0], k))
+        if stop_excess(ev, cfg) <= stop_excess(ref, cfg):
+            scored.append((penalised_delta(ref, ev, cfg)[0], k))
     keep = sorted(k for _d, k in sorted(scored)[:cfg.presel_keep])
     return [layer_candidates[k] for k in keep], len(layer_candidates) + 1
 
@@ -493,16 +552,20 @@ def _preselect(current: dict[str, Any], layer_candidates: list[tuple[str, dict[s
 def _judge(ref: Evaluation, new: Evaluation, cfg: LocalSearchConfig,
            ref_g: Evaluation | None = None, new_g: Evaluation | None = None) -> tuple[bool, dict[str, Any]]:
     """The check rule: no more stops, a paired gain beyond two standard errors, a P95 score not above the reference;
-    with the guard evaluations, also no more stops and no higher P95 score under the configured corridor."""
-    d, se = paired_delta(ref, new, cfg.nominal_level)
+    with the guard evaluations, also no more stops and no higher P95 score under the configured corridor.
+    With `accept_stops`, stops are counted beyond MAX_STOP_RATE only and the scores carry the stop factor."""
+    def score(ev: Evaluation) -> float:
+        return stop_factor(ev, cfg) * p95_score(ev)
+
+    d, se = penalised_delta(ref, new, cfg)
     base = float(np.mean(ref[cfg.nominal_level][0][~ref[cfg.nominal_level][1]] ** 2))
     verdict = {"check_relative_gain": d / base if base > 0 else float("nan"),
                "check_relative_se": se / base if base > 0 else float("nan"),
                "check_stops": (stops(ref), stops(new)), "check_p95": (p95_score(ref), p95_score(new))}
-    ok = bool(stops(new) <= stops(ref) and d < -2.0 * se and p95_score(new) <= p95_score(ref))
+    ok = bool(stop_excess(new, cfg) <= stop_excess(ref, cfg) and d < -2.0 * se and score(new) <= score(ref))
     if ref_g is not None and new_g is not None:
         verdict.update(check_guard_stops=(stops(ref_g), stops(new_g)), check_guard_p95=(p95_score(ref_g), p95_score(new_g)))
-        ok = ok and stops(new_g) <= stops(ref_g) and p95_score(new_g) <= p95_score(ref_g)
+        ok = ok and stop_excess(new_g, cfg) <= stop_excess(ref_g, cfg) and score(new_g) <= score(ref_g)
     return ok, verdict
 
 

@@ -441,6 +441,27 @@ LEVIERS: tuple[Levier, ...] = (
         reserve="Au-dela de 2, non mesure. Chaque graine ajoute check_runs tirages pour chaque plan juge, repli compris ; "
                 "2 retablit le chemin d'avant.",
     ),
+    Levier(
+        cle="strat_local_search_span_nm",
+        libelle="Recherche locale : deplacement maximal d'une couche optique, en nm (0 = toute la grille de controle)",
+        defaut=0.0,
+        genre="float",
+        statut=VALIDE,
+        mesure="2026-12-23, passe-bande 36c : a +-60 nm le resultat dependait du nombre de couches Rate du depart (P95 0.026 a "
+               "0.058 sous 10 couches Rate, 0.0125 a 0.029 au-dela de 23). Toute la grille : P95 0.0416 -> 0.0176, 0.0375 -> "
+               "0.0126, 0.0222 -> 0.0126 sur les graines 42, 202, 101 (validation_strat_2026-12-23/effet).",
+        reserve="Environ deux fois plus d'evaluations quand le depart porte peu de couches Rate. 60 retablit le chemin d'avant.",
+    ),
+    Levier(
+        cle="strat_local_search_accept_stops",
+        libelle="Recherche locale : accepter un faible taux d'arrets (libre a 1 %, penalise jusqu'a 5 %, interdit au-dela)",
+        defaut=True,
+        genre="bool",
+        statut=VALIDE,
+        mesure="👤 2026-12-23 : « j'accepte un faible taux d'echecs ». Sur le passe-bande 36c, la regle « pas un arret de plus » "
+               "refusait les trois plans de la grille entiere pour 6 a 12 arrets sur 6 000 tirages.",
+        reserve="La penalite (+25 % sur le score a 5 % d'arrets) est un choix, pas une mesure. False retablit le chemin d'avant.",
+    ),
     # ---------------------------------------------------------------- RATE: the constants
     Levier(
         cle="RATE_MIN_LAYER",

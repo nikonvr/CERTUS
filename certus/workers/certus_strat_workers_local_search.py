@@ -14,6 +14,7 @@ from certus.core.certus_strat_local_search import (
     CONFIRM_SEED_OFFSETS,
     SEARCH_SEED_OFFSET,
     LocalSearchConfig,
+    accepts_stops,
     check_seeds_for,
     further_rounds,
     guard_is_armed,
@@ -25,6 +26,7 @@ from certus.core.certus_strat_local_search import (
     presel_settings,
     rounds_setting,
     search_params,
+    span_setting,
 )
 from certus.core.certus_strat_rate_rules import (
     allowed_rate_layers,
@@ -65,6 +67,8 @@ def run_local_search(
             "grid": tuple(_resolve_monitoring_wavelength_grid(params, clues, pre_calc_data["all_wls"])),
             "nominal_level": nominal_level_index(params),
             "allow_rate": bool(params.get("allow_rate", True)),
+            "span_nm": span_setting(params),
+            "accept_stops": accepts_stops(params),
             "presel_runs": presel_settings(params)[0],
             "presel_keep": presel_settings(params)[1],
             "index_guided_layers": index_guided_settings(params)[0],
@@ -120,6 +124,10 @@ def run_local_search(
         scored = run_final_simulation_block({**context, "all_strategies": [strategy]}, scoring_params,
                                             int(params.get("robustness_num_runs", 150)), expand_variants=False, refine=False)
     refined = scored["all_strategies_results"][0]
+    if refined.get("crash_eliminated") and not ranked[0].get("crash_eliminated"):  # too many stops on the ranking draws
+        logger.info("[LOCAL-SEARCH] the refined plan stops too often on the ranking draws: winner unchanged")
+        report["accepted"] = False
+        return rows, report, ranker
 
     def refined_first(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return rank_refined_first(refined, results, ranker, check_ids=fresh_id)

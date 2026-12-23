@@ -54,6 +54,12 @@ TLU_SOFT_EDGE_MARGIN = 0.05
 # TL model -> n~1 "air" with artificially low RMSE. Aligned with the current dielectric range (>=1.5).
 TLU_PRIOR_TRANSPARENT_N_MIN_SOFT = 1.50
 
+# An absorption edge measured inside the window. The film is dark when T / T_substrate falls below 0.30: the fringes of a
+# transparent film on glass (n_s = 1.5) stay above 0.33 up to n = 4. The gap may lie 1.5 eV below the half-transmission energy.
+TLU_EDGE_DARK_T = 0.30
+TLU_EDGE_POINTS = 3
+TLU_EDGE_GAP_MARGIN_EV = 1.5
+
 from .certus_index_config import (
     OptimizationConfig,
     OptimizationResults,

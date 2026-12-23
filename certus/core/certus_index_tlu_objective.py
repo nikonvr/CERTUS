@@ -13,7 +13,13 @@ from certus.core.certus_core import (
     NUMERICAL_FAULT_EXCEPTIONS,
     SMALL_EPSILON,
 )
-from certus.core.certus_index_core import TLU_PRIOR_TRANSPARENT_N_MIN_SOFT, TLU_SOFT_EDGE_MARGIN
+from certus.core.certus_index_core import (
+    TLU_EDGE_DARK_T,
+    TLU_EDGE_GAP_MARGIN_EV,
+    TLU_EDGE_POINTS,
+    TLU_PRIOR_TRANSPARENT_N_MIN_SOFT,
+    TLU_SOFT_EDGE_MARGIN,
+)
 from certus.utils.certus_index_utils import DataType, spectral_rmse_weights
 from certus_physics import (
     _compute_index_cost_gradient_kernel,
@@ -145,6 +151,12 @@ class TLUObjective:
 
         _eg_lo = float(max(0.5, min(9.5, float(np.max(self.E_array)) + 0.05)))
 
+        # Unless the spectrum shows the edge itself: the gap is then inside the window, below its largest photon energy.
+        _edge_ev = self._measured_absorption_edge_ev()
+
+        if _edge_ev is not None:
+            _eg_lo = float(max(0.5, min(_eg_lo, _edge_ev - TLU_EDGE_GAP_MARGIN_EV)))
+
         _e0_lo = float(max(1.5, _eg_lo + 0.35))
 
         self.param_bounds = np.array(
@@ -184,7 +196,7 @@ class TLUObjective:
                 if np.any(mask):
                     w_med = float(np.nanmedian(tt[mask]))
 
-                    if w_med >= 0.58:
+                    if w_med >= 0.58 and _edge_ev is None:
                         self._prior_transparent_low_k = True
 
                         self._k_soft_ceiling = min(self._k_soft_ceiling, 3e-3)
@@ -192,6 +204,34 @@ class TLUObjective:
         # WARNING log budget in __call__ ("why does k explode" analysis) without flooding 20k evals.
 
         self._tlu_explode_logs_left = 20
+
+    def _measured_absorption_edge_ev(self) -> float | None:
+        """Photon energy (eV) where the film stops transmitting inside the fitted window, None when it never does.
+
+        The edge is there when the shortest fitted wavelengths transmit less than ``TLU_EDGE_DARK_T`` of the bare
+        substrate, by the median of ``TLU_EDGE_POINTS`` points so that one bad point is not an edge. Its energy is that of
+        the first wavelength above half of the bare substrate. Points where the substrate index is unknown are left out,
+        and an absorbing substrate is no evidence about the film.
+        """
+        if (
+            self.target_T is None
+            or self.data_type not in (DataType.TRANSMISSION, DataType.BOTH)
+            or self.is_frosted_glass
+            or self.has_absorbing_substrate
+        ):
+            return None
+
+        relative = self.target_T if self.use_normalized else self.target_T * self._inv_T_sub
+        fitted = np.flatnonzero((self.weights > 1e-12) & np.isfinite(relative) & np.isfinite(self.T_substrate))
+        if fitted.size <= TLU_EDGE_POINTS:
+            return None
+
+        fitted = fitted[np.argsort(self.wavelengths[fitted])]
+        if float(np.median(relative[fitted[:TLU_EDGE_POINTS]])) >= TLU_EDGE_DARK_T:
+            return None
+
+        clear = fitted[relative[fitted] >= 0.5]
+        return float(self.E_array[clear[0]]) if clear.size else None
 
     def format_diag_line(self, params: np.ndarray) -> str:
         """Human-readable line: n, k_max @lambda, k ceilings, TLU (Eg, Eu, ...), eps2, E>Eg fraction."""

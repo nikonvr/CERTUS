@@ -7,8 +7,10 @@ inside another one: the fields went at the first repaint of the outer card. They
 
 from __future__ import annotations
 
+import time
+
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QAbstractAnimation, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
@@ -18,7 +20,17 @@ from certus.ui.certus_ui_widgets_cards import CertusCard
 from certus.ui.certus_ui_widgets_layout import CertusCollapsible
 
 MARK = "#ff00ff"
-FADE_IS_OVER_MS = 500
+PATIENCE_S = 10.0
+
+
+def _wait_until(condition) -> bool:
+    """Poll: a loaded machine paints late, and a fixed delay would then fail for no defect."""
+    deadline = time.monotonic() + PATIENCE_S
+    while not condition():
+        if time.monotonic() > deadline:
+            return False
+        QTest.qWait(20)
+    return True
 
 
 def _marked_field() -> QLabel:
@@ -51,11 +63,12 @@ def test_a_card_inside_a_card_is_painted_again_after_an_update(window):
     outer.body.addWidget(inner)
     window.layout().addWidget(outer)
     window.show()
-    QTest.qWait(FADE_IS_OVER_MS)
+    assert _wait_until(lambda: outer._certus_anims["fade_in"].state() == QAbstractAnimation.State.Stopped)
+    QTest.qWait(100)
     outer.update()  # the first frame was right: the fields went with the next repaint of the card
     QTest.qWait(100)
     assert field.isVisible()
-    assert _is_painted(window, field)
+    assert _wait_until(lambda: _is_painted(window, field))
 
 
 @pytest.mark.parametrize("animate", [fade_in, pulse])
@@ -64,5 +77,42 @@ def test_an_animation_that_ends_leaves_no_effect(window, animate):
     window.layout().addWidget(field)
     window.show()
     animate(field, duration_ms=20)
-    QTest.qWait(200)
-    assert field.graphicsEffect() is None
+    assert _wait_until(lambda: field.graphicsEffect() is None)
+
+
+@pytest.fixture
+def section(window):
+    field = _marked_field()
+    made = CertusCollapsible("Section", field, expanded=True)
+    window.layout().addWidget(made)
+    window.layout().addStretch()
+    return made, field
+
+
+def _says_open(section: CertusCollapsible) -> bool:
+    text, tip = section._hdr.text(), section._hdr.toolTip()
+    assert text[0] in "▾▸"
+    assert tip.startswith("Collapse" if text[0] == "▾" else "Expand")
+    return text[0] == "▾"
+
+
+def test_the_arrow_follows_the_section(window, section):
+    made, field = section
+    assert _says_open(made)
+    window.show()
+    for is_open in (False, True):
+        QTest.mouseClick(made._hdr, Qt.MouseButton.LeftButton)
+        assert _wait_until(lambda expected=is_open: field.isVisible() is expected)
+        assert made.is_expanded() is is_open
+        assert _says_open(made) is is_open
+
+
+def test_a_section_reopened_while_it_closes_stays_open(window, section):
+    made, field = section
+    window.show()
+    made._hdr.click()
+    made._hdr.click()
+    assert _wait_until(lambda: field.graphicsEffect() is None)
+    assert made.is_expanded()
+    assert field.isVisible()
+    assert _wait_until(lambda: _is_painted(window, field))

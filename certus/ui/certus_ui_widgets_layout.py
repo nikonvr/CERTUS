@@ -205,12 +205,16 @@ class CertusCollapsible(QWidget):
         lay.addWidget(self._hdr)
 
         self._content = content
-        self._content.setVisible(expanded)
+        # The state is held here: `isVisible()` is false before the window opens and still true while the body fades out.
+        self._expanded = bool(expanded)
+        self._content.setVisible(self._expanded)
         lay.addWidget(self._content)
         self._update_label()
 
     def _toggle(self) -> None:
-        visible = not self._content.isVisible()
+        visible = not self._expanded
+        self._expanded = visible
+        self._hdr.setChecked(visible)
         try:
             from certus.ui.certus_animations import fade_in, fade_out
 
@@ -225,17 +229,17 @@ class CertusCollapsible(QWidget):
         self._update_label()
 
     def _update_label(self) -> None:
-        arrow = "▾" if self._content.isVisible() else "▸"
+        arrow = "▾" if self._expanded else "▸"
         self._hdr.setText(f"{arrow}  {self._title}")
-        action = "Collapse" if self._content.isVisible() else "Expand"
+        action = "Collapse" if self._expanded else "Expand"
         self._hdr.setToolTip(f"{action} {self._title} section")
 
     def is_expanded(self) -> bool:
-        return bool(self._content.isVisible())
+        return self._expanded
 
     def set_expanded(self, expanded: bool) -> None:
         want = bool(expanded)
-        if self._content.isVisible() == want:
+        if self._expanded == want:
             self._hdr.setChecked(want)
             self._update_label()
             return

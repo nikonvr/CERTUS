@@ -30,12 +30,12 @@ def _mean_stacks(monkeypatch, updates: list[list[float]]) -> list[list[float]]:
         seen.append(list(current_avg_stack))
         return [{"wl": 500.0}], {500.0: 1.0}
 
-    def validate(_candidates, i_layer, *_args, **_kwargs):
+    def layer_outcome(_candidates, i_layer, *_args, **_kwargs):
         return [{"wl": 500.0, "cost": 1.0, "std_dev": 1.0}], updates[i_layer]
 
     monkeypatch.setattr(objectives, "precompute_matrix_cache_kernel", matrices)
     monkeypatch.setattr(objectives, "_select_candidates_phase_a", select)
-    monkeypatch.setattr(objectives, "_service_validate_candidates_phase_a", validate)
+    monkeypatch.setattr(objectives, "_service_validate_candidates_phase_a", layer_outcome)
     clues = {500.0: {"H": 2.35 + 0j, "L": 1.46 + 0j, "substrate": 1.52 + 0j}}
     objectives._run_phase_a_hybrid_loop(
         {"mc_runs_block": RUNS}, NOMINAL, clues, np.array([500.0]), len(NOMINAL), logging.getLogger("test"), None, 500.0

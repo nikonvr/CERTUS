@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="certus.svg" alt="CERTUS — Optical Thin-Film Suite (Calculated Error Reduction Through Unbiased Simulation)" width="560">
-</p>
+<p align="center"><img src="certus.svg" alt="CERTUS — Optical Thin-Film Suite (Calculated Error Reduction Through Unbiased Simulation)" width="560"></p>
 
 # CERTUS
 

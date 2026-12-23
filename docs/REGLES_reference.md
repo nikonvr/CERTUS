@@ -23,18 +23,18 @@ Une recompilation décale les derniers bits (`fastmath`). `python scripts\c1_dif
 ## 6. Pièges d'exécution
 
 - `params` (DTO Pydantic) : `get` et `[]` marchent, pas `setdefault`. Dans `certus/physics`, éviter `certus_physics.X` (cycle via `__init__.py`).
-- **Cache des tests** : `tests/conftest.py` compile dans `CERTUS_Numba_Cache/<clé>-tests`, les applications et les bancs dans `<clé>` : les derniers bits des noyaux `fastmath` dépendent du contexte de compilation ([chantier 8](../../CERTUS-reports/chantier08_2026-11-20/bilan.md)).
+- Cache Numba des tests : `<clé>-tests`.
 - **Cache Numba** (`numba_cache_key` dans `certus/core/certus_core.py`) : inclure `numba` dans le texte de tout module exposant une constante/façade aux noyaux (`tests/unit/test_the_cache_key_covers_what_the_kernels_read.py`). Chauffer Numba avant tout chronométrage.
 - **Qt / tests** : restaurer les caches de classe par fixture ; utiliser la fixture `qapp` (jamais de `QApplication` locale). `tests/headless/test_design.py` et `test_strat.py` simulent ; mesurer avec `scripts/bench_examples.py`.
 - Phase A : `reports/STRAT_observability_*.json`. Dans INDEX SPLINE, `d_lo`/`d_hi` = nominale/tolérance au widget mais bornes dans `SplineOptConfig`.
 - **I/O & erreurs** : écrire tout export via `atomic_open` (`certus/utils/certus_atomic_io.py`) ; tout `except` large journalise ou se restreint (`test_exports_are_written_atomically.py`, `test_no_broad_exception_is_swallowed_in_silence.py`).
 - **Démarrage** : `pandas`, `scipy`, `openpyxl` dans `__lazy_modules__` (PEP 810), inutilisés à l'import.
 - **Qt / thème** : `apply_certus_theme()` + jetons `CertusTheme` (jamais d'hexadécimal) ; encre bouton plein `CertusTheme.label_on`, transparence `CertusTheme.tint(couleur, 0.18)` ; `refresh_widget_sheets()` au changement de thème ; vérifier le rendu (`widget.grab()`, `scripts/audit_ux_certus.py`).
-- **Outils `scripts/`** : paramètre inerte -> `check_inert_params.py`, `check_param_effect.py` ; imports -> `lint_ns_snapshot.py` ; UX -> `tests/ui/ux_skeleton.json` + `regenerer_squelette.py --ecrire`, modales -> `sonde_retenants_fenetre.py`. Ne pas écrire le motif littéral d'un garde-fou dans le code.
+- **Outils `scripts/`** : paramètre inerte -> `check_inert_params.py`, `check_param_effect.py` ; imports -> `lint_ns_snapshot.py` ; UX -> `tests/ui/ux_skeleton.json` + `regenerer_squelette.py --ecrire`, modales -> `sonde_retenants_fenetre.py`. Ne pas écrire le motif d'un garde-fou dans le code.
 
 ## 7. QWOT et point tournant
 
-QWOT = épaisseur optique d'une couche (`m = 4nd/λ`) ; point tournant = admittance système réelle (`tan 2δ = R/Q`). Même période d'un quart d'onde à `λ_mon`, mais déphasage initial `½·arctan(R/Q)` fixé par l'empilement dessous (coïncidence uniquement sur couche 1 sur substrat nu ou empilement tout QWOT).
+QWOT = épaisseur optique d'une couche (`m = 4nd/λ`) ; point tournant = admittance système réelle (`tan 2δ = R/Q`). Même période (quart d'onde à `λ_mon`), déphasage initial `½·arctan(R/Q)` fixé par l'empilement dessous (coïncidence : couche 1 sur substrat nu, ou empilement tout QWOT).
 
 ## 8. Architecture — gel et points d'entrée (CLAUDE.md §8)
 

@@ -69,6 +69,8 @@ def test_a_polish_that_ends_worse_is_not_kept(monkeypatch):
     band refuses both, and the polish raises the constant term.
     """
     curves = []
+    wl_nm = 1000.0 * WL_UM
+    wl_um = wl_nm / 1000.0  # as the fit computes it: 2 of the 60 values are one rounding away from WL_UM
     real_polish = sellmeier.least_squares
 
     def worse_polish(fun, x0, **options):
@@ -76,7 +78,7 @@ def test_a_polish_that_ends_worse_is_not_kept(monkeypatch):
             return real_polish(fun, x0, **options)
         x = np.asarray(x0, dtype=float).copy()
         x[0] += 0.5
-        curves.extend(sellmeier.sellmeier_2poles_const_eval(q, WL_UM) for q in (np.asarray(x0), x))
+        curves.extend(sellmeier.sellmeier_2poles_const_eval(q, wl_um) for q in (np.asarray(x0), x))
         return SimpleNamespace(x=x, cost=float(np.sum(fun(x) ** 2)) / 2.0)
 
     monkeypatch.setattr(sellmeier, "least_squares", worse_polish)
@@ -84,7 +86,7 @@ def test_a_polish_that_ends_worse_is_not_kept(monkeypatch):
     monkeypatch.setattr(sellmeier, "_sellmeier_3term_standard_eval", lambda _p, x: np.full(np.shape(x), np.nan))
     mask = np.ones(N_DATA.size, dtype=bool)
     curve, source, _coeffs, _extra = sellmeier._fit_model_sellmeier3poles(
-        N_DATA, 1000.0 * WL_UM, mask, N_DATA, 1000.0 * WL_UM, WL_UM, None, None, 300, 12, 3000, False, sellmeier_ir_pole=False
+        N_DATA, wl_nm, mask, N_DATA, wl_nm, WL_UM, None, None, 300, 12, 3000, False, sellmeier_ir_pole=False
     )
 
     before, after = curves
